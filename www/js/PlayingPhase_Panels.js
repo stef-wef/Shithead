@@ -134,9 +134,8 @@ const ActionPanel = ({ isMyTurn, me, history, lang, simulationSpeed, setSimulati
     const removeLogEmojis = (text) => text.replace(/[\u{1F300}-\u{1F9FF}]|[\u{2700}-\u{27BF}]|[\u{1F600}-\u{1F64F}]|➡️|⏭️|🎲/gu, '').trim();
 
     return (
-        /* HIER GEFIXT: Nicht mehr versteckt im Portrait-Modus! Safe-Area Abstand. */
-        <div className="action-panel-container absolute z-[250] pointer-events-none transition-all duration-300 w-44 sm:w-80 flex flex-col gap-2"
-             style={{ bottom: 'max(16px, env(safe-area-inset-bottom, 16px))', left: 'max(16px, env(safe-area-inset-left, 16px))' }}>
+        <div className="action-panel-container absolute z-[250] pointer-events-none transition-all duration-300 w-40 sm:w-80 portrait:scale-[0.8] portrait:origin-bottom-left flex flex-col gap-2"
+             style={{ bottom: 'max(16px, env(safe-area-inset-bottom, 16px))', left: 'max(8px, env(safe-area-inset-left, 8px))' }}>
             <div className="flex p-2 sm:p-5 rounded-xl sm:rounded-2xl flex-col h-auto w-full backdrop-blur-md border border-white/10 bg-black/40 shadow-2xl pointer-events-auto transition-all duration-500">
                 <div 
                     className={`flex justify-between items-center w-full cursor-pointer group ${!isCollapsed ? 'border-b border-white/10 pb-1 sm:pb-2 mb-1.5 sm:mb-2' : ''}`}
@@ -175,7 +174,6 @@ const ActionPanel = ({ isMyTurn, me, history, lang, simulationSpeed, setSimulati
 
 const RulesButton = ({ setShowRulesModal, setShowSettings, lang }) => {
     return (
-        /* HIER GEFIXT: Nicht mehr versteckt im Portrait-Modus! Safe-Area Abstand für Notch. */
         <div className="rules-panel-container absolute z-[200] pointer-events-auto flex flex-row gap-2 sm:gap-3"
              style={{ top: 'max(16px, env(safe-area-inset-top, 16px))', right: 'max(16px, env(safe-area-inset-right, 16px))' }}>
             <button onClick={() => setShowRulesModal(true)} className="bg-black/80 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl backdrop-blur-md border border-yellow-500/30 shadow-md text-yellow-400 font-bold text-xs sm:text-sm hover:bg-black/90 hover:border-yellow-400 hover:scale-105 transition-all text-center uppercase tracking-wider">

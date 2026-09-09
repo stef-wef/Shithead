@@ -4,7 +4,7 @@
 const { Card } = window; 
 
 const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, isSelectedValid, validMovesAvailable, handlePlayClick, executeTakePile, topConsecutiveCount, topRankLabel, lang, isMaxBots }) => (
-    <div id="player-node-center" className="center-play-area absolute top-[48%] portrait:top-[44%] left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-40 w-full max-w-2xl px-2 pointer-events-none portrait:scale-[0.85]">
+    <div id="player-node-center" className="center-play-area absolute top-[48%] portrait:top-[42%] left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-40 w-full max-w-2xl px-2 pointer-events-none portrait:scale-[0.70]">
         <div className="flex flex-row items-center justify-center gap-4 sm:gap-8 w-full pointer-events-none">
             
             <div id="draw-pile" className="relative w-[4.8rem] h-[6.8rem] sm:w-[6rem] sm:h-[8.5rem] lg:w-[6.5rem] lg:h-[9.5rem] shrink-0 pointer-events-auto">
@@ -131,25 +131,24 @@ const AnimationsLayer = ({ animatingCards, animatingDraws, burningPile, ANIMATIO
     </div>
 );
 
-// HIER GEFIXT: Spezifische Layout-Klassen für den Handy-Hochformat-Modus! Kein Überlappen mehr.
 const getBotPositionClass = (index, totalBots) => {
     let baseClass = "";
     if (totalBots === 1) {
-        baseClass = "top-[12%] landscape:top-[8%] left-1/2 -translate-x-1/2"; 
+        baseClass = "top-[12%] portrait:top-[10%] landscape:top-[8%] left-1/2 -translate-x-1/2"; 
     } else if (totalBots === 2) {
-        baseClass = index === 0 ? "top-[15%] landscape:top-[40%] left-2 sm:left-[8%] landscape:-translate-y-1/2" 
-                                : "top-[15%] landscape:top-[40%] right-2 sm:right-[8%] landscape:-translate-y-1/2"; 
+        baseClass = index === 0 ? "top-[15%] portrait:top-[33%] portrait:left-[-1rem] landscape:top-[40%] left-2 sm:left-[8%] landscape:-translate-y-1/2" 
+                                : "top-[15%] portrait:top-[33%] portrait:right-[-1rem] landscape:top-[40%] right-2 sm:right-[8%] landscape:-translate-y-1/2"; 
     } else if (totalBots === 3) {
-        if (index === 0) baseClass = "top-[25%] landscape:top-[38%] left-1 sm:left-[6%] landscape:-translate-y-1/2"; 
-        if (index === 1) baseClass = "top-[7%] landscape:top-[5%] left-1/2 -translate-x-1/2"; 
-        if (index === 2) baseClass = "top-[25%] landscape:top-[38%] right-1 sm:right-[6%] landscape:-translate-y-1/2"; 
+        if (index === 0) baseClass = "top-[25%] portrait:top-[33%] portrait:left-[-1rem] landscape:top-[38%] left-1 sm:left-[6%] landscape:-translate-y-1/2"; 
+        if (index === 1) baseClass = "top-[7%] portrait:top-[5%] landscape:top-[5%] left-1/2 -translate-x-1/2"; 
+        if (index === 2) baseClass = "top-[25%] portrait:top-[33%] portrait:right-[-1rem] landscape:top-[38%] right-1 sm:right-[6%] landscape:-translate-y-1/2"; 
     } else if (totalBots === 4) {
-        if (index === 0) baseClass = "top-[28%] landscape:top-[35%] left-0 sm:left-[4%] -translate-y-1/2"; 
-        if (index === 1) baseClass = "top-[8%] landscape:top-[8%] left-[25%] landscape:left-[30%] -translate-x-1/2"; 
-        if (index === 2) baseClass = "top-[8%] landscape:top-[8%] right-[25%] landscape:right-[30%] translate-x-1/2"; 
-        if (index === 3) baseClass = "top-[28%] landscape:top-[35%] right-0 sm:right-[4%] -translate-y-1/2"; 
+        if (index === 0) baseClass = "top-[28%] portrait:top-[35%] portrait:left-[-1rem] landscape:top-[35%] left-0 sm:left-[4%] -translate-y-1/2"; 
+        if (index === 1) baseClass = "top-[8%] portrait:top-[8%] landscape:top-[8%] left-[25%] landscape:left-[30%] -translate-x-1/2"; 
+        if (index === 2) baseClass = "top-[8%] portrait:top-[8%] landscape:top-[8%] right-[25%] landscape:right-[30%] translate-x-1/2"; 
+        if (index === 3) baseClass = "top-[28%] portrait:top-[35%] portrait:right-[-1rem] landscape:top-[35%] right-0 sm:right-[4%] -translate-y-1/2"; 
     }
-    return `absolute ${baseClass} bot-pos-${index}-${totalBots} bot-container portrait:scale-[0.70] origin-top`; 
+    return `absolute ${baseClass} bot-pos-${index}-${totalBots} bot-container portrait:scale-[0.55] origin-top`; 
 };
 
 const BotsArea = ({ bots, currentPlayerIndex, isTestMode, lang }) => (

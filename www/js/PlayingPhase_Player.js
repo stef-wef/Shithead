@@ -11,8 +11,7 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
     const effectiveTop = getEffectiveTopCard(playPile);
 
     return (
-        /* Abstand unten auch für den Hochformat-Modus (Portrait) erhöht */
-        <div id="player-node-player" className="player-hand-area absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end pointer-events-none z-30 w-full max-w-5xl px-1 sm:px-2 pb-1 sm:pb-4">
+        <div id="player-node-player" className="player-hand-area absolute bottom-0 sm:bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end pointer-events-none z-30 w-full max-w-5xl px-1 sm:px-2 pb-1 sm:pb-4 portrait:scale-[0.7] portrait:origin-bottom">
             
             <div className="flex justify-center gap-2 sm:gap-8 mb-4 sm:mb-6 pointer-events-auto relative z-10 transition-all duration-300">
                 {me.faceDown.map((card, i) => {
