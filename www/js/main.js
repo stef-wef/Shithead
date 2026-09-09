@@ -103,7 +103,6 @@ const BugReporter = () => {
             
             setBugScreenshot(null);
             
-            // HIER GEFIXT: Alert entkoppelt, damit der Browser den Download nicht blockiert
             setTimeout(() => {
                 alert("Bug-Report gespeichert! 🤖 Ein fertiger Prompt für Gemini wurde in deine Zwischenablage kopiert (Strg+V). Füge ihn einfach zusammen mit dem Bild im Chat ein.");
             }, 300);
@@ -297,6 +296,7 @@ const AppContent = () => {
 
     if (gameState.phase === 'menu') {
         const isNameValid = playerName.trim().length > 0;
+        const isVIP = ['stef', 'elias'].includes(playerName.trim().toLowerCase());
 
         return (
             <div className="bg-menu flex flex-col items-center justify-center h-[100dvh] w-full p-2 sm:p-4 z-10 relative overflow-hidden pt-safe pb-safe">
@@ -313,7 +313,7 @@ const AppContent = () => {
                 {showSettings && <window.SettingsModalBox onClose={() => setShowSettings(false)} lang={lang} />}
                 {showRulesModal && <window.RulesModalBox setShowRulesModal={setShowRulesModal} lang={lang} />} 
 
-                <div className="absolute top-2 right-2 sm:top-4 sm:right-4 z-[9999] pointer-events-auto flex gap-2">
+                <div className="absolute z-[9999] pointer-events-auto flex gap-2" style={{ top: 'max(16px, env(safe-area-inset-top, 16px))', right: 'max(16px, env(safe-area-inset-right, 16px))' }}>
                     <button onClick={() => setShowRulesModal(true)} className="bg-black/60 p-1.5 sm:p-2 rounded-lg border border-white/20 text-gray-400 hover:text-white hover:border-yellow-400 transition-all" title={window.TRANSLATIONS[lang].rulesTitle || "Regeln"}>
                         <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
@@ -358,7 +358,6 @@ const AppContent = () => {
                                 </div>
 
                                 <div className="flex flex-col gap-3 sm:gap-4 shrink-0 px-1 py-1">
-                                    {/* HIER GEFIXT: @media(hover:hover):hover wurde durch reines hover ersetzt */}
                                     <button 
                                         onClick={() => setMenuScreen('offline')} 
                                         disabled={!isNameValid}
@@ -417,21 +416,22 @@ const AppContent = () => {
                                         </div>
                                     </div>
 
-                                    <div className="bg-white/[0.02] p-3 sm:p-3 rounded-lg border border-white/10 flex items-center gap-3 sm:gap-3 cursor-pointer hover:bg-white/5 transition-colors" onClick={() => setIsTestMode(!isTestMode)}>
-                                        <div className={`w-5 h-5 sm:w-5 sm:h-5 rounded flex items-center justify-center border-2 shrink-0 transition-all ${isTestMode ? 'bg-yellow-500 border-yellow-500 shadow-[0_0_10px_rgba(250,204,21,0.4)]' : 'border-gray-500'}`}>
-                                            {isTestMode && <svg className="w-3.5 h-3.5 sm:w-3.5 sm:h-3.5 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3.5" d="M5 13l4 4L19 7" /></svg>}
+                                    {isVIP && (
+                                        <div className="bg-white/[0.02] p-3 sm:p-3 rounded-lg border border-white/10 flex items-center gap-3 sm:gap-3 cursor-pointer hover:bg-white/5 transition-colors" onClick={() => setIsTestMode(!isTestMode)}>
+                                            <div className={`w-5 h-5 sm:w-5 sm:h-5 rounded flex items-center justify-center border-2 shrink-0 transition-all ${isTestMode ? 'bg-yellow-500 border-yellow-500 shadow-[0_0_10px_rgba(250,204,21,0.4)]' : 'border-gray-500'}`}>
+                                                {isTestMode && <svg className="w-3.5 h-3.5 sm:w-3.5 sm:h-3.5 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3.5" d="M5 13l4 4L19 7" /></svg>}
+                                            </div>
+                                            <div className="flex flex-col text-left">
+                                                <span className="text-white font-bold text-[10px] sm:text-xs uppercase tracking-wide">{window.TRANSLATIONS[lang].testModeLabel}</span>
+                                                <span className="text-gray-400 text-[9px] sm:text-[10px] mt-0.5 leading-tight">
+                                                    {lang === 'de' ? 'Bots Karten offen einsehen + Starte IMMER mit allen Spezialkarten & Joker' : 'View bots cards + ALWAYS start with all special cards & a Joker'}
+                                                </span>
+                                            </div>
                                         </div>
-                                        <div className="flex flex-col text-left">
-                                            <span className="text-white font-bold text-[10px] sm:text-xs uppercase tracking-wide">{window.TRANSLATIONS[lang].testModeLabel}</span>
-                                            <span className="text-gray-400 text-[9px] sm:text-[10px] mt-0.5 leading-tight">
-                                                {lang === 'de' ? 'Bots Karten offen einsehen + Starte IMMER mit allen Spezialkarten & Joker' : 'View bots cards + ALWAYS start with all special cards & a Joker'}
-                                            </span>
-                                        </div>
-                                    </div>
+                                    )}
                                 </div>
 
                                 <div className="mt-4 pt-4 border-t border-white/10 flex flex-col gap-3 shrink-0">
-                                    {/* HIER GEFIXT: @media(hover:hover):hover wurde durch reines hover ersetzt */}
                                     <button onClick={startOfflineGame} className={`w-full py-4 sm:py-4 font-black rounded-xl shadow-[0_10px_25px_rgba(0,0,0,0.5)] transition-all text-base sm:text-xl border bg-gradient-to-b from-green-500 to-green-700 hover:from-green-400 hover:to-green-600 text-white hover:-translate-y-1 active:translate-y-0 active:scale-95 border-green-400 uppercase tracking-widest relative z-[100] duration-300 hover:shadow-[0_0_20px_rgba(34,197,94,0.6)]`}>
                                         {window.TRANSLATIONS[lang].startGame}
                                     </button>

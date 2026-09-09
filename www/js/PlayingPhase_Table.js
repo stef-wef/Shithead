@@ -4,10 +4,10 @@
 const { Card } = window; 
 
 const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, isSelectedValid, validMovesAvailable, handlePlayClick, executeTakePile, topConsecutiveCount, topRankLabel, lang, isMaxBots }) => (
-    <div id="player-node-center" className="center-play-area absolute top-[48%] left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-40 w-full max-w-2xl px-2 pointer-events-none">
-        <div className="flex flex-row items-center justify-center gap-4 sm:gap-8 w-full pointer-events-auto">
+    <div id="player-node-center" className="center-play-area absolute top-[48%] portrait:top-[44%] left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-40 w-full max-w-2xl px-2 pointer-events-none portrait:scale-[0.85]">
+        <div className="flex flex-row items-center justify-center gap-4 sm:gap-8 w-full pointer-events-none">
             
-            <div id="draw-pile" className="relative w-[4.8rem] h-[6.8rem] sm:w-[6rem] sm:h-[8.5rem] lg:w-[6.5rem] lg:h-[9.5rem] shrink-0">
+            <div id="draw-pile" className="relative w-[4.8rem] h-[6.8rem] sm:w-[6rem] sm:h-[8.5rem] lg:w-[6.5rem] lg:h-[9.5rem] shrink-0 pointer-events-auto">
                 {deckLength > 0 ? (
                     <>
                         {Array.from({ length: Math.min(Math.ceil(deckLength / 4), 5) }).map((_, i) => (
@@ -26,7 +26,7 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
 
             <div 
                 id="play-pile"
-                className={`relative w-[4.8rem] h-[6.8rem] sm:w-[6rem] sm:h-[8.5rem] lg:w-[6.5rem] lg:h-[9.5rem] shrink-0 transition-all duration-300 ${isMyTurn && selectedCardsLength > 0 && isSelectedValid ? 'cursor-pointer hover:scale-105 drop-shadow-[0_0_25px_rgba(74,222,128,0.5)] z-[150]' : isMyTurn && !validMovesAvailable && playPile.length > 0 ? 'cursor-pointer hover:scale-105 drop-shadow-[0_0_25px_rgba(220,38,38,0.6)] z-[150]' : isMyTurn && validMovesAvailable && !isSelectedValid && selectedCardsLength > 0 ? 'cursor-not-allowed drop-shadow-[0_0_25px_rgba(220,38,38,0.6)] z-[150]' : isMyTurn && validMovesAvailable ? 'cursor-pointer hover:scale-103 drop-shadow-[0_0_15px_rgba(250,204,21,0.3)] z-[140]' : ''}`}
+                className={`relative w-[4.8rem] h-[6.8rem] sm:w-[6rem] sm:h-[8.5rem] lg:w-[6.5rem] lg:h-[9.5rem] shrink-0 pointer-events-auto transition-all duration-300 ${isMyTurn && selectedCardsLength > 0 && isSelectedValid ? 'cursor-pointer hover:scale-105 drop-shadow-[0_0_25px_rgba(74,222,128,0.5)] z-[150]' : isMyTurn && !validMovesAvailable && playPile.length > 0 ? 'cursor-pointer hover:scale-105 drop-shadow-[0_0_25px_rgba(220,38,38,0.6)] z-[150]' : isMyTurn && validMovesAvailable && !isSelectedValid && selectedCardsLength > 0 ? 'cursor-not-allowed drop-shadow-[0_0_25px_rgba(220,38,38,0.6)] z-[150]' : isMyTurn && validMovesAvailable ? 'cursor-pointer hover:scale-103 drop-shadow-[0_0_15px_rgba(250,204,21,0.3)] z-[140]' : ''}`}
                 onClick={() => {
                     if (isMyTurn) {
                         if (selectedCardsLength > 0 && isSelectedValid) handlePlayClick(); 
@@ -109,14 +109,6 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
 
 const AnimationsLayer = ({ animatingCards, animatingDraws, burningPile, ANIMATION_DURATION }) => (
     <div className="absolute inset-0 pointer-events-none overflow-visible flex items-center justify-center z-[9900]">
-        <style>{`
-            @keyframes forceBurnFly {
-                0% { transform: rotate(var(--rot, 0deg)) scale(1); opacity: 1; }
-                100% { transform: translate(80vw, -80vh) rotate(calc(var(--rot, 0deg) + 720deg)) scale(0.5); opacity: 0; }
-            }
-            .force-animate-burn { animation: forceBurnFly var(--anim-duration, 0.8s) cubic-bezier(0.55, 0.085, 0.68, 0.53) forwards; }
-        `}</style>
-
         {animatingCards.map((card, i) => (
             <div key={`anim-${card.id}-${i}`} className="absolute shadow-2xl animate-throw" style={card.animationStyle}>
                 <Card card={card} />
@@ -139,24 +131,25 @@ const AnimationsLayer = ({ animatingCards, animatingDraws, burningPile, ANIMATIO
     </div>
 );
 
+// HIER GEFIXT: Spezifische Layout-Klassen für den Handy-Hochformat-Modus! Kein Überlappen mehr.
 const getBotPositionClass = (index, totalBots) => {
     let baseClass = "";
     if (totalBots === 1) {
-        baseClass = "top-[8%] left-1/2 -translate-x-1/2"; 
+        baseClass = "top-[12%] landscape:top-[8%] left-1/2 -translate-x-1/2"; 
     } else if (totalBots === 2) {
-        if (index === 0) baseClass = "top-[40%] left-[4%] sm:left-[8%] -translate-y-1/2"; 
-        if (index === 1) baseClass = "top-[40%] right-[4%] sm:right-[8%] -translate-y-1/2"; 
+        baseClass = index === 0 ? "top-[15%] landscape:top-[40%] left-2 sm:left-[8%] landscape:-translate-y-1/2" 
+                                : "top-[15%] landscape:top-[40%] right-2 sm:right-[8%] landscape:-translate-y-1/2"; 
     } else if (totalBots === 3) {
-        if (index === 0) baseClass = "top-[38%] left-[3%] sm:left-[6%] -translate-y-1/2"; 
-        if (index === 1) baseClass = "top-[5%] left-1/2 -translate-x-1/2"; 
-        if (index === 2) baseClass = "top-[38%] right-[3%] sm:right-[6%] -translate-y-1/2"; 
+        if (index === 0) baseClass = "top-[25%] landscape:top-[38%] left-1 sm:left-[6%] landscape:-translate-y-1/2"; 
+        if (index === 1) baseClass = "top-[7%] landscape:top-[5%] left-1/2 -translate-x-1/2"; 
+        if (index === 2) baseClass = "top-[25%] landscape:top-[38%] right-1 sm:right-[6%] landscape:-translate-y-1/2"; 
     } else if (totalBots === 4) {
-        if (index === 0) baseClass = "top-[45%] left-[2%] sm:left-[4%] -translate-y-1/2"; 
-        if (index === 1) baseClass = "top-[10%] left-[25%] sm:left-[30%] -translate-x-1/2"; 
-        if (index === 2) baseClass = "top-[10%] right-[25%] sm:right-[30%] translate-x-1/2"; 
-        if (index === 3) baseClass = "top-[45%] right-[2%] sm:right-[4%] -translate-y-1/2"; 
+        if (index === 0) baseClass = "top-[28%] landscape:top-[35%] left-0 sm:left-[4%] -translate-y-1/2"; 
+        if (index === 1) baseClass = "top-[8%] landscape:top-[8%] left-[25%] landscape:left-[30%] -translate-x-1/2"; 
+        if (index === 2) baseClass = "top-[8%] landscape:top-[8%] right-[25%] landscape:right-[30%] translate-x-1/2"; 
+        if (index === 3) baseClass = "top-[28%] landscape:top-[35%] right-0 sm:right-[4%] -translate-y-1/2"; 
     }
-    return `absolute ${baseClass} bot-pos-${index}-${totalBots} bot-container`;
+    return `absolute ${baseClass} bot-pos-${index}-${totalBots} bot-container portrait:scale-[0.70] origin-top`; 
 };
 
 const BotsArea = ({ bots, currentPlayerIndex, isTestMode, lang }) => (
@@ -170,10 +163,8 @@ const BotsArea = ({ bots, currentPlayerIndex, isTestMode, lang }) => (
             const botHasFaceDown = p.faceDown.some(c => c !== null);
 
             return (
-                // HIER GEFIXT: drop-shadow vom parent container restlos entfernt!
                 <div key={`bot-${p.id}`} id={`player-node-${p.id}`} className={`${posClass} flex flex-col items-center p-2 sm:p-4 transition-all duration-300 z-10 pointer-events-none ${isBotTurn ? 'scale-[1.05]' : 'scale-[0.85]'}`}>
                     
-                    {/* HIER GEFIXT: Leuchtet nur, wenn der Bot Handkarten hat UND dran ist */}
                     {!p.finishedRank && p.hand.length > 0 && (
                         <div className={`relative h-12 w-full min-w-[5rem] mb-2 flex justify-center items-end mt-2 transition-all duration-300 ${isBotTurn && botHasHand ? 'drop-shadow-[0_0_25px_rgba(250,204,21,0.9)] scale-[1.15]' : ''}`}>
                             {p.hand.map((card, i) => {
@@ -190,7 +181,6 @@ const BotsArea = ({ bots, currentPlayerIndex, isTestMode, lang }) => (
                     )}
                     {!p.finishedRank && p.hand.length === 0 && <div className="mb-2 h-12 flex items-center mt-2"></div>}
 
-                    {/* HIER GEFIXT: Leuchtet nur, wenn die Hand leer ist, aber noch Tischkarten da sind */}
                     {!p.finishedRank && (
                         <div className={`flex justify-center gap-1.5 mb-1 mt-1 min-w-max transition-all duration-300 ${isBotTurn && !botHasHand && (botHasFaceUp || botHasFaceDown) ? 'drop-shadow-[0_0_25px_rgba(250,204,21,0.9)] scale-[1.15]' : ''}`}>
                             {[0, 1, 2].map(i => {
