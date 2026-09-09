@@ -73,7 +73,6 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
                     })
                 )}
 
-                {/* HIER GEFIXT: Texte direkt auf LEGEN, NEHMEN und GESPERRT geändert */}
                 {isMyTurn && !validMovesAvailable && playPile.length > 0 && (
                     <div className="absolute inset-0 bg-red-600/20 rounded-xl z-[160] pointer-events-none shadow-[inset_0_0_50px_rgba(220,38,38,0.8)] animate-pulse flex items-center justify-center">
                         <span className="text-xs sm:text-sm font-black bg-red-700/90 text-white px-3 py-1.5 rounded shadow-md tracking-wider uppercase drop-shadow-md">{lang === 'de' ? 'NEHMEN' : 'TAKE'}</span>
@@ -201,7 +200,8 @@ const BotsArea = ({ bots, currentPlayerIndex, isTestMode, lang }) => (
                         </div>
                     )}
 
-                    <div className={`text-[10px] sm:text-xs font-bold text-white drop-shadow-md px-3 py-1 rounded-full mt-2 transition-all duration-300 ${isBotTurn ? 'bg-yellow-500 text-black shadow-[0_0_20px_rgba(250,204,21,1)] scale-125' : 'bg-black/60 border border-white/10'}`}>
+                    {/* HIER GEFIXT: Größere Schrift (text-xs sm:text-sm lg:text-base) und font-black für bessere Lesbarkeit */}
+                    <div className={`text-xs sm:text-sm lg:text-base font-black text-white drop-shadow-md px-3 sm:px-4 py-1 sm:py-1.5 rounded-full mt-2 transition-all duration-300 ${isBotTurn ? 'bg-yellow-500 text-black shadow-[0_0_20px_rgba(250,204,21,1)] scale-110' : 'bg-black/60 border border-white/10'}`}>
                         {p.name} {p.finishedRank && <span className="text-yellow-400 ml-1">({p.finishedRank}{window.TRANSLATIONS[lang].place})</span>}
                         {!isTestMode && !p.finishedRank && <span className="text-gray-400 ml-1">({p.hand.length})</span>}
                     </div>

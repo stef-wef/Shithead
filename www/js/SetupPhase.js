@@ -38,7 +38,6 @@ const SetupPhase = ({ gameState, setGameState }) => {
 
             const onLobbyClosed = () => setHostLeft(true);
 
-            // HIER GEFIXT: Hört auf den Host-Sync und übernimmt Deck + Handkarten!
             const onGameStateUpdate = (newState) => {
                 if (newState.phase === 'setup') {
                     setGameState(prev => {
@@ -162,7 +161,8 @@ const SetupPhase = ({ gameState, setGameState }) => {
                         <h2 className="text-2xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-600 mb-2 uppercase">{window.TRANSLATIONS[lang].setupTitle}</h2>
                         <p className="text-gray-300 text-xs sm:text-xl font-bold mb-6 sm:mb-8">{window.TRANSLATIONS[lang].setupDesc}</p>
                         
-                        <div className="flex flex-row flex-wrap justify-center gap-1.5 sm:gap-3 mb-6 sm:mb-8 w-full portrait:scale-[0.85]">
+                        {/* HIER GEFIXT: Grid-Layout für Smartphones, damit nichts mehr zerquetscht wird */}
+                        <div className="grid grid-cols-4 sm:flex sm:flex-row sm:flex-wrap justify-center place-items-center gap-2 sm:gap-4 mb-6 sm:mb-8 w-full px-1 max-w-sm sm:max-w-none mx-auto portrait:scale-95 sm:portrait:scale-100">
                             {sortedHand.map(card => {
                                 const isSelected = !!selectedCards.find(c => c.id === card.id);
                                 return (
