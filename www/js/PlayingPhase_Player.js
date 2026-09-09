@@ -11,9 +11,9 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
     const effectiveTop = getEffectiveTopCard(playPile);
 
     return (
-        <div id="player-node-player" className="player-hand-area absolute bottom-0 sm:bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end pointer-events-none z-30 w-full max-w-5xl px-1 sm:px-2 pb-1 sm:pb-4 portrait:scale-[0.7] portrait:origin-bottom">
+        <div id="player-node-player" className="player-hand-area absolute bottom-0 sm:bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end pointer-events-none z-30 w-full max-w-5xl px-0 sm:px-2 pb-1 sm:pb-4 portrait:scale-[0.7] portrait:origin-bottom">
             
-            <div className="flex justify-center gap-2 sm:gap-8 mb-4 sm:mb-6 pointer-events-auto relative z-10 transition-all duration-300">
+            <div className="flex justify-center gap-3 sm:gap-8 mb-2 sm:mb-6 pointer-events-auto relative z-0 transition-all duration-300">
                 {me.faceDown.map((card, i) => {
                     const isInvalid = card && invalidCards.includes(card.id);
                     const isFaceUpSelected = me.faceUp[i] && !!selectedCards.find(c => c.id === me.faceUp[i].id);
@@ -58,11 +58,12 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                 )})}
             </div>
 
-            <div className="relative w-full flex justify-center items-end pointer-events-auto z-[100] h-[14vh] sm:h-[15vh]">
+            {/* HIER GEFIXT: Mehr unsichtbares Top-Padding (pt-24) und negative Margin (-mt-12) verhindern das Abschneiden beim Swipen! */}
+            <div className="relative w-full overflow-x-auto no-scrollbar pt-24 pb-6 -mt-12 pointer-events-auto z-[200]" style={{ WebkitOverflowScrolling: 'touch' }}>
                 {sortedHand.length === 0 ? (
-                    <div className="text-gray-400 italic text-sm sm:text-xl font-bold py-2 mb-2"></div>
+                    <div className="text-gray-400 italic text-sm sm:text-xl font-bold py-2 mb-2 w-full text-center"></div>
                 ) : (
-                    <div className="flex justify-center items-end max-w-full">
+                    <div className="flex flex-row items-end w-max mx-auto px-4 sm:px-8">
                         {sortedHand.map((card, i) => {
                             const isSelected = !!selectedCards.find(c => c.id === card.id);
                             const isInvalid = invalidCards.includes(card.id);
@@ -74,10 +75,7 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                             
                             let mlClass = "";
                             if (i > 0) {
-                                if (sortedHand.length <= 5) mlClass = "sm:ml-2 portrait:-ml-4 landscape:-ml-3 md:landscape:ml-2";
-                                else if (sortedHand.length <= 9) mlClass = "sm:-ml-6 portrait:-ml-8 landscape:-ml-6 md:landscape:-ml-6";
-                                else if (sortedHand.length <= 15) mlClass = "sm:-ml-10 portrait:-ml-10 landscape:-ml-8 md:landscape:-ml-10";
-                                else mlClass = "sm:-ml-12 md:-ml-14 portrait:-ml-12 landscape:-ml-10 md:landscape:-ml-14"; 
+                                mlClass = "-ml-6 sm:-ml-8 lg:-ml-10"; 
                             }
 
                             const fanAngle = (i - (sortedHand.length - 1) / 2) * Math.min(6, 45 / sortedHand.length);
@@ -85,7 +83,7 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
 
                             return (
                                 <div key={card.id} 
-                                    className={`relative transition-all duration-300 ease-out group ${mlClass} ${isInvalid ? 'animate-shake' : ''}`} 
+                                    className={`relative transition-all duration-300 ease-out group ${mlClass} shrink-0 ${isInvalid ? 'animate-shake' : ''}`} 
                                     style={{ zIndex: isSelected ? 150 : i }}>
 
                                     <div className={`transition-all duration-300 ease-out origin-bottom mobile-fan cursor-pointer
@@ -113,6 +111,7 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                                 </div>
                             )
                         })}
+                        <div className="w-8 shrink-0"></div>
                     </div>
                 )}
             </div>

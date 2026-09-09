@@ -2,7 +2,7 @@
  * SHITHEAD GAME - PLAYING PHASE PANELS & SETTINGS
  */
 
-const SettingsModalBox = ({ onClose, lang, onBackToMenu }) => {
+const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal }) => {
     const [animSpeed, setAnimSpeed] = React.useState(() => localStorage.getItem('shithead_anim_speed') || 'normal');
     const [cardDesign, setCardDesign] = React.useState(() => localStorage.getItem('shithead_card_design') || 'red');
     const [jokerDesign, setJokerDesign] = React.useState(() => localStorage.getItem('shithead_joker_design') || 'origami');
@@ -90,6 +90,18 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu }) => {
                     </div>
                 </div>
 
+                {/* HIER GEFIXT: Der Regeln-Button direkt in den Einstellungen integriert */}
+                {setShowRulesModal && (
+                    <div className="mb-6">
+                        <button onClick={() => { setShowRulesModal(true); onClose(); }} className="w-full py-3 bg-black/40 border border-white/20 text-yellow-400 font-bold rounded-lg hover:bg-black/60 hover:border-yellow-400 transition-all uppercase tracking-wider flex items-center justify-center gap-2">
+                            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                            </svg>
+                            {T.rulesTitle || "Spielregeln anzeigen"}
+                        </button>
+                    </div>
+                )}
+
                 <div className="mt-auto border-t border-white/10 pt-4 flex flex-col gap-2">
                     <button onClick={onClose} className="w-full py-2.5 sm:py-3 bg-yellow-500 text-black font-black rounded-lg hover:bg-yellow-400 transition-all border-b-4 border-yellow-700 active:translate-y-0.5 active:border-b-0 uppercase tracking-wider text-xs sm:text-sm">
                         {T.rulesClose}
@@ -134,7 +146,7 @@ const ActionPanel = ({ isMyTurn, me, history, lang, simulationSpeed, setSimulati
     const removeLogEmojis = (text) => text.replace(/[\u{1F300}-\u{1F9FF}]|[\u{2700}-\u{27BF}]|[\u{1F600}-\u{1F64F}]|➡️|⏭️|🎲/gu, '').trim();
 
     return (
-        <div className="action-panel-container absolute z-[250] pointer-events-none transition-all duration-300 w-40 sm:w-80 portrait:scale-[0.8] portrait:origin-bottom-left flex flex-col gap-2"
+        <div className="action-panel-container absolute z-[250] pointer-events-none transition-all duration-300 w-40 sm:w-80 portrait:hidden flex flex-col gap-2"
              style={{ bottom: 'max(16px, env(safe-area-inset-bottom, 16px))', left: 'max(8px, env(safe-area-inset-left, 8px))' }}>
             <div className="flex p-2 sm:p-5 rounded-xl sm:rounded-2xl flex-col h-auto w-full backdrop-blur-md border border-white/10 bg-black/40 shadow-2xl pointer-events-auto transition-all duration-500">
                 <div 
@@ -172,15 +184,13 @@ const ActionPanel = ({ isMyTurn, me, history, lang, simulationSpeed, setSimulati
     );
 };
 
-const RulesButton = ({ setShowRulesModal, setShowSettings, lang }) => {
+/* HIER GEFIXT: RulesButton zeigt nur noch das Zahnrad an! */
+const RulesButton = ({ setShowSettings, lang }) => {
     return (
         <div className="rules-panel-container absolute z-[200] pointer-events-auto flex flex-row gap-2 sm:gap-3"
              style={{ top: 'max(16px, env(safe-area-inset-top, 16px))', right: 'max(16px, env(safe-area-inset-right, 16px))' }}>
-            <button onClick={() => setShowRulesModal(true)} className="bg-black/80 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl backdrop-blur-md border border-yellow-500/30 shadow-md text-yellow-400 font-bold text-xs sm:text-sm hover:bg-black/90 hover:border-yellow-400 hover:scale-105 transition-all text-center uppercase tracking-wider">
-                {window.TRANSLATIONS[lang].rulesTitle || "Regeln"}
-            </button>
-            <button onClick={() => setShowSettings(true)} className="bg-black/80 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl backdrop-blur-md border border-yellow-500/30 shadow-md text-yellow-400 font-bold text-xs sm:text-sm hover:bg-black/90 hover:border-yellow-400 hover:scale-105 transition-all text-center flex items-center justify-center">
-                <svg className="w-4 h-4 sm:w-6 sm:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <button onClick={() => setShowSettings(true)} className="bg-black/80 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl backdrop-blur-md border border-yellow-500/30 shadow-md text-yellow-400 hover:bg-black/90 hover:border-yellow-400 hover:scale-105 transition-all flex items-center justify-center">
+                <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>

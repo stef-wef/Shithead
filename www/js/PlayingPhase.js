@@ -176,7 +176,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         }
     }, [me?.finishedRank, simulationSpeed]);
 
-    // HIER GEFIXT: Neue schnellere Basis-Zeiten!
     const getBaseAnimDuration = () => {
         const speed = localStorage.getItem('shithead_anim_speed') || 'normal';
         if (speed === 'fast') return 250;
@@ -251,7 +250,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         }
     }
 
-    // HIER GEFIXT: Cleanup Timeouts warten auf das Delay aller fliegenden Karten!
     useEffect(() => {
         if (animatingCards.length > 0) {
             const timer = setTimeout(() => setAnimatingCards([]), getBaseAnimDuration() + 600);
@@ -559,14 +557,12 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     '--throw-mid-x': `${coords.x * 0.3}px`, '--throw-mid-y': `${coords.y * 0.3 - 40}px`, '--throw-mid-rot': `${(i * 15) - 10}deg`,
                     '--throw-to-rot': `${(Math.random() * 20 - 10)}deg`,
                     '--anim-duration': `${localAnimDur}ms`,
-                    // HIER GEFIXT: Weniger Delay beim Staggering (30ms), fliegende Karten kommen als Burst
                     animationDelay: `${i * (30 / (playerId === 'player' ? 1 : speedMultiplier))}ms`
                 }
             }));
             setAnimatingCards(animCards);
         }
 
-        // HIER GEFIXT: State-Update erst am Ende des perfekten physikalischen Bogens! (85%)
         const stateUpdateDelay = localAnimDur > 0 ? localAnimDur * 0.85 : 0;
 
         setTimeout(() => {
@@ -1061,7 +1057,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
     if (!me) return null;
 
     return (
-        // HIER GEFIXT: Rahmen komplett entfernt, Fullscreen Layout wie vorher!
         <div className="w-full h-[100dvh] relative font-sans bg-game overflow-hidden pb-safe pt-safe">
             
             {hostLeft && (
@@ -1090,7 +1085,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
             <TopOverlays jokerPopup={jokerPopup} lang={lang} />
             <ActionPanel isMyTurn={isMyTurn} me={me} history={gameState.history} lang={lang} simulationSpeed={simulationSpeed} setSimulationSpeed={setSimulationSpeed} />
-            <RulesButton setShowRulesModal={setShowRulesModal} setShowSettings={setShowSettingsModal} lang={lang} />
+            
+            <RulesButton setShowSettings={setShowSettingsModal} lang={lang} />
             
             {showRulesModal && <RulesModalBox setShowRulesModal={setShowRulesModal} lang={lang} />}
             {showSettingsModal && (
@@ -1101,6 +1097,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                         setGameState(prev => ({...prev, phase: 'menu'}));
                     }} 
                     lang={lang} 
+                    setShowRulesModal={setShowRulesModal}
                 />
             )}
 

@@ -7,7 +7,6 @@ const SetupPhase = ({ gameState, setGameState }) => {
     const [selectedCards, setSelectedCards] = useState([]);
     const [hostLeft, setHostLeft] = useState(false);
     
-    // States für die Menüs hinzugefügt
     const [showRulesModal, setShowRulesModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
 
@@ -113,8 +112,7 @@ const SetupPhase = ({ gameState, setGameState }) => {
                 </div>
             )}
 
-            {/* HIER NEU: Regel- und Einstellungs-Button gerendert */}
-            <RulesButton setShowRulesModal={setShowRulesModal} setShowSettings={setShowSettingsModal} lang={lang} />
+            <RulesButton setShowSettings={setShowSettingsModal} lang={lang} />
             
             {showRulesModal && <RulesModalBox setShowRulesModal={setShowRulesModal} lang={lang} />}
             {showSettingsModal && (
@@ -125,10 +123,11 @@ const SetupPhase = ({ gameState, setGameState }) => {
                         setGameState(prev => ({...prev, phase: 'menu'}));
                     }} 
                     lang={lang} 
+                    setShowRulesModal={setShowRulesModal}
                 />
             )}
 
-            <div className={`bg-gradient-to-b from-[#4a0a14] to-black p-6 sm:p-10 rounded-[2rem] border-2 ${gameState.isWaitingForOthers ? 'border-yellow-500 shadow-[0_0_50px_rgba(250,204,21,0.2)]' : 'border-yellow-500'} flex flex-col items-center text-center max-w-6xl w-full transition-all duration-500`}>
+            <div className={`bg-gradient-to-b from-[#4a0a14] to-black p-4 sm:p-10 rounded-2xl sm:rounded-[2rem] border-2 ${gameState.isWaitingForOthers ? 'border-yellow-500 shadow-[0_0_50px_rgba(250,204,21,0.2)]' : 'border-yellow-500'} flex flex-col items-center text-center max-w-6xl w-full transition-all duration-500`}>
                 
                 {gameState.isWaitingForOthers ? (
                     <div className="flex flex-col items-center justify-center py-8">
@@ -139,14 +138,14 @@ const SetupPhase = ({ gameState, setGameState }) => {
                     </div>
                 ) : (
                     <>
-                        <h2 className="text-3xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-600 mb-2 uppercase">{window.TRANSLATIONS[lang].setupTitle}</h2>
-                        <p className="text-gray-300 text-sm sm:text-xl font-bold mb-8">{window.TRANSLATIONS[lang].setupDesc}</p>
+                        <h2 className="text-2xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-600 mb-2 uppercase">{window.TRANSLATIONS[lang].setupTitle}</h2>
+                        <p className="text-gray-300 text-xs sm:text-xl font-bold mb-6 sm:mb-8">{window.TRANSLATIONS[lang].setupDesc}</p>
                         
-                        <div className="flex flex-row flex-wrap justify-center gap-2 sm:gap-3 mb-8 w-full">
+                        <div className="flex flex-row flex-wrap justify-center gap-1.5 sm:gap-3 mb-6 sm:mb-8 w-full portrait:scale-[0.85]">
                             {sortedHand.map(card => {
                                 const isSelected = !!selectedCards.find(c => c.id === card.id);
                                 return (
-                                    <div key={card.id} className="transition-transform hover:-translate-y-2 shrink-0 portrait:scale-[0.85] sm:portrait:scale-100">
+                                    <div key={card.id} className="transition-transform hover:-translate-y-2 shrink-0">
                                         <Card 
                                             card={card} 
                                             onClick={() => toggleSelection(card)} 
@@ -161,7 +160,7 @@ const SetupPhase = ({ gameState, setGameState }) => {
                         <button 
                             onClick={confirmSetup} 
                             disabled={selectedCards.length !== 3}
-                            className={`px-12 py-5 rounded-2xl font-black text-xl sm:text-2xl transition-all border-b-4 uppercase tracking-widest w-full max-w-sm ${selectedCards.length === 3 ? 'bg-gradient-to-b from-yellow-500 to-yellow-700 text-black border-yellow-800 hover:scale-105 shadow-[0_10px_25px_rgba(250,204,21,0.3)] active:translate-y-1' : 'bg-gray-800 text-gray-500 border-gray-900 cursor-not-allowed'}`}
+                            className={`px-12 py-4 sm:py-5 rounded-xl sm:rounded-2xl font-black text-lg sm:text-2xl transition-all border-b-4 uppercase tracking-widest w-full max-w-sm ${selectedCards.length === 3 ? 'bg-gradient-to-b from-yellow-500 to-yellow-700 text-black border-yellow-800 hover:scale-105 shadow-[0_10px_25px_rgba(250,204,21,0.3)] active:translate-y-1' : 'bg-gray-800 text-gray-500 border-gray-900 cursor-not-allowed'}`}
                         >
                             {selectedCards.length === 3 ? window.TRANSLATIONS[lang].startPlay : (3 - selectedCards.length)}
                         </button>

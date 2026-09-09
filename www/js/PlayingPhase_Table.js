@@ -4,7 +4,7 @@
 const { Card } = window; 
 
 const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, isSelectedValid, validMovesAvailable, handlePlayClick, executeTakePile, topConsecutiveCount, topRankLabel, lang, isMaxBots }) => (
-    <div id="player-node-center" className="center-play-area absolute top-[48%] portrait:top-[42%] left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-40 w-full max-w-2xl px-2 pointer-events-none portrait:scale-[0.70]">
+    <div id="player-node-center" className="center-play-area absolute top-[48%] portrait:top-[52%] left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-40 w-full max-w-2xl px-2 pointer-events-none portrait:scale-[0.70]">
         <div className="flex flex-row items-center justify-center gap-4 sm:gap-8 w-full pointer-events-none">
             
             <div id="draw-pile" className="relative w-[4.8rem] h-[6.8rem] sm:w-[6rem] sm:h-[8.5rem] lg:w-[6.5rem] lg:h-[9.5rem] shrink-0 pointer-events-auto">
@@ -43,7 +43,7 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
                 {playPile.length === 0 ? (
                     <div className={`w-full h-full rounded-xl flex flex-col items-center justify-center border-2 bg-white/[0.03] backdrop-blur-sm transition-all ${isMyTurn && selectedCardsLength > 0 && isSelectedValid ? 'border-green-400 text-green-400 bg-green-400/10 shadow-[inset_0_0_15px_rgba(74,222,128,0.2)]' : 'border-white/10 text-white/20'}`}>
                         <svg className="w-8 h-8 sm:w-12 sm:h-12 mb-1 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-                        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest">{window.TRANSLATIONS[lang].playPile.split(' ')[0]}</span>
+                        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest">{lang === 'de' ? 'LEGEN' : 'PLAY'}</span>
                     </div>
                 ) : (
                     playPile.map((card, i) => {
@@ -73,21 +73,22 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
                     })
                 )}
 
+                {/* HIER GEFIXT: Texte direkt auf LEGEN, NEHMEN und GESPERRT geändert */}
                 {isMyTurn && !validMovesAvailable && playPile.length > 0 && (
                     <div className="absolute inset-0 bg-red-600/20 rounded-xl z-[160] pointer-events-none shadow-[inset_0_0_50px_rgba(220,38,38,0.8)] animate-pulse flex items-center justify-center">
-                        <span className="text-xs sm:text-sm font-black bg-red-700/90 text-white px-3 py-1.5 rounded shadow-md tracking-wider uppercase drop-shadow-md">{window.TRANSLATIONS[lang].takePile}</span>
+                        <span className="text-xs sm:text-sm font-black bg-red-700/90 text-white px-3 py-1.5 rounded shadow-md tracking-wider uppercase drop-shadow-md">{lang === 'de' ? 'NEHMEN' : 'TAKE'}</span>
                     </div>
                 )}
 
                 {isMyTurn && validMovesAvailable && selectedCardsLength > 0 && isSelectedValid && (
                     <div className="absolute inset-0 bg-green-500/20 rounded-xl z-[160] pointer-events-none shadow-[inset_0_0_50px_rgba(74,222,128,0.8)] animate-pulse flex items-center justify-center">
-                        <span className="text-xs sm:text-sm font-black bg-green-600/90 text-white px-3 py-1.5 rounded shadow-md tracking-wider uppercase drop-shadow-md">{window.TRANSLATIONS[lang].playPile.split(' ')[0]}</span>
+                        <span className="text-xs sm:text-sm font-black bg-green-600/90 text-white px-3 py-1.5 rounded shadow-md tracking-wider uppercase drop-shadow-md">{lang === 'de' ? 'LEGEN' : 'PLAY'}</span>
                     </div>
                 )}
 
                 {isMyTurn && selectedCardsLength > 0 && !isSelectedValid && (
                     <div className="absolute inset-0 bg-red-600/20 rounded-xl z-[160] pointer-events-none shadow-[inset_0_0_50px_rgba(220,38,38,0.8)] animate-pulse flex items-center justify-center">
-                        <span className="text-xs sm:text-sm font-black bg-red-700/90 text-white px-3 py-1.5 rounded shadow-md tracking-wider uppercase drop-shadow-md">Gesperrt</span>
+                        <span className="text-xs sm:text-sm font-black bg-red-700/90 text-white px-3 py-1.5 rounded shadow-md tracking-wider uppercase drop-shadow-md">{lang === 'de' ? 'GESPERRT' : 'LOCKED'}</span>
                     </div>
                 )}
 
@@ -133,22 +134,26 @@ const AnimationsLayer = ({ animatingCards, animatingDraws, burningPile, ANIMATIO
 
 const getBotPositionClass = (index, totalBots) => {
     let baseClass = "";
+    let portraitScale = "portrait:scale-[0.55]";
+    
     if (totalBots === 1) {
-        baseClass = "top-[12%] portrait:top-[10%] landscape:top-[8%] left-1/2 -translate-x-1/2"; 
+        baseClass = "top-[12%] portrait:top-[12%] landscape:top-[8%] left-1/2 -translate-x-1/2"; 
     } else if (totalBots === 2) {
-        baseClass = index === 0 ? "top-[15%] portrait:top-[33%] portrait:left-[-1rem] landscape:top-[40%] left-2 sm:left-[8%] landscape:-translate-y-1/2" 
-                                : "top-[15%] portrait:top-[33%] portrait:right-[-1rem] landscape:top-[40%] right-2 sm:right-[8%] landscape:-translate-y-1/2"; 
+        baseClass = index === 0 ? "top-[15%] portrait:top-[20%] portrait:left-[-1rem] landscape:top-[40%] left-2 sm:left-[8%] landscape:-translate-y-1/2" 
+                                : "top-[15%] portrait:top-[20%] portrait:right-[-1rem] landscape:top-[40%] right-2 sm:right-[8%] landscape:-translate-y-1/2"; 
     } else if (totalBots === 3) {
-        if (index === 0) baseClass = "top-[25%] portrait:top-[33%] portrait:left-[-1rem] landscape:top-[38%] left-1 sm:left-[6%] landscape:-translate-y-1/2"; 
-        if (index === 1) baseClass = "top-[7%] portrait:top-[5%] landscape:top-[5%] left-1/2 -translate-x-1/2"; 
-        if (index === 2) baseClass = "top-[25%] portrait:top-[33%] portrait:right-[-1rem] landscape:top-[38%] right-1 sm:right-[6%] landscape:-translate-y-1/2"; 
+        if (index === 0) baseClass = "top-[25%] portrait:top-[26%] portrait:left-[-1rem] landscape:top-[38%] left-1 sm:left-[6%] landscape:-translate-y-1/2"; 
+        if (index === 1) baseClass = "top-[7%] portrait:top-[6%] landscape:top-[5%] left-1/2 -translate-x-1/2"; 
+        if (index === 2) baseClass = "top-[25%] portrait:top-[26%] portrait:right-[-1rem] landscape:top-[38%] right-1 sm:right-[6%] landscape:-translate-y-1/2"; 
     } else if (totalBots === 4) {
-        if (index === 0) baseClass = "top-[28%] portrait:top-[35%] portrait:left-[-1rem] landscape:top-[35%] left-0 sm:left-[4%] -translate-y-1/2"; 
-        if (index === 1) baseClass = "top-[8%] portrait:top-[8%] landscape:top-[8%] left-[25%] landscape:left-[30%] -translate-x-1/2"; 
-        if (index === 2) baseClass = "top-[8%] portrait:top-[8%] landscape:top-[8%] right-[25%] landscape:right-[30%] translate-x-1/2"; 
-        if (index === 3) baseClass = "top-[28%] portrait:top-[35%] portrait:right-[-1rem] landscape:top-[35%] right-0 sm:right-[4%] -translate-y-1/2"; 
+        portraitScale = "portrait:scale-[0.48]"; 
+        if (index === 0) baseClass = "top-[28%] portrait:top-[26%] portrait:left-[-1.5rem] landscape:top-[35%] landscape:left-[4%] landscape:-translate-y-1/2"; 
+        if (index === 1) baseClass = "top-[8%] portrait:top-[6%] portrait:left-[1rem] landscape:top-[8%] landscape:left-[30%] landscape:-translate-x-1/2"; 
+        if (index === 2) baseClass = "top-[8%] portrait:top-[6%] portrait:right-[1rem] landscape:top-[8%] landscape:right-[30%] landscape:translate-x-1/2"; 
+        if (index === 3) baseClass = "top-[28%] portrait:top-[26%] portrait:right-[-1.5rem] landscape:top-[35%] landscape:right-[4%] landscape:-translate-y-1/2"; 
     }
-    return `absolute ${baseClass} bot-pos-${index}-${totalBots} bot-container portrait:scale-[0.55] origin-top`; 
+    
+    return `absolute ${baseClass} bot-pos-${index}-${totalBots} bot-container ${portraitScale} origin-top`; 
 };
 
 const BotsArea = ({ bots, currentPlayerIndex, isTestMode, lang }) => (
@@ -196,7 +201,7 @@ const BotsArea = ({ bots, currentPlayerIndex, isTestMode, lang }) => (
                         </div>
                     )}
 
-                    <div className={`text-[10px] sm:text-xs font-bold text-white drop-shadow-md px-3 py-1 rounded-full mt-2 transition-colors ${isBotTurn ? 'bg-yellow-900/80 border border-yellow-500/50 text-black' : 'bg-black/60 border border-white/10'}`}>
+                    <div className={`text-[10px] sm:text-xs font-bold text-white drop-shadow-md px-3 py-1 rounded-full mt-2 transition-all duration-300 ${isBotTurn ? 'bg-yellow-500 text-black shadow-[0_0_20px_rgba(250,204,21,1)] scale-125' : 'bg-black/60 border border-white/10'}`}>
                         {p.name} {p.finishedRank && <span className="text-yellow-400 ml-1">({p.finishedRank}{window.TRANSLATIONS[lang].place})</span>}
                         {!isTestMode && !p.finishedRank && <span className="text-gray-400 ml-1">({p.hand.length})</span>}
                     </div>
