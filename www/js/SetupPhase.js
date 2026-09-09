@@ -161,17 +161,17 @@ const SetupPhase = ({ gameState, setGameState }) => {
                         <h2 className="text-2xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-600 mb-2 uppercase">{window.TRANSLATIONS[lang].setupTitle}</h2>
                         <p className="text-gray-300 text-xs sm:text-xl font-bold mb-6 sm:mb-8">{window.TRANSLATIONS[lang].setupDesc}</p>
                         
-                        {/* HIER GEFIXT: Grid-Layout für Smartphones, damit nichts mehr zerquetscht wird */}
-                        <div className="grid grid-cols-4 sm:flex sm:flex-row sm:flex-wrap justify-center place-items-center gap-2 sm:gap-4 mb-6 sm:mb-8 w-full px-1 max-w-sm sm:max-w-none mx-auto portrait:scale-95 sm:portrait:scale-100">
+                        {/* HIER GEFIXT: Das alte, flexible Layout mit Flex-Wrap ist wiederhergestellt! */}
+                        <div className="flex flex-row flex-wrap justify-center gap-1.5 sm:gap-3 mb-6 sm:mb-8 w-full portrait:scale-[0.85]">
                             {sortedHand.map(card => {
                                 const isSelected = !!selectedCards.find(c => c.id === card.id);
                                 return (
-                                    <div key={card.id} className="transition-transform hover:-translate-y-2 shrink-0">
+                                    <div key={card.id} className="transition-transform shrink-0">
                                         <Card 
                                             card={card} 
                                             onClick={() => toggleSelection(card)} 
                                             selected={isSelected}
-                                            className={`cursor-pointer transition-all duration-300 ${isSelected ? 'shadow-[0_0_25px_rgba(250,204,21,0.8)] border-yellow-400 scale-105' : 'hover:shadow-[0_0_15px_rgba(255,255,255,0.3)] hover:scale-105'}`}
+                                            className={`cursor-pointer transition-all duration-300`}
                                         />
                                     </div>
                                 )
@@ -181,7 +181,7 @@ const SetupPhase = ({ gameState, setGameState }) => {
                         <button 
                             onClick={confirmSetup} 
                             disabled={selectedCards.length !== 3}
-                            className={`px-12 py-4 sm:py-5 rounded-xl sm:rounded-2xl font-black text-lg sm:text-2xl transition-all border-b-4 uppercase tracking-widest w-full max-w-sm ${selectedCards.length === 3 ? 'bg-gradient-to-b from-yellow-500 to-yellow-700 text-black border-yellow-800 hover:scale-105 shadow-[0_10px_25px_rgba(250,204,21,0.3)] active:translate-y-1' : 'bg-gray-800 text-gray-500 border-gray-900 cursor-not-allowed'}`}
+                            className={`px-12 py-4 sm:py-5 rounded-xl sm:rounded-2xl font-black text-lg sm:text-2xl transition-all border-b-4 uppercase tracking-widest w-full max-w-sm ${selectedCards.length === 3 ? 'bg-gradient-to-b from-yellow-500 to-yellow-700 text-black border-yellow-800 shadow-[0_10px_25px_rgba(250,204,21,0.3)] active:translate-y-1' : 'bg-gray-800 text-gray-500 border-gray-900 cursor-not-allowed'}`}
                         >
                             {selectedCards.length === 3 ? window.TRANSLATIONS[lang].startPlay : (3 - selectedCards.length)}
                         </button>
