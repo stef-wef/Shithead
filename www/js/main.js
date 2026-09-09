@@ -9,8 +9,8 @@ const MENU_BG_CARDS = [
     { id: 'm_j2', suit: 'None', rank: 'Joker', variant: 2, rot: -5, top: '8%', right: '35%', z: 0, delay: '-5s', dur: '13s' },
     { id: 'm_s1', suit: 'Hearts', rank: '10', rot: 25, bottom: '18%', left: '12%', z: 2, delay: '-4s', dur: '12s' },
     { id: 'm_s2', suit: 'Spades', rank: '8', rot: -20, top: '25%', right: '5%', z: 1, delay: '-9s', dur: '16s' },
-    { id: 'm_s3', suit: 'Club', rank: '7', rot: 35, top: '45%', left: '-2%', z: 0, delay: '-8s', dur: '18s' },
-    { id: 'm_s4', suit: 'Shovel', rank: '2', rot: -35, bottom: '2%', left: '45%', z: 1, delay: '-3s', dur: '14s' },
+    { id: 'm_s3', suit: 'Clubs', rank: '7', rot: 35, top: '45%', left: '-2%', z: 0, delay: '-8s', dur: '18s' },
+    { id: 'm_s4', suit: 'Diamonds', rank: '2', rot: -35, bottom: '2%', left: '45%', z: 1, delay: '-3s', dur: '14s' },
 ];
 
 const BugReporter = () => {
@@ -169,6 +169,7 @@ const AppContent = () => {
     const [isTestMode, setIsTestMode] = useState(false);
 
     const lang = gameState.language || 'de';
+    const isVIP = playerName.trim().toLowerCase() === 'stef';
 
     React.useEffect(() => {
         const bg = localStorage.getItem('shithead_table_bg') || 'red';
@@ -246,7 +247,6 @@ const AppContent = () => {
             const me = lobbyPlayers.find(p => p.id === window.gameSocket?.id);
             const isHost = me && me.isHost;
 
-            // HIER GEFIXT: Nur der HOST mischt das Deck und funkt es an alle anderen!
             if (isHost) {
                 const deck = generateDeck(lobbyPlayers.length); 
                 
@@ -284,7 +284,6 @@ const AppContent = () => {
                 setGameState(prev => ({ ...prev, ...newState }));
                 window.gameSocket.emit("update_gamestate", { newState });
             } else {
-                // Clients erhalten leere Hände und warten einfach 100ms auf den Spielstand vom Host!
                 let players = lobbyPlayers.map((p, index) => ({
                     id: p.id === window.gameSocket?.id ? 'player' : p.id,
                     realId: p.id,
@@ -308,8 +307,10 @@ const AppContent = () => {
         }, 2000);
     };
 
+    let currentView = null;
+
     if (gameState.phase === 'loading') {
-        return (
+        currentView = (
             <div className="bg-game flex flex-col items-center justify-center h-[100dvh] w-full p-4 z-50 relative overflow-hidden">
                 <div className="flex flex-col items-center">
                     <div className="mb-8"><JokerFaceSVG className="w-20 h-20 sm:w-28 sm:h-28" variant={0} /></div>
@@ -324,13 +325,10 @@ const AppContent = () => {
                 </div>
             </div>
         );
-    }
-
-    if (gameState.phase === 'menu') {
+    } else if (gameState.phase === 'menu') {
         const isNameValid = playerName.trim().length > 0;
-        const isVIP = ['stef', 'elias'].includes(playerName.trim().toLowerCase());
 
-        return (
+        currentView = (
             <div className="bg-menu flex flex-col items-center justify-center h-[100dvh] w-full p-2 sm:p-4 z-10 relative overflow-hidden pt-safe pb-safe">
                 
                 {showMultiplayer && (
@@ -474,10 +472,8 @@ const AppContent = () => {
                 </div>
             </div>
         );
-    }
-
-    if (gameState.phase === 'finished') {
-        return (
+    } else if (gameState.phase === 'finished') {
+        currentView = (
             <div className="bg-finished flex flex-col items-center justify-center h-[100dvh] w-full p-4 z-10 font-sans">
                 <div className="bg-black/60 p-6 md:p-12 rounded-[2rem] shadow-[0_0_60px_rgba(250,204,21,0.2)] max-w-lg w-full text-center border-2 border-yellow-500/50 backdrop-blur-md relative overflow-hidden animate-pop">
                     
@@ -500,23 +496,25 @@ const AppContent = () => {
                 </div>
             </div>
         );
+    } else {
+        currentView = (
+            <div className="h-[100dvh] w-full relative overflow-hidden pb-safe pt-safe bg-game">
+                {gameState.phase === 'setup' && <SetupPhase gameState={gameState} setGameState={setGameState} />}
+                {gameState.phase === 'playing' && <PlayingPhase gameState={gameState} setGameState={setGameState} />}
+            </div>
+        );
     }
 
     return (
-        <div className="h-[100dvh] w-full relative overflow-hidden pb-safe pt-safe bg-game">
-            {gameState.phase === 'setup' && <SetupPhase gameState={gameState} setGameState={setGameState} />}
-            {gameState.phase === 'playing' && <PlayingPhase gameState={gameState} setGameState={setGameState} />}
-        </div>
+        <>
+            {currentView}
+            {isVIP && <BugReporter />}
+        </>
     );
 };
 
 const App = () => {
-    return (
-        <>
-            <AppContent />
-            <BugReporter />
-        </>
-    );
+    return <AppContent />;
 };
 
 const root = ReactDOM.createRoot(document.getElementById('root'));

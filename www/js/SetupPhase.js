@@ -161,17 +161,17 @@ const SetupPhase = ({ gameState, setGameState }) => {
                         <h2 className="text-2xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-600 mb-2 uppercase">{window.TRANSLATIONS[lang].setupTitle}</h2>
                         <p className="text-gray-300 text-xs sm:text-xl font-bold mb-6 sm:mb-8">{window.TRANSLATIONS[lang].setupDesc}</p>
                         
-                        {/* HIER GEFIXT: Das alte, flexible Layout mit Flex-Wrap ist wiederhergestellt! */}
-                        <div className="flex flex-row flex-wrap justify-center gap-1.5 sm:gap-3 mb-6 sm:mb-8 w-full portrait:scale-[0.85]">
+                        {/* HIER GEFIXT: Das perfekt wrapende Flex-Layout für 7 Karten (4 oben, 3 unten) ohne Skalierungs-Overlap! Hover-Effekt ist wieder da. */}
+                        <div className="flex flex-row flex-wrap justify-center gap-2 sm:gap-3 mb-6 sm:mb-8 w-full max-w-[340px] sm:max-w-none mx-auto">
                             {sortedHand.map(card => {
                                 const isSelected = !!selectedCards.find(c => c.id === card.id);
                                 return (
-                                    <div key={card.id} className="transition-transform shrink-0">
+                                    <div key={card.id} className="shrink-0">
                                         <Card 
                                             card={card} 
                                             onClick={() => toggleSelection(card)} 
                                             selected={isSelected}
-                                            className={`cursor-pointer transition-all duration-300`}
+                                            className={`cursor-pointer transition-all duration-300 ${!isSelected ? 'hover:-translate-y-2 hover:scale-105 hover:shadow-[0_0_15px_rgba(255,255,255,0.3)]' : ''}`}
                                         />
                                     </div>
                                 )

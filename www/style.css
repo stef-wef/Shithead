@@ -52,6 +52,8 @@ body[data-table-bg="blue"] .bg-game { background-color: #0f172a; }
 }
 
 .card-shadow { box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -1px rgba(0, 0, 0, 0.2); }
+
+/* HIER GEFIXT: Karten springen beim Auswählen wieder nach oben (translateY) */
 .card-selected {
     transform: translateY(-20px) scale(1.05) !important;
     box-shadow: 0 15px 30px -5px rgba(250, 204, 21, 0.8) !important;
@@ -116,7 +118,6 @@ body[data-card-design="green"] .card-back-pattern { background-color: #064e3b; b
 .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(250,204,21,0.5); border-radius: 4px; }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(250,204,21,0.8); }
 
-/* HIER NEU: Scrollbar verstecken für Swipe-Bereich */
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -140,7 +141,7 @@ body[data-card-design="green"] .card-back-pattern { background-color: #064e3b; b
     }
 }
 
-/* HIER NEU: Im Hochformat sind die Karten jetzt flach (0deg), perfekt zum Scrollen! */
+/* HIER GEFIXT: Sprunganimation für ausgewählte Karten auch im Portrait-Modus (Handy) reaktiviert */
 @media (orientation: portrait) {
     .mobile-fan {
         transform: translateY(0) rotate(0deg) !important;

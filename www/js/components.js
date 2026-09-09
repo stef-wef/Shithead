@@ -178,11 +178,9 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
     ? 'w-[3.2rem] h-[4.5rem] sm:w-[4rem] sm:h-[6rem]' 
     : 'w-[4.8rem] h-[6.8rem] sm:w-[6rem] sm:h-[8.5rem] lg:w-[6.5rem] lg:h-[9.5rem]';
     
-  const rankText = small ? 'text-lg sm:text-2xl tracking-tighter' : 'text-3xl sm:text-4xl lg:text-5xl tracking-tighter';
-  const suitText = small ? 'text-sm sm:text-lg' : 'text-2xl sm:text-3xl lg:text-4xl';
-
-  // HIER GEFIXT: Spezifische Schriftgröße für das Joker-J
-  const jokerRankText = small ? 'text-base sm:text-xl tracking-tighter' : 'text-xl sm:text-4xl lg:text-5xl tracking-tighter';
+  const rankText = small ? 'text-[1.1rem] sm:text-2xl' : 'text-2xl sm:text-4xl lg:text-5xl';
+  const suitText = small ? 'text-sm sm:text-xl' : 'text-xl sm:text-3xl lg:text-4xl';
+  const jokerRankText = small ? 'text-sm sm:text-xl' : 'text-xl sm:text-3xl lg:text-4xl';
 
   const handleClick = (e) => {
     if (disabled && hidden && onClick) { onClick(e); return; }
@@ -235,8 +233,8 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
   const symbol = suitSymbols[card.suit];
 
   let specialClass = ""; 
-  let bgClass = "bg-gradient-to-br from-white to-gray-100 border-gray-300"; 
-  let textColClass = isRed ? 'suit-red' : 'suit-black';
+  let bgClass = "bg-gradient-to-br from-[#ffffff] to-[#f8fafc] border-slate-200"; 
+  let textColClass = isRed ? 'text-red-600' : 'text-slate-800';
   let customStyle = { ...style }; 
 
   let jFontClass = "drop-shadow-sm";
@@ -245,7 +243,6 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
   if (isJoker) {
       if (jokerStyle === 'balatro') {
           textColClass = "text-white"; 
-          
           jFontClass = "font-black drop-shadow-md";
           jFontStyle = { fontFamily: "'Courier New', Courier, monospace" };
 
@@ -263,7 +260,6 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
           }
       } else if (jokerStyle === 'cosmic') {
           textColClass = "text-white"; 
-          
           jFontClass = "font-black text-white";
           jFontStyle = { fontFamily: "'Arial Black', 'Impact', sans-serif", textShadow: '0 0 8px rgba(255,255,255,0.8), 0 0 15px rgba(255,255,255,0.5)' };
 
@@ -282,6 +278,12 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
       }
   }
 
+  const centerWatermark = !isJoker && (
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.08]">
+          <span className="text-[3rem] sm:text-[4.5rem] lg:text-[6rem] leading-none drop-shadow-sm">{symbol}</span>
+      </div>
+  );
+
   return (
     <div 
       onClick={handleClick}
@@ -289,28 +291,30 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
       className={`${sizeClass} rounded-xl border card-shadow select-none transition-transform duration-200 ease-out relative shrink-0 overflow-hidden
         ${bgClass} ${textColClass}
         ${selected ? 'card-selected' : ''} 
-        ${!disabled ? 'cursor-pointer hover:shadow-[0_10px_20px_rgba(0,0,0,0.5)] z-20' : ''} 
+        ${!disabled ? 'cursor-pointer hover:-translate-y-2 hover:shadow-[0_10px_20px_rgba(0,0,0,0.5)] z-20' : ''} 
         ${specialClass} ${className}`}
       style={customStyle}
     >
-      <div className="absolute top-1 left-1 sm:top-1.5 sm:left-2 flex flex-col items-center leading-none pointer-events-none">
+      {centerWatermark}
+
+      <div className="absolute top-1 left-1.5 sm:top-2 sm:left-2 flex flex-col items-center leading-none pointer-events-none">
         {isJoker ? (
           <div className={`${jokerRankText} ${jFontClass}`} style={jFontStyle}>J</div>
         ) : (
           <>
-            <div className={`${rankText} font-black drop-shadow-sm`}>{card.rank}</div>
-            <div className={`${suitText} leading-[0.8] drop-shadow-sm mt-0`}>{symbol}</div>
+            <div className={`${rankText} font-black tracking-tighter drop-shadow-sm`}>{card.rank}</div>
+            <div className={`${suitText} leading-[0.85] drop-shadow-sm mt-0`}>{symbol}</div>
           </>
         )}
       </div>
       
-      <div className="absolute bottom-1 right-1 sm:bottom-1.5 sm:right-2 flex-col items-center leading-none rotate-180 pointer-events-none hidden sm:flex portrait:hidden">
+      <div className="absolute bottom-1 right-1.5 sm:bottom-2 sm:right-2 flex flex-col items-center leading-none rotate-180 pointer-events-none">
         {isJoker ? (
           <div className={`${jokerRankText} ${jFontClass}`} style={jFontStyle}>J</div>
         ) : (
           <>
-            <div className={`${rankText} font-black drop-shadow-sm`}>{card.rank}</div>
-            <div className={`${suitText} leading-[0.8] drop-shadow-sm mt-0`}>{symbol}</div>
+            <div className={`${rankText} font-black tracking-tighter drop-shadow-sm`}>{card.rank}</div>
+            <div className={`${suitText} leading-[0.85] drop-shadow-sm mt-0`}>{symbol}</div>
           </>
         )}
       </div>
