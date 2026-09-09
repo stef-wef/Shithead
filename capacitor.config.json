@@ -1,0 +1,6 @@
+{
+  "appId": "com.deinname.shithead",
+  "appName": "Shithead",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
