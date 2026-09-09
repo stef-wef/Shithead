@@ -181,6 +181,9 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
   const rankText = small ? 'text-[1.1rem] sm:text-2xl' : 'text-2xl sm:text-4xl lg:text-5xl';
   const suitText = small ? 'text-sm sm:text-xl' : 'text-xl sm:text-3xl lg:text-4xl';
   const jokerRankText = small ? 'text-sm sm:text-xl' : 'text-xl sm:text-3xl lg:text-4xl';
+  
+  // HIER GEFIXT: Dynamische Größe für das Wasserzeichen, damit es kleine Karten nicht überschneidet
+  const watermarkText = small ? 'text-[1.75rem] sm:text-[2.25rem]' : 'text-[3rem] sm:text-[4.5rem] lg:text-[6rem]';
 
   const handleClick = (e) => {
     if (disabled && hidden && onClick) { onClick(e); return; }
@@ -278,9 +281,10 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
       }
   }
 
+  // HIER GEFIXT: Angepasste Schriftgröße und leicht verringerte Deckkraft
   const centerWatermark = !isJoker && (
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.08]">
-          <span className="text-[3rem] sm:text-[4.5rem] lg:text-[6rem] leading-none drop-shadow-sm">{symbol}</span>
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.06]">
+          <span className={`${watermarkText} leading-none drop-shadow-sm`}>{symbol}</span>
       </div>
   );
 

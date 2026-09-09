@@ -11,7 +11,8 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
     const effectiveTop = getEffectiveTopCard(playPile);
 
     return (
-        <div id="player-node-player" className="player-hand-area absolute bottom-0 sm:bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end pointer-events-none z-30 w-full max-w-5xl px-0 sm:px-2 pb-1 sm:pb-4 portrait:scale-[0.7] portrait:origin-bottom">
+        /* HIER GEFIXT: portrait:w-[145vw] und portrait:max-w-[145vw] hinzugefügt, um den 0.7 Scale-Schwund auszugleichen! */
+        <div id="player-node-player" className="player-hand-area absolute bottom-0 sm:bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end pointer-events-none z-30 w-full max-w-5xl px-0 sm:px-2 pb-1 sm:pb-4 portrait:scale-[0.7] portrait:origin-bottom portrait:w-[145vw] portrait:max-w-[145vw]">
             
             <div className="flex justify-center gap-3 sm:gap-8 mb-2 sm:mb-6 pointer-events-auto relative z-0 transition-all duration-300">
                 {me.faceDown.map((card, i) => {
@@ -27,7 +28,6 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                     <div key={`td-${i}`} className={`relative w-[4.5rem] h-[6.5rem] sm:w-[5.5rem] sm:h-[8rem] md:w-20 md:h-32 lg:w-24 lg:h-36 shrink-0 ${isInvalid ? 'animate-shake' : ''}`}>
                         
                         {card && (
-                            /* HIER GEFIXT: Hover Hover/Springeffekt für FaceDown wiederhergestellt */
                             <div className={`absolute top-0 left-0 w-full h-full z-20 transition-all duration-300 ease-out origin-bottom ${isFaceDownActive ? 'hover:-translate-y-4 sm:hover:-translate-y-8 hover:scale-105 hover:z-50 cursor-pointer drop-shadow-[0_0_20px_rgba(250,204,21,0.8)]' : ''}`}>
                                 <Card 
                                     card={card} hidden={true} 
@@ -39,7 +39,6 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                         )}
 
                         {me.faceUp[i] && (
-                            /* HIER GEFIXT: Hover/Springeffekt für FaceUp wiederhergestellt */
                             <div className={`absolute top-1 left-1 w-full h-full z-30 transition-all duration-300 ease-out origin-bottom ${isFaceUpSelected ? '-translate-y-6 sm:-translate-y-12 scale-110' : (isFaceUpActive ? 'hover:-translate-y-4 sm:hover:-translate-y-8 hover:scale-105 hover:z-50 cursor-pointer' : '')}`}>
                                 <Card 
                                     card={me.faceUp[i]} 
@@ -60,12 +59,12 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                 )})}
             </div>
 
-            {/* HIER GEFIXT: Padding oben (pt-24) und negativer Margin (-mt-12) erhalten, damit springende Handkarten nicht abgeschnitten werden */}
+            {/* HIER GEFIXT: Das w-full des scrollenden Bereichs nutzt nun die neuen 145vw optimal bis an die Bildschirmränder aus */}
             <div className="relative w-full overflow-x-auto no-scrollbar pt-24 pb-6 -mt-12 pointer-events-auto z-[200]" style={{ WebkitOverflowScrolling: 'touch' }}>
                 {sortedHand.length === 0 ? (
                     <div className="text-gray-400 italic text-sm sm:text-xl font-bold py-2 mb-2 w-full text-center"></div>
                 ) : (
-                    <div className="flex flex-row items-end w-max mx-auto px-4 sm:px-8">
+                    <div className="flex flex-row items-end w-max mx-auto px-8 portrait:px-[10vw] sm:px-8">
                         {sortedHand.map((card, i) => {
                             const isSelected = !!selectedCards.find(c => c.id === card.id);
                             const isInvalid = invalidCards.includes(card.id);
@@ -88,7 +87,6 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                                     className={`relative transition-all duration-300 ease-out group ${mlClass} shrink-0 ${isInvalid ? 'animate-shake' : ''}`} 
                                     style={{ zIndex: isSelected ? 150 : i }}>
 
-                                    {/* HIER GEFIXT: isSelected Hover und isMyTurn Hover wieder eingesetzt */}
                                     <div className={`transition-all duration-300 ease-out origin-bottom mobile-fan cursor-pointer
                                         ${isSelected ? 'mobile-fan-selected -translate-y-6 sm:-translate-y-12 scale-110' : (isMyTurn ? 'hover:-translate-y-4 sm:hover:-translate-y-8 hover:scale-105' : '')}
                                     `}
