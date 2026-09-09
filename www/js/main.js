@@ -243,36 +243,68 @@ const AppContent = () => {
         setGameState(prev => ({ ...prev, phase: 'loading' }));
 
         setTimeout(() => {
-            const deck = generateDeck(lobbyPlayers.length); 
-            
-            let players = lobbyPlayers.map((p, index) => ({
-                id: p.id === window.gameSocket?.id ? 'player' : p.id,
-                realId: p.id,
-                name: p.name,
-                isBot: false,
-                index: index,
-                hand: [], faceDown: [], faceUp: [], finishedRank: null
-            }));
+            const me = lobbyPlayers.find(p => p.id === window.gameSocket?.id);
+            const isHost = me && me.isHost;
 
-            players.forEach(p => {
-                for(let i=0; i<3; i++) p.faceDown.push(deck.pop());
-                for(let i=0; i<7; i++) p.hand.push(deck.pop());
-            });
+            // HIER GEFIXT: Nur der HOST mischt das Deck und funkt es an alle anderen!
+            if (isHost) {
+                const deck = generateDeck(lobbyPlayers.length); 
+                
+                let players = lobbyPlayers.map((p, index) => ({
+                    id: p.id === window.gameSocket?.id ? 'player' : p.id,
+                    realId: p.id,
+                    name: p.name,
+                    isBot: false,
+                    isHost: p.isHost,
+                    index: index,
+                    hand: [], faceDown: [], faceUp: [], finishedRank: null
+                }));
 
-            setGameState(prev => ({ 
-                ...prev, 
-                phase: 'setup', 
-                players, 
-                deck, 
-                playPile: [], 
-                currentPlayerIndex: 0, 
-                history: [window.TRANSLATIONS[lang].logDistributed], 
-                forcedUnder7: false, 
-                turnCounter: 0, 
-                isTestMode: false,
-                isOnline: true,
-                roomCode: activeRoomCode
-            }));
+                players.forEach(p => {
+                    for(let i=0; i<3; i++) p.faceDown.push(deck.pop());
+                    for(let i=0; i<7; i++) p.hand.push(deck.pop());
+                });
+
+                const newState = { 
+                    phase: 'setup', 
+                    language: lang,
+                    players, 
+                    deck, 
+                    playPile: [], 
+                    currentPlayerIndex: 0, 
+                    history: [window.TRANSLATIONS[lang].logDistributed], 
+                    forcedUnder7: false, 
+                    turnCounter: 0, 
+                    isTestMode: false,
+                    difficulty: 'normal',
+                    isOnline: true,
+                    roomCode: activeRoomCode
+                };
+
+                setGameState(prev => ({ ...prev, ...newState }));
+                window.gameSocket.emit("update_gamestate", { newState });
+            } else {
+                // Clients erhalten leere Hände und warten einfach 100ms auf den Spielstand vom Host!
+                let players = lobbyPlayers.map((p, index) => ({
+                    id: p.id === window.gameSocket?.id ? 'player' : p.id,
+                    realId: p.id,
+                    name: p.name,
+                    isBot: false,
+                    isHost: p.isHost,
+                    index: index,
+                    hand: [], faceDown: [], faceUp: [], finishedRank: null
+                }));
+
+                setGameState(prev => ({
+                    ...prev,
+                    phase: 'setup',
+                    isOnline: true,
+                    roomCode: activeRoomCode,
+                    players: players,
+                    deck: [], 
+                    history: [window.TRANSLATIONS[lang].logDistributed]
+                }));
+            }
         }, 2000);
     };
 

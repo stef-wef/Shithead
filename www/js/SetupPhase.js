@@ -37,13 +37,34 @@ const SetupPhase = ({ gameState, setGameState }) => {
             };
 
             const onLobbyClosed = () => setHostLeft(true);
+
+            // HIER GEFIXT: Hört auf den Host-Sync und übernimmt Deck + Handkarten!
+            const onGameStateUpdate = (newState) => {
+                if (newState.phase === 'setup') {
+                    setGameState(prev => {
+                        const mappedState = { ...newState };
+                        mappedState.players = newState.players.map(p => {
+                            let mappedId = p.id;
+                            if (p.id === window.gameSocket.id || p.realId === window.gameSocket.id) mappedId = 'player';
+                            return {
+                                ...p,
+                                id: mappedId,
+                                realId: p.realId || p.id
+                            };
+                        });
+                        return { ...prev, ...mappedState };
+                    });
+                }
+            };
             
             window.gameSocket.on("all_setup_ready", onAllSetupReady);
             window.gameSocket.on("lobby_closed", onLobbyClosed);
+            window.gameSocket.on("gamestate_updated", onGameStateUpdate);
             
             return () => {
                 window.gameSocket.off("all_setup_ready", onAllSetupReady);
                 window.gameSocket.off("lobby_closed", onLobbyClosed);
+                window.gameSocket.off("gamestate_updated", onGameStateUpdate);
             };
         }
     }, [gameState.isOnline, setGameState, lang]);
