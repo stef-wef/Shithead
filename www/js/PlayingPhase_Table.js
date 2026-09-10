@@ -133,26 +133,24 @@ const AnimationsLayer = ({ animatingCards, animatingDraws, burningPile, ANIMATIO
 
 const getBotPositionClass = (index, totalBots) => {
     let baseClass = "";
-    let portraitScale = "portrait:scale-[0.55]";
     
     if (totalBots === 1) {
-        baseClass = "top-[12%] portrait:top-[12%] landscape:top-[8%] left-1/2 -translate-x-1/2"; 
+        baseClass = "top-[12%] portrait:top-[12%] landscape:top-[5%] left-1/2 -translate-x-1/2"; 
     } else if (totalBots === 2) {
         baseClass = index === 0 ? "top-[15%] portrait:top-[20%] portrait:left-[-1rem] landscape:top-[40%] left-2 sm:left-[8%] landscape:-translate-y-1/2" 
                                 : "top-[15%] portrait:top-[20%] portrait:right-[-1rem] landscape:top-[40%] right-2 sm:right-[8%] landscape:-translate-y-1/2"; 
     } else if (totalBots === 3) {
         if (index === 0) baseClass = "top-[25%] portrait:top-[26%] portrait:left-[-1rem] landscape:top-[38%] left-1 sm:left-[6%] landscape:-translate-y-1/2"; 
-        if (index === 1) baseClass = "top-[7%] portrait:top-[6%] landscape:top-[5%] left-1/2 -translate-x-1/2"; 
+        if (index === 1) baseClass = "top-[7%] portrait:top-[6%] landscape:top-[2%] left-1/2 -translate-x-1/2"; 
         if (index === 2) baseClass = "top-[25%] portrait:top-[26%] portrait:right-[-1rem] landscape:top-[38%] right-1 sm:right-[6%] landscape:-translate-y-1/2"; 
     } else if (totalBots === 4) {
-        portraitScale = "portrait:scale-[0.48]"; 
         if (index === 0) baseClass = "top-[28%] portrait:top-[26%] portrait:left-[-1.5rem] landscape:top-[35%] landscape:left-[4%] landscape:-translate-y-1/2"; 
-        if (index === 1) baseClass = "top-[8%] portrait:top-[6%] portrait:left-[1rem] landscape:top-[8%] landscape:left-[30%] landscape:-translate-x-1/2"; 
-        if (index === 2) baseClass = "top-[8%] portrait:top-[6%] portrait:right-[1rem] landscape:top-[8%] landscape:right-[30%] landscape:translate-x-1/2"; 
+        if (index === 1) baseClass = "top-[8%] portrait:top-[6%] portrait:left-[1rem] landscape:top-[5%] landscape:left-[30%] landscape:-translate-x-1/2"; 
+        if (index === 2) baseClass = "top-[8%] portrait:top-[6%] portrait:right-[1rem] landscape:top-[5%] landscape:right-[30%] landscape:translate-x-1/2"; 
         if (index === 3) baseClass = "top-[28%] portrait:top-[26%] portrait:right-[-1.5rem] landscape:top-[35%] landscape:right-[4%] landscape:-translate-y-1/2"; 
     }
     
-    return `absolute ${baseClass} bot-pos-${index}-${totalBots} bot-container ${portraitScale} origin-top`; 
+    return `absolute ${baseClass} bot-pos-${index}-${totalBots} bot-container origin-top`; 
 };
 
 const BotsArea = ({ bots, currentPlayerIndex, isTestMode, lang }) => (
@@ -165,8 +163,16 @@ const BotsArea = ({ bots, currentPlayerIndex, isTestMode, lang }) => (
             const botHasFaceUp = p.faceUp.some(c => c !== null);
             const botHasFaceDown = p.faceDown.some(c => c !== null);
 
+            // HIER GEFIXT: Deutlich reduziertes Scaling für die Gegner (vorher bis 1.05)
+            let scaleClass = "";
+            if (bots.length >= 4) {
+                scaleClass = isBotTurn ? 'scale-[0.75] portrait:scale-[0.45]' : 'scale-[0.6] portrait:scale-[0.35]';
+            } else {
+                scaleClass = isBotTurn ? 'scale-[0.85] portrait:scale-[0.5]' : 'scale-[0.7] portrait:scale-[0.4]';
+            }
+
             return (
-                <div key={`bot-${p.id}`} id={`player-node-${p.id}`} className={`${posClass} flex flex-col items-center p-2 sm:p-4 transition-all duration-300 z-10 pointer-events-none ${isBotTurn ? 'scale-[1.05]' : 'scale-[0.85]'}`}>
+                <div key={`bot-${p.id}`} id={`player-node-${p.id}`} className={`${posClass} flex flex-col items-center p-2 sm:p-4 transition-all duration-300 z-10 pointer-events-none ${scaleClass}`}>
                     
                     {!p.finishedRank && p.hand.length > 0 && (
                         <div className={`relative h-12 w-full min-w-[5rem] mb-2 flex justify-center items-end mt-2 transition-all duration-300 ${isBotTurn && botHasHand ? 'drop-shadow-[0_0_25px_rgba(250,204,21,0.9)] scale-[1.15]' : ''}`}>
@@ -200,7 +206,6 @@ const BotsArea = ({ bots, currentPlayerIndex, isTestMode, lang }) => (
                         </div>
                     )}
 
-                    {/* HIER GEFIXT: Größere Schrift (text-xs sm:text-sm lg:text-base) und font-black für bessere Lesbarkeit */}
                     <div className={`text-xs sm:text-sm lg:text-base font-black text-white drop-shadow-md px-3 sm:px-4 py-1 sm:py-1.5 rounded-full mt-2 transition-all duration-300 ${isBotTurn ? 'bg-yellow-500 text-black shadow-[0_0_20px_rgba(250,204,21,1)] scale-110' : 'bg-black/60 border border-white/10'}`}>
                         {p.name} {p.finishedRank && <span className="text-yellow-400 ml-1">({p.finishedRank}{window.TRANSLATIONS[lang].place})</span>}
                         {!isTestMode && !p.finishedRank && <span className="text-gray-400 ml-1">({p.hand.length})</span>}
