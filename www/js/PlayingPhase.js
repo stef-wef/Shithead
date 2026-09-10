@@ -202,21 +202,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         
         for (let card of activeCards) {
              if (card.rank === 'Joker') return true; 
-             let isBurnBlock = false;
-             if (effectiveTop && effectiveTop.rank === '7') {
-                 let virtualPile = [];
-                 for (let i = 0; i < gameState.playPile.length; i++) {
-                     const c = gameState.playPile[i];
-                     const r = c.rank === 'Joker' ? c.jokerValue : c.rank;
-                     if (r !== '5') virtualPile.push(r);
-                 }
-                 let groupMatches = rankCounts[card.rank] + jokerCount;
-                 if (groupMatches >= 4 || virtualPile.filter(r => r === card.rank).length + groupMatches >= 4) {
-                     if (RANK_VALUES[card.rank] > 7) isBurnBlock = true;
-                 }
-             }
              let potentialPlayCount = rankCounts[card.rank] + jokerCount;
-             if (localCanPlayCard(card, effectiveTop, gameState.forcedUnder7, potentialPlayCount >= 4 ? 4 : 1) && !isBurnBlock && !isBlockedBy7(card.rank, gameState.forcedUnder7)) return true;
+             if (localCanPlayCard(card, effectiveTop, gameState.forcedUnder7, potentialPlayCount >= 4 ? 4 : 1) && !isBlockedBy7(card.rank, gameState.forcedUnder7)) return true;
         }
         return false;
     }, [me?.hand, me?.faceUp, me?.faceDown, gameState.playPile, effectiveTop, gameState.forcedUnder7]);
@@ -232,21 +219,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         } else {
             if (!targetRank) targetRank = 'Joker';
             const testCard = selectedCards[0].rank === 'Joker' ? { ...selectedCards[0], jokerValue: targetRank } : selectedCards[0];
-
-            let isBurnBlock = false;
-            if (effectiveTop && effectiveTop.rank === '7') {
-                let virtualPile = [];
-                for (let i = 0; i < gameState.playPile.length; i++) {
-                    const c = gameState.playPile[i];
-                    const r = c.rank === 'Joker' ? c.jokerValue : c.rank;
-                    if (r !== '5') virtualPile.push(r);
-                }
-                if (virtualPile.filter(r => r === targetRank).length + selectedCards.length >= 4) {
-                    if (RANK_VALUES[targetRank] > 7) isBurnBlock = true;
-                }
-            }
-            
-            isSelectedValid = localCanPlayCard(testCard, effectiveTop, gameState.forcedUnder7, selectedCards.length) && !isBurnBlock && !isBlockedBy7(targetRank, gameState.forcedUnder7);
+            isSelectedValid = localCanPlayCard(testCard, effectiveTop, gameState.forcedUnder7, selectedCards.length) && !isBlockedBy7(targetRank, gameState.forcedUnder7);
         }
     }
 
@@ -319,39 +292,10 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             if (card.rank === 'Joker') {
                  const testCard = { ...card, jokerValue: forced ? '7' : (effTop ? (effTop.rank === 'Joker' ? effTop.jokerValue : effTop.rank) : '2') };
                  if (testCard.jokerValue === '10') testCard.jokerValue = 'J';
-                 
-                 let isBurnBlock = false;
-                 if (effTop && effTop.rank === '7') {
-                     let virtualPile = [];
-                     for (let i = 0; i < gameState.playPile.length; i++) {
-                         const c = gameState.playPile[i];
-                         const r = c.rank === 'Joker' ? c.jokerValue : c.rank;
-                         if (r !== '5') virtualPile.push(r);
-                     }
-                     let groupMatches = activeCards.filter(c => c.rank === testCard.jokerValue || c.rank === 'Joker').length;
-                     if (groupMatches >= 4 || virtualPile.filter(r => r === testCard.jokerValue).length + groupMatches >= 4) {
-                         if (RANK_VALUES[testCard.jokerValue] > 7) isBurnBlock = true;
-                     }
-                 }
-                 if (localCanPlayCard(testCard, effTop, forced, jokerCount >= 4 ? 4 : 1) && !isBurnBlock && !isBlockedBy7(testCard.jokerValue, forced)) validPlays.push(card);
+                 if (localCanPlayCard(testCard, effTop, forced, jokerCount >= 4 ? 4 : 1) && !isBlockedBy7(testCard.jokerValue, forced)) validPlays.push(card);
             } else {
-                 let isBurnBlock = false;
-                 if (effTop && effTop.rank === '7') {
-                     let virtualPile = [];
-                     for (let i = 0; i < gameState.playPile.length; i++) {
-                         const c = gameState.playPile[i];
-                         const r = c.rank === 'Joker' ? c.jokerValue : c.rank;
-                         if (r !== '5') virtualPile.push(r);
-                     }
-                     let groupMatches = activeCards.filter(c => c.rank === card.rank || c.rank === 'Joker').length;
-                     if (groupMatches >= 4 || virtualPile.filter(r => r === card.rank).length + groupMatches >= 4) {
-                         if (RANK_VALUES[card.rank] > 7) {
-                             isBurnBlock = true;
-                         }
-                     }
-                 }
                  let potentialPlayCount = rankCounts[card.rank] + jokerCount;
-                 if (localCanPlayCard(card, effTop, forced, potentialPlayCount >= 4 ? 4 : 1) && !isBurnBlock && !isBlockedBy7(card.rank, forced)) validPlays.push(card);
+                 if (localCanPlayCard(card, effTop, forced, potentialPlayCount >= 4 ? 4 : 1) && !isBlockedBy7(card.rank, forced)) validPlays.push(card);
             }
         });
 
@@ -521,24 +465,11 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         const top = getEffectiveTopCard(gameState.playPile);
         let isValidPlay = localCanPlayCard(cardsToPlay[0], top, gameState.forcedUnder7, cardsToPlay.length);
         let isBlocked = isBlockedBy7(rankToPlay, gameState.forcedUnder7);
-        let isBurnBlock = false;
-        
-        if (top && top.rank === '7') {
-            let virtualPile = [];
-            for (let i = 0; i < gameState.playPile.length; i++) {
-                const c = gameState.playPile[i];
-                const r = c.rank === 'Joker' ? c.jokerValue : c.rank;
-                if (r !== '5') virtualPile.push(r);
-            }
-            if (virtualPile.filter(r => r === rankToPlay).length + cardsToPlay.length >= 4) {
-                if (RANK_VALUES[rankToPlay] > 7) isBurnBlock = true;
-            }
-        }
         
         let pTemp = gameState.players.find(pl => pl.id === playerId);
         let newlyDrawn = [];
         
-        if (isValidPlay && !isBlocked && !isBurnBlock) {
+        if (isValidPlay && !isBlocked) {
             let projectedHandLength = source === 'hand' ? (pTemp.hand.length - cardsToPlay.length) : pTemp.hand.length;
             let cardsToDrawCount = Math.max(0, 4 - projectedHandLength);
             cardsToDrawCount = Math.min(cardsToDrawCount, gameState.deck.length); 
@@ -595,19 +526,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 if (playerId === 'player' && source !== 'faceDown') {
                     let isValidPlay = localCanPlayCard(cardsToPlay[0], top, nextState.forcedUnder7, cardsToPlay.length);
                     let isBlocked = isBlockedBy7(rankToPlay, nextState.forcedUnder7);
-                    let isBurnBlock = false;
-                    if (top && top.rank === '7') {
-                        let virtualPile = [];
-                        for (let i = 0; i < nextState.playPile.length; i++) {
-                            const c = nextState.playPile[i];
-                            const r = c.rank === 'Joker' ? c.jokerValue : c.rank;
-                            if (r !== '5') virtualPile.push(r);
-                        }
-                        if (virtualPile.filter(r => r === rankToPlay).length + cardsToPlay.length >= 4) {
-                            if (window.RANK_VALUES[rankToPlay] > 7) isBurnBlock = true;
-                        }
-                    }
-                    if (!isValidPlay || isBlocked || isBurnBlock) {
+                    
+                    if (!isValidPlay || isBlocked) {
                         if (playerId === 'player') isProcessing.current = false;
                         triggerShake(cardsToPlay);
                         return prev; 
@@ -722,11 +642,9 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     nextState.forcedUnder7 = false;
                 } else if (rankToPlay === '8') {
                     nextState.history.unshift(`⏭️ ${pName} ${window.TRANSLATIONS[lang].logSkip} ${cardsToPlay.length}x!`);
-                    
-                    // HIER GEFIXT: 8er überspringen ab jetzt nur noch Genger. Man überspringt nie mehr sich selbst!
                     let activeCount = nextState.players.filter(pl => !pl.finishedRank).length;
                     if (activeCount <= 2) {
-                        skipCount = 2; // Im 1vs1 kommst du nach einer (oder mehreren) 8ern immer wieder selbst dran.
+                        skipCount = 2; 
                     } else {
                         let otherPlayers = activeCount - 1;
                         let effectiveSkips = cardsToPlay.length % otherPlayers;
@@ -741,22 +659,34 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     nextState.forcedUnder7 = false;
                 }
 
+                // HIER GEFIXT: 4x "5" brennt den Stapel jetzt fehlerfrei ab, wie auch 4-of-a-kind über "5"er hinweg
                 if (nextState.playPile.length >= 4 && !isBurn) {
+                    const trueLast4 = nextState.playPile.slice(-4);
+                    const allSameTrue = trueLast4.every(c => {
+                        const r = c.rank === 'Joker' ? c.jokerValue : c.rank;
+                        const rFirst = trueLast4[0].rank === 'Joker' ? trueLast4[0].jokerValue : trueLast4[0].rank;
+                        return r === rFirst;
+                    });
+
                     let virtualPile = [];
                     for (let i = 0; i < nextState.playPile.length; i++) {
                         const c = nextState.playPile[i];
                         const r = c.rank === 'Joker' ? c.jokerValue : c.rank;
                         if (r !== '5') virtualPile.push(r);
                     }
+                    
+                    let allSameVirtual = false;
                     if (virtualPile.length >= 4) {
                         const top4 = virtualPile.slice(-4);
-                        if (top4.every(r => r === top4[0])) {
-                            nextState.history.unshift(window.TRANSLATIONS[lang].logFourBurn);
-                            nextState.burningPile = [...nextState.playPile];
-                            nextState.playPile = [];
-                            skipCount = 0;
-                            nextState.forcedUnder7 = false; 
-                        }
+                        allSameVirtual = top4.every(r => r === top4[0]);
+                    }
+
+                    if (allSameTrue || allSameVirtual) {
+                        nextState.history.unshift(window.TRANSLATIONS[lang].logFourBurn);
+                        nextState.burningPile = [...nextState.playPile];
+                        nextState.playPile = [];
+                        skipCount = 0;
+                        nextState.forcedUnder7 = false; 
                     }
                 }
 
@@ -882,10 +812,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             return;
         }
 
-        // HIER GEFIXT: Notfall-Failsafe! Das Schloss öffnet sich immer automatisch nach 2.5s falls mal etwas hängt.
         setTimeout(() => {
             if (isProcessing.current) {
-                console.warn("Failsafe: Resetting stuck processing state");
                 isProcessing.current = false;
             }
         }, 2500);
@@ -897,19 +825,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             if (nonJokers.length > 0) {
                 const targetRank = nonJokers[0].rank;
                 const cards = cardsToPlay.map(c => c.rank === 'Joker' ? { ...c, jokerValue: targetRank } : c);
-                let isBurnBlock = false;
-                if (effectiveTop && effectiveTop.rank === '7') {
-                    let virtualPile = [];
-                    for (let i = 0; i < gameState.playPile.length; i++) {
-                        const c = gameState.playPile[i];
-                        const r = c.rank === 'Joker' ? c.jokerValue : c.rank;
-                        if (r !== '5') virtualPile.push(r);
-                    }
-                    if (virtualPile.filter(r => r === cards[0].jokerValue).length + cards.length >= 4) {
-                        if (RANK_VALUES[cards[0].jokerValue] > 7) isBurnBlock = true;
-                    }
-                }
-                if (localCanPlayCard(cards[0], effectiveTop, gameState.forcedUnder7, cards.length) && !isBurnBlock && !isBlockedBy7(targetRank, gameState.forcedUnder7)) {
+                
+                if (localCanPlayCard(cards[0], effectiveTop, gameState.forcedUnder7, cards.length) && !isBlockedBy7(targetRank, gameState.forcedUnder7)) {
                     executePlay('player', cards, source);
                 } else {
                     triggerShake(cardsToPlay);
@@ -921,19 +838,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 isProcessing.current = false; 
             }
         } else {
-            let isBurnBlock = false;
-            if (effectiveTop && effectiveTop.rank === '7') {
-                let virtualPile = [];
-                for (let i = 0; i < gameState.playPile.length; i++) {
-                    const c = gameState.playPile[i];
-                    const r = c.rank === 'Joker' ? c.jokerValue : c.rank;
-                    if (r !== '5') virtualPile.push(r);
-                }
-                if (virtualPile.filter(r => r === cardsToPlay[0].rank).length + cardsToPlay.length >= 4) {
-                    if (RANK_VALUES[cardsToPlay[0].rank] > 7) isBurnBlock = true;
-                }
-            }
-            if (localCanPlayCard(cardsToPlay[0], effectiveTop, gameState.forcedUnder7, cardsToPlay.length) && !isBurnBlock && !isBlockedBy7(cardsToPlay[0].rank, gameState.forcedUnder7)) {
+            if (localCanPlayCard(cardsToPlay[0], effectiveTop, gameState.forcedUnder7, cardsToPlay.length) && !isBlockedBy7(cardsToPlay[0].rank, gameState.forcedUnder7)) {
                 executePlay('player', cardsToPlay, source);
             } else {
                 triggerShake(cardsToPlay);
@@ -1032,24 +937,11 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         const fdIdx = playArray[0].faceDownIndex;
         let cards = playArray.map(c => c.rank === 'Joker' ? { ...c, jokerValue: value } : c);
         
-        let isBurnBlock = false;
-        if (effectiveTop && effectiveTop.rank === '7') {
-            let virtualPile = [];
-            for (let i = 0; i < gameState.playPile.length; i++) {
-                const c = gameState.playPile[i];
-                const r = c.rank === 'Joker' ? c.jokerValue : c.rank;
-                if (r !== '5') virtualPile.push(r);
-            }
-            if (virtualPile.filter(r => r === cards[0].jokerValue).length + cards.length >= 4) {
-                if (RANK_VALUES[cards[0].jokerValue] > 7) isBurnBlock = true;
-            }
-        }
-
         if (isFaceDown) {
             isProcessing.current = true;
             executePlay('player', cards, 'faceDown', fdIdx);
         } else {
-            if (localCanPlayCard(cards[0], effectiveTop, gameState.forcedUnder7, cards.length) && !isBurnBlock && !isBlockedBy7(cards[0].jokerValue, gameState.forcedUnder7)) {
+            if (localCanPlayCard(cards[0], effectiveTop, gameState.forcedUnder7, cards.length) && !isBlockedBy7(cards[0].jokerValue, gameState.forcedUnder7)) {
                 const source = hasHand ? 'hand' : 'faceUp';
                 isProcessing.current = true;
                 executePlay('player', cards, source);
@@ -1118,7 +1010,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 />
             )}
 
-            {/* HIER GEFIXT: Wir übergeben die `currentPlayerId` statt nur dem Array-Index, damit Online-Spieler immer exakt leuchten! */}
             <BotsArea bots={bots} currentPlayerId={gameState.players[gameState.currentPlayerIndex]?.id} isTestMode={gameState.isTestMode} lang={lang} />
 
             <CenterPlayArea 
