@@ -13,7 +13,7 @@ const io = new Server(server, {
 
 app.use(express.static(path.join(__dirname, '')));
 
-// Raum-Speicher: roomCode -> { hostId, players: [{ id, name, isHost }] }
+// Raum-Speicher: roomCode -> { hostId, players: [{ id, name, isHost, isSetupReady, faceUp, hand }] }
 const rooms = new Map();
 
 function generateRoomCode() {
@@ -42,6 +42,16 @@ function removePlayerFromRooms(socketId) {
       } else {
         io.to(roomCode).emit('update_players', room.players);
         io.to(roomCode).emit('player_left_game', { playerId: socketId, name: removedPlayer.name });
+        
+        // Falls jemand im Ladescreen geht, prüfen ob der Rest loslegen kann
+        const allReady = room.players.every(p => p.isSetupReady);
+        if (allReady && room.players.length > 0 && room.players.some(p => p.isSetupReady)) {
+            const startIndex = Math.floor(Math.random() * room.players.length);
+            io.to(roomCode).emit('all_setup_ready', {
+                players: room.players,
+                startIndex: startIndex
+            });
+        }
       }
     }
   }
@@ -58,7 +68,7 @@ io.on('connection', (socket) => {
 
     const newRoom = {
       hostId: socket.id,
-      players: [{ id: socket.id, name: playerName || 'Host', isHost: true }]
+      players: [{ id: socket.id, name: playerName || 'Host', isHost: true, isSetupReady: false }]
     };
 
     rooms.set(roomCode, newRoom);
@@ -82,7 +92,7 @@ io.on('connection', (socket) => {
       return;
     }
 
-    room.players.push({ id: socket.id, name: playerName || 'Spieler', isHost: false });
+    room.players.push({ id: socket.id, name: playerName || 'Spieler', isHost: false, isSetupReady: false });
     socket.join(roomCode.toUpperCase());
 
     socket.emit('room_joined', { roomCode: roomCode.toUpperCase() });
@@ -104,7 +114,31 @@ io.on('connection', (socket) => {
   socket.on('start_game', ({ roomCode }) => {
     const room = rooms.get(roomCode?.toUpperCase());
     if (room && room.hostId === socket.id) {
+      room.players.forEach(p => { p.isSetupReady = false; });
       io.to(roomCode.toUpperCase()).emit('game_started', { players: room.players });
+    }
+  });
+
+  // HIER GEFIXT: Fehlende Logik zum Verarbeiten der Setup-Phase im Server
+  socket.on('setup_ready', ({ roomCode, faceUpCards, handCards }) => {
+    const room = rooms.get(roomCode?.toUpperCase());
+    if (room) {
+        const player = room.players.find(p => p.id === socket.id);
+        if (player) {
+            player.isSetupReady = true;
+            player.faceUp = faceUpCards;
+            player.hand = handCards;
+        }
+        
+        // Prüfen ob alle Spieler fertig sind
+        const allReady = room.players.every(p => p.isSetupReady);
+        if (allReady && room.players.length > 1) { 
+            const startIndex = Math.floor(Math.random() * room.players.length);
+            io.to(roomCode.toUpperCase()).emit('all_setup_ready', {
+                players: room.players,
+                startIndex: startIndex
+            });
+        }
     }
   });
 

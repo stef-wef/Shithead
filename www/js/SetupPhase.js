@@ -21,12 +21,17 @@ const SetupPhase = ({ gameState, setGameState }) => {
                     nextState.players = data.players.map(p => {
                         let mappedId = p.id;
                         if (p.id === window.gameSocket.id) mappedId = 'player';
+                        
+                        const oldPlayer = prev.players.find(oldP => oldP.realId === p.id || oldP.id === mappedId);
+                        
                         return {
                             ...p,
                             id: mappedId,
                             realId: p.id,
                             isBot: false,
-                            faceDown: prev.players.find(oldP => oldP.realId === p.id || oldP.id === mappedId)?.faceDown || []
+                            faceDown: oldPlayer?.faceDown || [],
+                            faceUp: p.faceUp || [],
+                            hand: p.hand || []
                         };
                     });
                     nextState.currentPlayerIndex = data.startIndex;
@@ -68,7 +73,8 @@ const SetupPhase = ({ gameState, setGameState }) => {
         if (selectedCards.length !== 3) return;
         if (gameState.isOnline && window.gameSocket) {
             const remainingHand = me.hand.filter(c => !selectedCards.find(sc => sc.id === c.id));
-            window.gameSocket.emit("setup_ready", { faceUpCards: selectedCards, handCards: remainingHand });
+            // HIER GEFIXT: roomCode an den Server übergeben, damit er weiß, wo er speichern muss
+            window.gameSocket.emit("setup_ready", { roomCode: gameState.roomCode, faceUpCards: selectedCards, handCards: remainingHand });
             setGameState(prev => ({...prev, isWaitingForOthers: true}));
         } else {
             setGameState(prev => {
