@@ -135,7 +135,8 @@ const getBotPositionClass = (index, totalBots) => {
     let baseClass = "";
     
     if (totalBots === 1) {
-        baseClass = "top-[12%] portrait:top-[12%] landscape:top-[5%] left-1/2 -translate-x-1/2"; 
+        // HIER GEFIXT: Der einzelne Bot sitzt jetzt auf portrait:top-[8%] statt 12%
+        baseClass = "top-[12%] portrait:top-[8%] landscape:top-[5%] left-1/2 -translate-x-1/2"; 
     } else if (totalBots === 2) {
         baseClass = index === 0 ? "top-[15%] portrait:top-[20%] portrait:left-[-1rem] landscape:top-[40%] left-2 sm:left-[8%] landscape:-translate-y-1/2" 
                                 : "top-[15%] portrait:top-[20%] portrait:right-[-1rem] landscape:top-[40%] right-2 sm:right-[8%] landscape:-translate-y-1/2"; 
@@ -163,12 +164,14 @@ const BotsArea = ({ bots, currentPlayerIndex, isTestMode, lang }) => (
             const botHasFaceUp = p.faceUp.some(c => c !== null);
             const botHasFaceDown = p.faceDown.some(c => c !== null);
 
-            // HIER GEFIXT: Deutlich reduziertes Scaling für die Gegner (vorher bis 1.05)
+            // HIER GEFIXT: Spezifische Scaling-Logik, damit ein einzelner Gegner groß angezeigt wird (0.75 / 0.85)
             let scaleClass = "";
-            if (bots.length >= 4) {
+            if (bots.length === 1) {
+                scaleClass = isBotTurn ? 'scale-[1] portrait:scale-[0.85]' : 'scale-[0.85] portrait:scale-[0.75]';
+            } else if (bots.length >= 4) {
                 scaleClass = isBotTurn ? 'scale-[0.75] portrait:scale-[0.45]' : 'scale-[0.6] portrait:scale-[0.35]';
             } else {
-                scaleClass = isBotTurn ? 'scale-[0.85] portrait:scale-[0.5]' : 'scale-[0.7] portrait:scale-[0.4]';
+                scaleClass = isBotTurn ? 'scale-[0.85] portrait:scale-[0.55]' : 'scale-[0.7] portrait:scale-[0.45]';
             }
 
             return (
