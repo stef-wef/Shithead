@@ -4,7 +4,8 @@
 const { Card } = window; 
 
 const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, isSelectedValid, validMovesAvailable, handlePlayClick, executeTakePile, topConsecutiveCount, topRankLabel, lang, isMaxBots, turnTimeLeft, isOnline }) => (
-    <div id="player-node-center" className="center-play-area absolute top-[48%] portrait:top-[52%] left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-40 w-full max-w-2xl px-2 pointer-events-none portrait:scale-[0.70]">
+    // HIER GEFIXT: z-40 wurde auf z-[300] erhöht, damit der mittlere Stapel NIEMALS vom unsichtbaren Scroll-Feld der Handkarten verdeckt wird!
+    <div id="player-node-center" className="center-play-area absolute top-[48%] portrait:top-[52%] left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-[300] w-full max-w-2xl px-2 pointer-events-none portrait:scale-[0.70]">
         <div className="flex flex-row items-center justify-center gap-4 sm:gap-8 w-full pointer-events-none">
             
             <div id="draw-pile" className="relative w-[4.8rem] h-[6.8rem] sm:w-[6rem] sm:h-[8.5rem] lg:w-[6.5rem] lg:h-[9.5rem] shrink-0 pointer-events-auto">
@@ -99,7 +100,6 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
             </div>
         </div>
 
-        {/* HIER NEU: Zug-Timer und Dein-Zug-Badge */}
         <div className={`mt-8 sm:mt-12 w-full flex flex-col items-center gap-1.5 pointer-events-none transition-all duration-300 ${isMyTurn ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'}`}>
             <div className="bg-gradient-to-r from-yellow-600/90 via-yellow-500/90 to-yellow-600/90 border border-yellow-300 text-black px-6 sm:px-8 py-1.5 sm:py-2 rounded-full font-black text-xs sm:text-sm tracking-[0.2em] shadow-[0_0_20px_rgba(250,204,21,0.6)] animate-pulse">
                 {lang === 'de' ? 'DEIN ZUG' : 'YOUR TURN'}
