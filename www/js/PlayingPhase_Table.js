@@ -135,7 +135,6 @@ const getBotPositionClass = (index, totalBots) => {
     let baseClass = "";
     
     if (totalBots === 1) {
-        // HIER GEFIXT: Der einzelne Bot sitzt jetzt auf portrait:top-[8%] statt 12%
         baseClass = "top-[12%] portrait:top-[8%] landscape:top-[5%] left-1/2 -translate-x-1/2"; 
     } else if (totalBots === 2) {
         baseClass = index === 0 ? "top-[15%] portrait:top-[20%] portrait:left-[-1rem] landscape:top-[40%] left-2 sm:left-[8%] landscape:-translate-y-1/2" 
@@ -145,31 +144,33 @@ const getBotPositionClass = (index, totalBots) => {
         if (index === 1) baseClass = "top-[7%] portrait:top-[6%] landscape:top-[2%] left-1/2 -translate-x-1/2"; 
         if (index === 2) baseClass = "top-[25%] portrait:top-[26%] portrait:right-[-1rem] landscape:top-[38%] right-1 sm:right-[6%] landscape:-translate-y-1/2"; 
     } else if (totalBots === 4) {
-        if (index === 0) baseClass = "top-[28%] portrait:top-[26%] portrait:left-[-1.5rem] landscape:top-[35%] landscape:left-[4%] landscape:-translate-y-1/2"; 
-        if (index === 1) baseClass = "top-[8%] portrait:top-[6%] portrait:left-[1rem] landscape:top-[5%] landscape:left-[30%] landscape:-translate-x-1/2"; 
-        if (index === 2) baseClass = "top-[8%] portrait:top-[6%] portrait:right-[1rem] landscape:top-[5%] landscape:right-[30%] landscape:translate-x-1/2"; 
-        if (index === 3) baseClass = "top-[28%] portrait:top-[26%] portrait:right-[-1.5rem] landscape:top-[35%] landscape:right-[4%] landscape:-translate-y-1/2"; 
+        if (index === 0) baseClass = "top-[28%] portrait:top-[26%] portrait:left-[-0.5rem] landscape:top-[35%] landscape:left-[4%] landscape:-translate-y-1/2"; 
+        if (index === 1) baseClass = "top-[8%] portrait:top-[6%] portrait:left-[1.5rem] landscape:top-[5%] landscape:left-[30%] landscape:-translate-x-1/2"; 
+        if (index === 2) baseClass = "top-[8%] portrait:top-[6%] portrait:right-[1.5rem] landscape:top-[5%] landscape:right-[30%] landscape:translate-x-1/2"; 
+        if (index === 3) baseClass = "top-[28%] portrait:top-[26%] portrait:right-[-0.5rem] landscape:top-[35%] landscape:right-[4%] landscape:-translate-y-1/2"; 
     }
     
     return `absolute ${baseClass} bot-pos-${index}-${totalBots} bot-container origin-top`; 
 };
 
-const BotsArea = ({ bots, currentPlayerIndex, isTestMode, lang }) => (
+// HIER GEFIXT: currentPlayerId statt currentPlayerIndex aus den Props lesen für das Glow-Highlight
+const BotsArea = ({ bots, currentPlayerId, isTestMode, lang }) => (
     <>
         {bots.map((p, idx) => {
             const posClass = getBotPositionClass(idx, bots.length);
-            const isBotTurn = currentPlayerIndex === p.index;
+            
+            // HIER GEFIXT: bulletproof Match über die Player ID
+            const isBotTurn = currentPlayerId === p.id;
             
             const botHasHand = p.hand.length > 0;
             const botHasFaceUp = p.faceUp.some(c => c !== null);
             const botHasFaceDown = p.faceDown.some(c => c !== null);
 
-            // HIER GEFIXT: Spezifische Scaling-Logik, damit ein einzelner Gegner groß angezeigt wird (0.75 / 0.85)
             let scaleClass = "";
             if (bots.length === 1) {
                 scaleClass = isBotTurn ? 'scale-[1] portrait:scale-[0.85]' : 'scale-[0.85] portrait:scale-[0.75]';
             } else if (bots.length >= 4) {
-                scaleClass = isBotTurn ? 'scale-[0.75] portrait:scale-[0.45]' : 'scale-[0.6] portrait:scale-[0.35]';
+                scaleClass = isBotTurn ? 'scale-[0.75] portrait:scale-[0.55]' : 'scale-[0.6] portrait:scale-[0.45]';
             } else {
                 scaleClass = isBotTurn ? 'scale-[0.85] portrait:scale-[0.55]' : 'scale-[0.7] portrait:scale-[0.45]';
             }

@@ -722,7 +722,16 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     nextState.forcedUnder7 = false;
                 } else if (rankToPlay === '8') {
                     nextState.history.unshift(`⏭️ ${pName} ${window.TRANSLATIONS[lang].logSkip} ${cardsToPlay.length}x!`);
-                    skipCount = 1 + cardsToPlay.length;
+                    
+                    // HIER GEFIXT: 8er überspringen ab jetzt nur noch Genger. Man überspringt nie mehr sich selbst!
+                    let activeCount = nextState.players.filter(pl => !pl.finishedRank).length;
+                    if (activeCount <= 2) {
+                        skipCount = 2; // Im 1vs1 kommst du nach einer (oder mehreren) 8ern immer wieder selbst dran.
+                    } else {
+                        let otherPlayers = activeCount - 1;
+                        let effectiveSkips = cardsToPlay.length % otherPlayers;
+                        skipCount = effectiveSkips === 0 ? activeCount : 1 + effectiveSkips;
+                    }
                     nextState.forcedUnder7 = false;
                 } else if (rankToPlay === '7') {
                     nextState.forcedUnder7 = true;
@@ -872,6 +881,14 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             isProcessing.current = false;
             return;
         }
+
+        // HIER GEFIXT: Notfall-Failsafe! Das Schloss öffnet sich immer automatisch nach 2.5s falls mal etwas hängt.
+        setTimeout(() => {
+            if (isProcessing.current) {
+                console.warn("Failsafe: Resetting stuck processing state");
+                isProcessing.current = false;
+            }
+        }, 2500);
         
         const hasJoker = cardsToPlay.some(c => c.rank === 'Joker');
         const nonJokers = cardsToPlay.filter(c => c.rank !== 'Joker');
@@ -1101,7 +1118,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 />
             )}
 
-            <BotsArea bots={bots} currentPlayerIndex={gameState.currentPlayerIndex} isTestMode={gameState.isTestMode} lang={lang} />
+            {/* HIER GEFIXT: Wir übergeben die `currentPlayerId` statt nur dem Array-Index, damit Online-Spieler immer exakt leuchten! */}
+            <BotsArea bots={bots} currentPlayerId={gameState.players[gameState.currentPlayerIndex]?.id} isTestMode={gameState.isTestMode} lang={lang} />
 
             <CenterPlayArea 
                 deckLength={gameState.deck.length} 
