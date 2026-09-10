@@ -118,6 +118,12 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 }
             };
 
+            // HIER GEFIXT: Hört nun auch auf Kicks und leitet den Spieler direkt raus
+            const onKicked = () => {
+                setGameState(prev => ({ ...prev, phase: 'menu', isOnline: false, roomCode: null }));
+                alert(lang === 'de' ? "Du wurdest vom Host aus der Runde entfernt." : "You have been kicked by the host.");
+            };
+
             const onActionReceived = (data) => {
                 if (data.type === 'play_cards') {
                     const remoteId = data.playerId === window.gameSocket.id ? 'player' : data.playerId;
@@ -160,11 +166,13 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             
             window.gameSocket.on('gamestate_updated', onGameStateUpdate);
             window.gameSocket.on('lobby_closed', onLobbyClosed);
+            window.gameSocket.on('kicked', onKicked);
             window.gameSocket.on('action_received', onActionReceived);
             
             return () => {
                 window.gameSocket.off('gamestate_updated', onGameStateUpdate);
                 window.gameSocket.off('lobby_closed', onLobbyClosed);
+                window.gameSocket.off('kicked', onKicked);
                 window.gameSocket.off('action_received', onActionReceived);
             };
         }
@@ -241,10 +249,10 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         if (gameState.burningPile && gameState.burningPile.length > 0) {
             const timer = setTimeout(() => {
                 setGameState(prev => ({ ...prev, burningPile: [] }));
-            }, ANIMATION_DURATION + 200);
+            }, 1200); // Längeres Timeout für das vollständige Verkohlen
             return () => clearTimeout(timer);
         }
-    }, [gameState.burningPile, setGameState, ANIMATION_DURATION]);
+    }, [gameState.burningPile, setGameState]);
 
     useEffect(() => {
         if (gameState.phase !== 'playing') return;
@@ -255,6 +263,13 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         const timer = setTimeout(() => { executeBotTurn(currentPlayer); }, BOT_DELAY); 
         return () => clearTimeout(timer);
     }, [gameState.currentPlayerIndex, gameState.phase, gameState.turnCounter, BOT_DELAY]); 
+
+    // HIER GEFIXT: Kick-Funktion, die vom UI-Panel ausgelöst wird
+    const handleKickPlayer = (playerId) => {
+        if (window.confirm(lang === 'de' ? "Möchtest du diesen Spieler aus dem Spiel werfen?" : "Do you really want to kick this player?")) {
+            window.gameSocket.emit('kick_player', { roomCode: gameState.roomCode, playerId: playerId });
+        }
+    };
 
     const executeBotTurn = (bot) => {
         const effTop = getEffectiveTopCard(gameState.playPile);
@@ -659,7 +674,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     nextState.forcedUnder7 = false;
                 }
 
-                // HIER GEFIXT: 4x "5" brennt den Stapel jetzt fehlerfrei ab, wie auch 4-of-a-kind über "5"er hinweg
                 if (nextState.playPile.length >= 4 && !isBurn) {
                     const trueLast4 = nextState.playPile.slice(-4);
                     const allSameTrue = trueLast4.every(c => {
@@ -993,7 +1007,9 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             )}
 
             <TopOverlays jokerPopup={jokerPopup} lang={lang} />
-            <ActionPanel isMyTurn={isMyTurn} me={me} history={gameState.history} lang={lang} simulationSpeed={simulationSpeed} setSimulationSpeed={setSimulationSpeed} />
+            
+            {/* HIER GEFIXT: isOnline={gameState.isOnline} korrekt übergeben */}
+            <ActionPanel isMyTurn={isMyTurn} me={me} history={gameState.history} lang={lang} simulationSpeed={simulationSpeed} setSimulationSpeed={setSimulationSpeed} isOnline={gameState.isOnline} />
             
             <RulesButton setShowSettings={setShowSettingsModal} lang={lang} />
             
@@ -1010,7 +1026,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 />
             )}
 
-            <BotsArea bots={bots} currentPlayerId={gameState.players[gameState.currentPlayerIndex]?.id} isTestMode={gameState.isTestMode} lang={lang} />
+            {/* HIER GEFIXT: isOnline, isHost und handleKickPlayer für das Kick-System an BotsArea übergeben */}
+            <BotsArea bots={bots} currentPlayerId={gameState.players[gameState.currentPlayerIndex]?.id} isTestMode={gameState.isTestMode} lang={lang} isOnline={gameState.isOnline} isHost={me?.isHost} handleKick={handleKickPlayer} />
 
             <CenterPlayArea 
                 deckLength={gameState.deck.length} 

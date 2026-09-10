@@ -1,4 +1,4 @@
 /**
  * SHITHEAD GAME - VERSION CONTROL
  */
-window.APP_VERSION = "v1.1.0";
+window.APP_VERSION = "v1.3.0";

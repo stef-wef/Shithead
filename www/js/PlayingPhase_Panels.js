@@ -140,17 +140,15 @@ const TopOverlays = ({ jokerPopup, lang }) => (
     </>
 );
 
-const ActionPanel = ({ isMyTurn, me, history, lang, simulationSpeed, setSimulationSpeed }) => {
+const ActionPanel = ({ isMyTurn, me, history, lang, simulationSpeed, setSimulationSpeed, isOnline }) => {
     const [isCollapsed, setIsCollapsed] = React.useState(false);
     const removeLogEmojis = (text) => text.replace(/[\u{1F300}-\u{1F9FF}]|[\u{2700}-\u{27BF}]|[\u{1F600}-\u{1F64F}]|➡️|⏭️|🎲/gu, '').trim();
 
-    // HIER GEFIXT: Das portrait:hidden wurde nur auf das Verlaufs-Fenster gelegt.
-    // Das Zuschauer-Panel wird auf dem Handy jetzt separat und sauber angezeigt.
     return (
         <div className="action-panel-container absolute z-[250] pointer-events-none transition-all duration-300 w-40 sm:w-80 flex flex-col gap-2"
              style={{ bottom: 'max(16px, env(safe-area-inset-bottom, 16px))', left: 'max(8px, env(safe-area-inset-left, 8px))' }}>
             
-            {/* Verlauf - nur auf Desktop/Landscape sichtbar */}
+            {/* Verlauf - auf Desktop sichtbar, am Handy erst versteckt aber aufklappbar */}
             <div className="portrait:hidden flex p-2 sm:p-5 rounded-xl sm:rounded-2xl flex-col h-auto w-full backdrop-blur-md border border-white/10 bg-black/40 shadow-2xl pointer-events-auto transition-all duration-500">
                 <div 
                     className={`flex justify-between items-center w-full cursor-pointer group ${!isCollapsed ? 'border-b border-white/10 pb-1 sm:pb-2 mb-1.5 sm:mb-2' : ''}`}
@@ -174,8 +172,8 @@ const ActionPanel = ({ isMyTurn, me, history, lang, simulationSpeed, setSimulati
                 )}
             </div>
 
-            {/* Zuschauer Modus - immer sichtbar, auf dem Handy extra stylisch positioniert */}
-            {me.finishedRank && (
+            {/* HIER GEFIXT: Spectator Mode nur noch wenn isOnline === false */}
+            {me.finishedRank && !isOnline && (
                 <div className="bg-black/60 p-3 sm:p-4 rounded-xl border-2 border-yellow-500/50 shadow-[0_0_20px_rgba(250,204,21,0.2)] pointer-events-auto flex flex-col gap-2 sm:gap-3 w-[180px] sm:w-full mt-1 backdrop-blur-md portrait:mb-[12vh]">
                     <div className="text-[10px] sm:text-sm font-black text-yellow-400 text-center uppercase tracking-widest">{window.TRANSLATIONS[lang].spectatorMode}</div>
                     <div className="flex justify-between gap-1.5 sm:gap-2">
