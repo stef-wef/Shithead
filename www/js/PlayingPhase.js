@@ -1,5 +1,5 @@
 /**
- * SHITHEAD GAME - PLAYING PHASE MAIN LOGIC
+ * SHITHEAD GAME - PLAYING PHASE MAIN LOGIC WITH TURN TIMER & AFK PROTECTION
  */
 const { useState, useEffect, useRef, useMemo, RANK_VALUES, getEffectiveTopCard, canPlayCard, TopOverlays, ActionPanel, RulesButton, RulesModalBox, CenterPlayArea, AnimationsLayer, BotsArea, PlayerHandArea, JokerModal, SettingsModalBox } = window; 
 
@@ -46,6 +46,9 @@ const PlayingPhase = ({ gameState, setGameState }) => {
     const [showRulesModal, setShowRulesModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
     const [invalidCards, setInvalidCards] = useState([]);
+
+    // HIER NEU: Turn Timer (30 Sekunden pro Zug)
+    const [turnTimeLeft, setTurnTimeLeft] = useState(30);
 
     const me = gameState.players.find(p => p.id === 'player');
     const isMyTurn = gameState.players[gameState.currentPlayerIndex]?.id === 'player';
@@ -98,6 +101,51 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         }
     }
 
+    // Timer Reset & Countdown
+    useEffect(() => {
+        setTurnTimeLeft(30);
+    }, [gameState.currentPlayerIndex, gameState.turnCounter]);
+
+    useEffect(() => {
+        if (!gameState.isOnline || gameState.phase !== 'playing') return;
+
+        const interval = setInterval(() => {
+            setTurnTimeLeft(prev => {
+                if (prev <= 1) {
+                    clearInterval(interval);
+                    handleTurnTimeout();
+                    return 0;
+                }
+                return prev - 1;
+            });
+        }, 1000);
+
+        return () => clearInterval(interval);
+    }, [gameState.isOnline, gameState.phase, gameState.currentPlayerIndex, isMyTurn]);
+
+    // Wenn Zeit abläuft: Automatische Aktion
+    const handleTurnTimeout = () => {
+        if (!isMyTurn) return;
+        
+        // Versuche niedrigste gültige Karte zu legen, sonst Stapel nehmen
+        if (validMovesAvailable) {
+            let activeCards = me.hand.length > 0 ? me.hand : (me.faceUp.filter(c => c !== null).length > 0 ? me.faceUp.filter(c => c !== null) : null);
+            if (activeCards) {
+                const validCards = activeCards.filter(c => localCanPlayCard(c, effectiveTop, gameState.forcedUnder7, 1) && !isBlockedBy7(c.rank, gameState.forcedUnder7));
+                if (validCards.length > 0) {
+                    validCards.sort((a, b) => RANK_VALUES[a.rank] - RANK_VALUES[b.rank]);
+                    const source = me.hand.length > 0 ? 'hand' : 'faceUp';
+                    attemptPlay([validCards[0]], source);
+                    return;
+                }
+            }
+        }
+        
+        if (gameState.playPile.length > 0) {
+            executeTakePile('player');
+        }
+    };
+
     useEffect(() => {
         if (gameState.isOnline && window.gameSocket) {
             const onActionReceived = (data) => {
@@ -140,10 +188,24 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 }
             };
             
+            const onPlayerLeftGame = (data) => {
+                setGameState(prev => {
+                    const next = { ...prev };
+                    next.history.unshift(`🏃 ${data.name || 'Ein Spieler'} hat das Spiel verlassen.`);
+                    next.players = next.players.filter(p => (p.realId || p.id) !== data.playerId);
+                    if (next.currentPlayerIndex >= next.players.length) {
+                        next.currentPlayerIndex = 0;
+                    }
+                    return next;
+                });
+            };
+
             window.gameSocket.on('action_received', onActionReceived);
+            window.gameSocket.on('player_left_game', onPlayerLeftGame);
             
             return () => {
                 window.gameSocket.off('action_received', onActionReceived);
+                window.gameSocket.off('player_left_game', onPlayerLeftGame);
             };
         }
     }, [gameState.isOnline, setGameState, me?.isHost]);
@@ -180,7 +242,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         
         for (let card of activeCards) {
              if (card.rank === 'Joker') return true; 
-             // HIER GEFIXT: Joker dürfen bei der 10 nicht als möglicher Vierling mitgezählt werden
              let potentialPlayCount = card.rank === '10' ? rankCounts[card.rank] : rankCounts[card.rank] + jokerCount;
              if (localCanPlayCard(card, effectiveTop, gameState.forcedUnder7, potentialPlayCount >= 4 ? 4 : 1) && !isBlockedBy7(card.rank, gameState.forcedUnder7)) return true;
         }
@@ -313,16 +374,10 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 rankGroups[c.rank].push(c);
             });
 
-            const nextIdx = getNextPlayerIndex(gameState, 1);
-            const nextPlayer = gameState.players[nextIdx];
-            const nextPlayerDanger = nextPlayer && nextPlayer.hand.length === 0 && !nextPlayer.finishedRank;
-
             let bestScore = -9999;
 
             for (const rank in rankGroups) {
                 const group = rankGroups[rank];
-                
-                // HIER GEFIXT: Bots wissen jetzt, dass Joker bei einer "10" nicht verwendet werden können!
                 let totalAvailable = rank === '10' ? group.length : group.length + jokerCount; 
                 let groupValid = localCanPlayCard(group[0], effTop, forced, 1);
                 let canBurn = totalAvailable >= 4;
@@ -337,27 +392,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     score -= val; 
                     score += group.length * 10; 
                     if (canBurn && !groupValid) score += 100;
-
-                    if (botDifficulty === 'hard') {
-                        if (canBurn) score += 50; 
-                        if (nextPlayerDanger) {
-                            if (rank === '8') score += 150; 
-                            if (rank === '7') score += 120; 
-                            if (rank === '10') score += 100; 
-                            if (RANK_VALUES[rank] >= 11) score += 80; 
-                            if (rank === '2') score += 60; 
-                        } else {
-                            if (rank === '8') score += 20; 
-                        }
-                    }
-
-                    if (totalCardsLeft <= 4 && isSpecial && totalCardsLeft > group.length) {
-                        score += 300; 
-                    }
-                    
-                    if (totalCardsLeft === group.length && isSpecial) {
-                        score -= 5000; 
-                    }
 
                     if (score > bestScore) {
                         bestScore = score;
@@ -377,12 +411,10 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 const jokers = validPlays.filter(c => c.rank === 'Joker');
                 if (jokers.length > 0 && totalCardsLeft > 1) { 
                     let jCard = { ...jokers[0] };
-                    if (botDifficulty === 'hard' && nextPlayerDanger) jCard.jokerValue = 'A';
-                    else if (forced) jCard.jokerValue = '7';
+                    if (forced) jCard.jokerValue = '7';
                     else if (effTop) jCard.jokerValue = (effTop.rank === 'Joker' ? effTop.jokerValue : effTop.rank);
                     else jCard.jokerValue = '2';
-                    
-                    if(jCard.jokerValue === '10') jCard.jokerValue = 'J';
+                    if (jCard.jokerValue === '10') jCard.jokerValue = 'J';
                     bestPlay = [jCard];
                 }
             }
@@ -507,6 +539,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             setGameState(prev => {
                 let nextState = { ...prev };
                 let p = nextState.players.find(pl => pl.id === playerId);
+                if (!p) return prev;
                 const pName = p.name;
                 const top = getEffectiveTopCard(nextState.playPile);
 
@@ -542,12 +575,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     const isLastFaceDownCard = p.faceDown.filter(c => c !== null).length === 0 && p.hand.length === 0 && p.faceUp.filter(c => c !== null).length === 0;
                     
                     if (isLastFaceDownCard && rankToPlay === '10') {
-                        if (nextState.forcedUnder7) {
-                            isValidPlay = false; 
-                        } else {
-                            isValidPlay = true; 
-                            isBlocked = false;
-                        }
+                        isValidPlay = !nextState.forcedUnder7;
+                        isBlocked = false;
                     }
 
                     if (!isValidPlay || isBlocked) {
@@ -570,7 +599,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
                 const totalLeft = p.hand.length + p.faceUp.filter(c=>c).length + p.faceDown.filter(c=>c).length;
                 const specialRanks = ['2', '5', '7', '8', '10', 'Joker'];
-
                 const specialBypass = (source === 'faceDown' && rankToPlay === '10' && totalLeft === 0 && !nextState.forcedUnder7);
 
                 if (totalLeft === 0 && specialRanks.includes(cardsToPlay[0].rank) && !specialBypass) {
@@ -586,18 +614,14 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     if (nextState.isOnline && window.gameSocket && (playerId === 'player' || (p.isBot && me.isHost))) {
                         window.gameSocket.emit("update_gamestate", { newState: nextState });
                     }
-                    
                     return nextState;
                 }
 
                 nextState.playPile = [...nextState.playPile, ...cardsToPlay];
                 nextState.history.unshift(`➡️ ${pName} ${window.TRANSLATIONS[lang].logPlays} ${cardsToPlay.length > 1 ? cardsToPlay.length + 'x ' : ''}${rankToPlay}.`);
 
-                let drawnCards = [];
                 while (p.hand.length < 4 && nextState.deck.length > 0) {
-                    const drawn = nextState.deck.pop();
-                    p.hand.push(drawn);
-                    drawnCards.push(drawn);
+                    p.hand.push(nextState.deck.pop());
                 }
 
                 let justFinished = false;
@@ -612,7 +636,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                         if (nextState.isOnline && window.gameSocket && (playerId === 'player' || (p.isBot && me.isHost))) {
                             window.gameSocket.emit("update_gamestate", { newState: nextState });
                         }
-                        
                         return nextState;
                     }
                 }
@@ -687,7 +710,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 
                 if (nextState.isOnline && window.gameSocket && (playerId === 'player' || (p.isBot && me.isHost))) {
                     window.gameSocket.emit("update_gamestate", { newState: nextState });
-                    
                     window.gameSocket.emit("game_action", {
                         roomCode: nextState.roomCode,
                         type: 'play_cards',
@@ -734,6 +756,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             setGameState(prev => {
                 let nextState = { ...prev };
                 let p = nextState.players.find(pl => pl.id === playerId);
+                if (!p) return prev;
                 const pName = p.name;
                 const pileToTake = nextState.playPile.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
                 let faceUpToTake = [];
@@ -824,7 +847,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 isProcessing.current = false; 
             }
         } else {
-            if (localCanPlayCard(cardsToPlay[0], effectiveTop, gameState.forcedUnder7, cardsToPlay.length) && !isBlockedBy7(cardsToPlay[0].rank, gameState.forcedUnder7)) {
+            if (localCanPlayCard(cardsToPlay[0], effectiveTop, gameState.forcedUnder7, cards.length) && !isBlockedBy7(cardsToPlay[0].rank, gameState.forcedUnder7)) {
                 executePlay('player', cardsToPlay, source);
             } else {
                 triggerShake(cardsToPlay);
@@ -864,7 +887,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 const hasJoker = selectedCards.some(c => c.rank === 'Joker');
                 const nonJoker = selectedCards.find(c => c.rank !== 'Joker');
 
-                // HIER GEFIXT: UI blockiert ab jetzt unzulässige 10er & Joker Auswahl direkt beim Klick!
                 if ((card.rank === 'Joker' && has10) || (card.rank === '10' && hasJoker)) {
                     setSelectedCards([card]);
                     return;
@@ -898,7 +920,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             const hasJoker = currentSelection.some(c => c.rank === 'Joker');
             const nonJoker = currentSelection.find(c => c.rank !== 'Joker');
 
-            // HIER GEFIXT: Auch beim Doppelklick greift die Blockade von 10er & Joker
             if ((card.rank === 'Joker' && has10) || (card.rank === '10' && hasJoker)) {
                 currentSelection = [card];
             } else if (currentSelection.length > 0 && nonJoker && card.rank !== 'Joker' && card.rank !== nonJoker.rank) {
@@ -994,9 +1015,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             )}
 
             <TopOverlays jokerPopup={jokerPopup} lang={lang} />
-            
             <ActionPanel isMyTurn={isMyTurn} me={me} history={gameState.history} lang={lang} simulationSpeed={simulationSpeed} setSimulationSpeed={setSimulationSpeed} isOnline={gameState.isOnline} />
-            
             <RulesButton setShowSettings={setShowSettingsModal} lang={lang} />
             
             {showRulesModal && <RulesModalBox setShowRulesModal={setShowRulesModal} lang={lang} />}
@@ -1012,7 +1031,16 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 />
             )}
 
-            <BotsArea bots={bots} currentPlayerId={gameState.players[gameState.currentPlayerIndex]?.id} isTestMode={gameState.isTestMode} lang={lang} isOnline={gameState.isOnline} isHost={me?.isHost} handleKick={handleKickPlayer} />
+            <BotsArea 
+                bots={bots} 
+                currentPlayerId={gameState.players[gameState.currentPlayerIndex]?.id} 
+                isTestMode={gameState.isTestMode} 
+                lang={lang} 
+                isOnline={gameState.isOnline} 
+                isHost={me?.isHost} 
+                handleKick={handleKickPlayer} 
+                turnTimeLeft={turnTimeLeft}
+            />
 
             <CenterPlayArea 
                 deckLength={gameState.deck.length} 
@@ -1027,6 +1055,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 topRankLabel={topRankLabel} 
                 lang={lang} 
                 isMaxBots={bots.length >= 4}
+                turnTimeLeft={turnTimeLeft}
+                isOnline={gameState.isOnline}
             />
 
             <PlayerHandArea 

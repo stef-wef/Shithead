@@ -1,9 +1,9 @@
 /**
- * SHITHEAD GAME - PLAYING PHASE TABLE (Center Pile, Bots, Animations)
+ * SHITHEAD GAME - PLAYING PHASE TABLE (Center Pile, Bots, Animations & Turn Timer)
  */
 const { Card } = window; 
 
-const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, isSelectedValid, validMovesAvailable, handlePlayClick, executeTakePile, topConsecutiveCount, topRankLabel, lang, isMaxBots }) => (
+const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, isSelectedValid, validMovesAvailable, handlePlayClick, executeTakePile, topConsecutiveCount, topRankLabel, lang, isMaxBots, turnTimeLeft, isOnline }) => (
     <div id="player-node-center" className="center-play-area absolute top-[48%] portrait:top-[52%] left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-40 w-full max-w-2xl px-2 pointer-events-none portrait:scale-[0.70]">
         <div className="flex flex-row items-center justify-center gap-4 sm:gap-8 w-full pointer-events-none">
             
@@ -99,10 +99,17 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
             </div>
         </div>
 
-        <div className={`mt-8 sm:mt-12 w-full flex justify-center pointer-events-none transition-all duration-300 ${isMyTurn ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'}`}>
+        {/* HIER NEU: Zug-Timer und Dein-Zug-Badge */}
+        <div className={`mt-8 sm:mt-12 w-full flex flex-col items-center gap-1.5 pointer-events-none transition-all duration-300 ${isMyTurn ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'}`}>
             <div className="bg-gradient-to-r from-yellow-600/90 via-yellow-500/90 to-yellow-600/90 border border-yellow-300 text-black px-6 sm:px-8 py-1.5 sm:py-2 rounded-full font-black text-xs sm:text-sm tracking-[0.2em] shadow-[0_0_20px_rgba(250,204,21,0.6)] animate-pulse">
                 {lang === 'de' ? 'DEIN ZUG' : 'YOUR TURN'}
             </div>
+            
+            {isOnline && (
+                <div className={`px-3 py-0.5 rounded-full text-xs font-black border backdrop-blur-md transition-all shadow-md ${turnTimeLeft <= 7 ? 'bg-red-600/80 text-white border-red-400 animate-bounce' : 'bg-black/60 text-yellow-400 border-yellow-500/30'}`}>
+                    ⏱️ {turnTimeLeft}s
+                </div>
+            )}
         </div>
     </div>
 );
@@ -133,8 +140,6 @@ const AnimationsLayer = ({ animatingCards, animatingDraws, burningPile, ANIMATIO
 
 const getBotPositionClass = (index, totalBots) => {
     let baseClass = "";
-    
-    // HIER GEFIXT: Abstände nach oben (top-[...]) vergrößert, damit die Bots nicht am Rand kleben
     if (totalBots === 1) {
         baseClass = "top-[15%] portrait:top-[10%] landscape:top-[8%] left-1/2 -translate-x-1/2"; 
     } else if (totalBots === 2) {
@@ -150,15 +155,13 @@ const getBotPositionClass = (index, totalBots) => {
         if (index === 2) baseClass = "top-[15%] portrait:top-[10%] portrait:right-[1.5rem] landscape:top-[8%] landscape:right-[30%] landscape:translate-x-1/2"; 
         if (index === 3) baseClass = "top-[28%] portrait:top-[26%] portrait:right-[-0.5rem] landscape:top-[35%] landscape:right-[4%] landscape:-translate-y-1/2"; 
     }
-    
     return `absolute ${baseClass} bot-pos-${index}-${totalBots} bot-container origin-top`; 
 };
 
-const BotsArea = ({ bots, currentPlayerId, isTestMode, lang }) => (
+const BotsArea = ({ bots, currentPlayerId, isTestMode, lang, isOnline, isHost, handleKick, turnTimeLeft }) => (
     <>
         {bots.map((p, idx) => {
             const posClass = getBotPositionClass(idx, bots.length);
-            
             const isBotTurn = currentPlayerId === p.id;
             
             const botHasHand = p.hand.length > 0;
@@ -209,9 +212,27 @@ const BotsArea = ({ bots, currentPlayerId, isTestMode, lang }) => (
                         </div>
                     )}
 
-                    <div className={`text-xs sm:text-sm lg:text-base font-black text-white drop-shadow-md px-3 sm:px-4 py-1 sm:py-1.5 rounded-full mt-2 transition-all duration-300 ${isBotTurn ? 'bg-yellow-500 text-black shadow-[0_0_20px_rgba(250,204,21,1)] scale-110' : 'bg-black/60 border border-white/10'}`}>
-                        {p.name} {p.finishedRank && <span className="text-yellow-400 ml-1">({p.finishedRank}{window.TRANSLATIONS[lang].place})</span>}
-                        {!isTestMode && !p.finishedRank && <span className="text-gray-400 ml-1">({p.hand.length})</span>}
+                    <div className="flex items-center gap-1 mt-2">
+                        <div className={`text-xs sm:text-sm lg:text-base font-black text-white drop-shadow-md px-3 sm:px-4 py-1 sm:py-1.5 rounded-full transition-all duration-300 flex items-center gap-2 ${isBotTurn ? 'bg-yellow-500 text-black shadow-[0_0_20px_rgba(250,204,21,1)] scale-110' : 'bg-black/60 border border-white/10'}`}>
+                            <span>{p.name}</span>
+                            {p.finishedRank && <span className="text-yellow-400">({p.finishedRank}{window.TRANSLATIONS[lang].place})</span>}
+                            {!isTestMode && !p.finishedRank && <span className={isBotTurn ? 'text-black/60 font-bold' : 'text-gray-400'}>({p.hand.length})</span>}
+                            {isOnline && isBotTurn && (
+                                <span className={`text-[10px] px-1.5 py-0.2 rounded font-black ${turnTimeLeft <= 7 ? 'bg-red-600 text-white animate-pulse' : 'bg-black/20 text-black'}`}>
+                                    {turnTimeLeft}s
+                                </span>
+                            )}
+                        </div>
+
+                        {isOnline && isHost && handleKick && (
+                            <button 
+                                onClick={() => handleKick(p.realId || p.id)} 
+                                className="pointer-events-auto bg-red-600/80 hover:bg-red-500 text-white w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black border border-red-400 shadow-md ml-1"
+                                title="Spieler kicken"
+                            >
+                                ✕
+                            </button>
+                        )}
                     </div>
                 </div>
             );
