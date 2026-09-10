@@ -168,6 +168,12 @@ const AppContent = () => {
     const [difficulty, setDifficulty] = useState("normal");
     const [isTestMode, setIsTestMode] = useState(false);
 
+    // URL Check für Direct-Invites
+    const [urlRoomCode, setUrlRoomCode] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        return params.get('room');
+    });
+
     const lang = gameState.language || 'de';
     const isVIP = playerName.trim().toLowerCase() === 'stef';
 
@@ -181,7 +187,12 @@ const AppContent = () => {
         window.dispatchEvent(new Event('settingsChanged')); 
     }, []);
 
-    // HIER GEFIXT: Globale, sichere Socket Listener, die Race-Conditions beim Updaten der Arrays verhindern
+    React.useEffect(() => {
+        if (urlRoomCode) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+    }, [urlRoomCode]);
+
     React.useEffect(() => {
         if (gameState.isOnline && window.gameSocket) {
             const onGameStateUpdate = (newState) => {
@@ -277,8 +288,6 @@ const AppContent = () => {
     const startOnlineGame = (lobbyPlayers, activeRoomCode) => {
         setGameState(prev => ({ ...prev, phase: 'loading', isOnline: true, roomCode: activeRoomCode }));
 
-        // HIER GEFIXT: Ausschließlich der allererste Spieler in der Lobby ist der Dealer!
-        // Niemand sonst generiert Deck-Kopien. Clients warten einfach brav auf den Broadcast vom Dealer.
         const isDealer = lobbyPlayers[0].id === window.gameSocket?.id;
 
         if (isDealer) {
@@ -352,6 +361,7 @@ const AppContent = () => {
                         playerName={playerName} 
                         lang={lang} 
                         onStartGame={(players, code) => startOnlineGame(players, code)}
+                        initialJoinCode={urlRoomCode}
                     />
                 )}
                 
@@ -397,23 +407,42 @@ const AppContent = () => {
                                     />
                                 </div>
 
-                                <div className="flex flex-col gap-3 sm:gap-4 shrink-0 px-1 py-1">
-                                    <button 
-                                        onClick={() => setMenuScreen('offline')} 
-                                        disabled={!isNameValid}
-                                        className={`w-full py-4 sm:py-4 font-black rounded-xl transition-all text-base sm:text-xl border relative z-[100] duration-300 ${isNameValid ? 'bg-gradient-to-b from-yellow-500 to-yellow-700 hover:from-yellow-400 hover:to-yellow-600 text-black border-yellow-400 shadow-[0_5px_15px_rgba(250,204,21,0.3)] hover:shadow-[0_0_20px_rgba(250,204,21,0.6)] hover:-translate-y-1 active:translate-y-0 active:scale-95' : 'bg-gray-800 text-gray-500 border-gray-700 cursor-not-allowed opacity-60'}`}
-                                    >
-                                        {lang === 'de' ? 'Offline spielen' : 'Play Offline'}
-                                    </button>
+                                {/* Direkteinladung per URL erkannt */}
+                                {urlRoomCode ? (
+                                    <div className="flex flex-col gap-3 sm:gap-4 shrink-0 px-1 py-1 animate-pop">
+                                        <div className="bg-yellow-500/20 border border-yellow-500/50 p-3 rounded-lg text-yellow-400 font-bold text-center text-sm shadow-[0_0_15px_rgba(250,204,21,0.2)]">
+                                            {lang === 'de' ? `Du wurdest in Raum ${urlRoomCode} eingeladen!` : `You've been invited to room ${urlRoomCode}!`}
+                                        </div>
+                                        <button 
+                                            onClick={() => setShowMultiplayer(true)} 
+                                            disabled={!isNameValid}
+                                            className={`w-full py-4 sm:py-4 font-black rounded-xl transition-all text-base sm:text-xl border relative z-[100] duration-300 ${isNameValid ? 'bg-gradient-to-b from-blue-600 to-blue-800 hover:from-blue-500 hover:to-blue-700 text-white border-blue-500 shadow-[0_5px_15px_rgba(0,100,255,0.3)] hover:shadow-[0_0_20px_rgba(59,130,246,0.6)] hover:-translate-y-1 active:translate-y-0 active:scale-95' : 'bg-gray-900 text-gray-600 border-gray-800 cursor-not-allowed opacity-60'}`}
+                                        >
+                                            {lang === 'de' ? 'Lobby beitreten' : 'Join Lobby'}
+                                        </button>
+                                        <button onClick={() => setUrlRoomCode(null)} className="text-gray-500 hover:text-white text-xs font-bold uppercase tracking-widest transition-colors w-full py-2">
+                                            {lang === 'de' ? 'Einladung ignorieren' : 'Ignore Invite'}
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div className="flex flex-col gap-3 sm:gap-4 shrink-0 px-1 py-1">
+                                        <button 
+                                            onClick={() => setMenuScreen('offline')} 
+                                            disabled={!isNameValid}
+                                            className={`w-full py-4 sm:py-4 font-black rounded-xl transition-all text-base sm:text-xl border relative z-[100] duration-300 ${isNameValid ? 'bg-gradient-to-b from-yellow-500 to-yellow-700 hover:from-yellow-400 hover:to-yellow-600 text-black border-yellow-400 shadow-[0_5px_15px_rgba(250,204,21,0.3)] hover:shadow-[0_0_20px_rgba(250,204,21,0.6)] hover:-translate-y-1 active:translate-y-0 active:scale-95' : 'bg-gray-800 text-gray-500 border-gray-700 cursor-not-allowed opacity-60'}`}
+                                        >
+                                            {lang === 'de' ? 'Offline spielen' : 'Play Offline'}
+                                        </button>
 
-                                    <button 
-                                        onClick={() => setShowMultiplayer(true)} 
-                                        disabled={!isNameValid}
-                                        className={`w-full py-4 sm:py-4 font-black rounded-xl transition-all text-base sm:text-xl border relative z-[100] duration-300 ${isNameValid ? 'bg-gradient-to-b from-blue-600 to-blue-800 hover:from-blue-500 hover:to-blue-700 text-white border-blue-500 shadow-[0_5px_15px_rgba(0,100,255,0.3)] hover:shadow-[0_0_20px_rgba(59,130,246,0.6)] hover:-translate-y-1 active:translate-y-0 active:scale-95' : 'bg-gray-900 text-gray-600 border-gray-800 cursor-not-allowed opacity-60'}`}
-                                    >
-                                        {lang === 'de' ? 'Online spielen' : 'Play Online'}
-                                    </button>
-                                </div>
+                                        <button 
+                                            onClick={() => setShowMultiplayer(true)} 
+                                            disabled={!isNameValid}
+                                            className={`w-full py-4 sm:py-4 font-black rounded-xl transition-all text-base sm:text-xl border relative z-[100] duration-300 ${isNameValid ? 'bg-gradient-to-b from-blue-600 to-blue-800 hover:from-blue-500 hover:to-blue-700 text-white border-blue-500 shadow-[0_5px_15px_rgba(0,100,255,0.3)] hover:shadow-[0_0_20px_rgba(59,130,246,0.6)] hover:-translate-y-1 active:translate-y-0 active:scale-95' : 'bg-gray-900 text-gray-600 border-gray-800 cursor-not-allowed opacity-60'}`}
+                                        >
+                                            {lang === 'de' ? 'Online spielen' : 'Play Online'}
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                         )}
 
