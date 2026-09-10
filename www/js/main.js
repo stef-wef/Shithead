@@ -156,13 +156,11 @@ const BugReporter = () => {
     );
 };
 
-// HIER GEFIXT: Das MultiplayerOverlay wurde massiv überarbeitet für natives Teilen und Auto-Join
 const SERVER_URL = window.location.origin;
 
 const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoinCode }) => {
     const { useState, useEffect } = window;
     
-    // Auto-Join-Status aktivieren, wenn wir mit einem Link gekommen sind
     const [view, setView] = useState(initialJoinCode ? 'auto-join' : 'select');
     const [inviteCode, setInviteCode] = useState("");
     const [joinCodeInput, setJoinCodeInput] = useState(initialJoinCode || "");
@@ -172,7 +170,6 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
     const [isConnecting, setIsConnecting] = useState(false);
     
     const isLocalFile = window.location.protocol === 'file:';
-    
     const MAX_PLAYERS = 5;
 
     const T = {
@@ -247,7 +244,6 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             url: fullInviteLink
         };
 
-        // HIER GEFIXT: Native Share API (öffnet das Apple/Android/Windows Teilen-Menü)
         if (navigator.share) {
             try {
                 await navigator.share(shareData);
@@ -255,7 +251,6 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 console.log("Teilen abgebrochen", err);
             }
         } else {
-            // Fallback: Link kopieren, falls Browser das Share-Sheet nicht unterstützt
             const fallbackText = `${shareText} ${fullInviteLink}`;
             const textArea = document.createElement("textarea");
             textArea.value = fallbackText;
@@ -272,16 +267,16 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         }
     };
 
+    // HIER GEFIXT: Intelligente Warteschleife beim Beitreten
     const handleJoinLobby = (codeToJoin = joinCodeInput) => {
         if (codeToJoin.length < 3) {
             if (view === 'auto-join') setView('join');
             return;
         }
         setErrorMessage("");
+        setIsConnecting(true);
         
         if (window.io && window.gameSocket && !isLocalFile) {
-            setIsConnecting(true);
-            
             if (window.gameSocket.connected) {
                 window.gameSocket.emit('join_room', { roomCode: codeToJoin, playerName: playerName });
             } else {
@@ -292,7 +287,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     if (window.gameSocket.connected) {
                         clearInterval(checkInterval);
                         window.gameSocket.emit('join_room', { roomCode: codeToJoin, playerName: playerName });
-                    } else if (checks > 15) {
+                    } else if (checks > 30) { // 4.5 Sekunden Timeout
                         clearInterval(checkInterval);
                         setIsConnecting(false);
                         setErrorMessage("Verbindung zum Backend gescheitert. Bitte prüfe, ob der Server läuft!");
@@ -300,13 +295,28 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     }
                 }, 150);
             }
-        } else {
-            setErrorMessage("Keine Serververbindung möglich.");
+        } else if (isLocalFile) {
+            setIsConnecting(false);
+            setErrorMessage("Keine Serververbindung möglich (Lokale Datei).");
             setView('join');
+        } else {
+            // Skript ist noch nicht geladen - warte bis zu 3 Sekunden!
+            let checks = 0;
+            const waitScriptInterval = setInterval(() => {
+                checks++;
+                if (window.io && window.gameSocket) {
+                    clearInterval(waitScriptInterval);
+                    handleJoinLobby(codeToJoin); 
+                } else if (checks > 30) {
+                    clearInterval(waitScriptInterval);
+                    setIsConnecting(false);
+                    setErrorMessage("Keine Serververbindung möglich. Bitte Internet prüfen.");
+                    setView('join');
+                }
+            }, 100);
         }
     };
 
-    // Auto-Join Trigger
     useEffect(() => {
         if (view === 'auto-join') {
             handleJoinLobby(initialJoinCode);
@@ -364,7 +374,9 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 initSocketListeners(window.gameSocket);
             };
             script.onerror = () => {
-                setErrorMessage("Socket.io konnte nicht geladen werden (Internetverbindung prüfen).");
+                if (view !== 'auto-join') {
+                    setErrorMessage("Socket.io konnte nicht geladen werden (Internetverbindung prüfen).");
+                }
             }
             document.head.appendChild(script);
         } else {
@@ -389,17 +401,16 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 window.gameSocket.off('game_started');
             }
         };
-    }, [playerName, onStartGame, onClose, T.roomNotFound, isLocalFile, currentRoomCode]); 
+    }, [playerName, onStartGame, onClose, T.roomNotFound, isLocalFile, currentRoomCode, view]); 
 
+    // HIER GEFIXT: Intelligente Warteschleife beim Erstellen (Host)
     const handleCreateLobby = () => {
         setErrorMessage("");
+        setIsConnecting(true);
         
         if (window.io && window.gameSocket && !isLocalFile) {
-            setIsConnecting(true);
-            
             if (window.gameSocket.connected) {
                 window.gameSocket.emit('create_room', { playerName: playerName });
-                setTimeout(() => setIsConnecting(false), 500);
             } else {
                 window.gameSocket.connect();
                 let checks = 0;
@@ -408,8 +419,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     if (window.gameSocket.connected) {
                         clearInterval(checkInterval);
                         window.gameSocket.emit('create_room', { playerName: playerName });
-                        setIsConnecting(false);
-                    } else if (checks > 15) { 
+                    } else if (checks > 20) { 
                         clearInterval(checkInterval);
                         setIsConnecting(false);
                         setErrorMessage("Server offline! Lokale Lobby erstellt.");
@@ -419,10 +429,27 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     }
                 }, 150);
             }
-        } else {
+        } else if (isLocalFile) {
+            setIsConnecting(false);
             setInviteCode("LOKAL");
             setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
             setView('host');
+        } else {
+            // Skript ist noch nicht geladen - warte
+            let checks = 0;
+            const waitScriptInterval = setInterval(() => {
+                checks++;
+                if (window.io && window.gameSocket) {
+                    clearInterval(waitScriptInterval);
+                    handleCreateLobby();
+                } else if (checks > 30) { 
+                    clearInterval(waitScriptInterval);
+                    setIsConnecting(false);
+                    setInviteCode("LOKAL");
+                    setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
+                    setView('host');
+                }
+            }, 100);
         }
     };
 
@@ -928,7 +955,6 @@ const AppContent = () => {
                                     />
                                 </div>
 
-                                {/* HIER GEFIXT: Wenn man per Link kommt, steht hier "Lobby beitreten" und man springt danach per "auto-join" direkt in den Warteraum. */}
                                 {urlRoomCode ? (
                                     <div className="flex flex-col gap-3 sm:gap-4 shrink-0 px-1 py-1 animate-pop">
                                         <div className="bg-yellow-500/20 border border-yellow-500/50 p-3 rounded-lg text-yellow-400 font-bold text-center text-sm shadow-[0_0_15px_rgba(250,204,21,0.2)]">
@@ -1037,7 +1063,7 @@ const AppContent = () => {
                 </div>
 
                 <div className="absolute bottom-2 right-4 text-white/30 text-[10px] font-bold tracking-widest z-50 pointer-events-none">
-                    {window.APP_VERSION || "v1.5.0"}
+                    {window.APP_VERSION || "v1.7.0"}
                 </div>
             </div>
         );
