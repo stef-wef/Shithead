@@ -34,7 +34,7 @@ const BugReporter = () => {
             setBugScreenshot(canvas.toDataURL("image/png"));
             setBugDescription('');
         } catch (e) {
-            alert("Fehler beim Erstellen des Screenshots!");
+            alert("Fehler beim Erstellen des Screenshots.");
         }
 
         if (btn) btn.style.display = 'flex';
@@ -45,7 +45,7 @@ const BugReporter = () => {
         const count = parseInt(localStorage.getItem('shithead_bug_count') || '0') + 1;
         localStorage.setItem('shithead_bug_count', count.toString());
 
-        const aiPrompt = `Hallo Gemini, hier ist ein Bug-Report für mein Shithead-Spiel.\n\nFehlerbeschreibung des Spielers:\n"${bugDescription}"\n\nBitte analysiere das angehängte Bild und den Fehler und gib mir den korrigierten Code zurück.`;
+        const aiPrompt = `Fehlerbericht Shithead:\n\nBeschreibung:\n"${bugDescription}"\n\nBitte analysiere das Bild und korrigiere den Code.`;
         navigator.clipboard.writeText(aiPrompt).catch(() => console.log("Clipboard access denied"));
 
         const img = new Image();
@@ -104,7 +104,7 @@ const BugReporter = () => {
             setBugScreenshot(null);
             
             setTimeout(() => {
-                alert("Bug-Report gespeichert! 🤖 Ein fertiger Prompt für Gemini wurde in deine Zwischenablage kopiert (Strg+V). Füge ihn einfach zusammen mit dem Bild im Chat ein.");
+                alert("Screenshot gespeichert! 📸 Der Text wurde in die Zwischenablage kopiert (Strg+V). Füge ihn mit dem Bild in den Chat ein.");
             }, 300);
         };
     };
@@ -115,7 +115,7 @@ const BugReporter = () => {
                 id="bug-button"
                 onClick={handleBugReport}
                 className="fixed bottom-4 right-4 z-[99999] bg-red-600 hover:bg-red-500 hover:scale-110 text-white w-12 h-12 rounded-full shadow-[0_0_20px_rgba(220,38,38,0.6)] transition-all hidden sm:flex items-center justify-center text-xl group"
-                title="Bug melden"
+                title="Fehler melden"
             >
                 🐛
             </button>
@@ -124,13 +124,13 @@ const BugReporter = () => {
                 <div className="fixed inset-0 z-[999999] bg-black/90 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in">
                     <div className="bg-gray-900 border-2 border-red-500 rounded-xl max-w-4xl w-full flex flex-col max-h-[95dvh] shadow-[0_0_50px_rgba(220,38,38,0.3)]">
                         <div className="p-4 border-b border-white/10 flex justify-between items-center bg-black/50">
-                            <h2 className="text-xl md:text-2xl font-black text-red-500">🐛 Bug-Report #{parseInt(localStorage.getItem('shithead_bug_count') || '0') + 1}</h2>
+                            <h2 className="text-xl md:text-2xl font-black text-red-500">🐛 Fehlerbericht #{parseInt(localStorage.getItem('shithead_bug_count') || '0') + 1}</h2>
                             <button onClick={() => setBugScreenshot(null)} className="text-gray-400 hover:text-white text-3xl">&times;</button>
                         </div>
                         
                         <div className="flex-1 overflow-auto p-4 flex flex-col md:flex-row gap-4">
                             <div className="md:w-1/2 flex flex-col gap-2">
-                                <label className="text-gray-400 font-bold uppercase tracking-wider text-xs">Screenshot (KI-Optimiert)</label>
+                                <label className="text-gray-400 font-bold uppercase tracking-wider text-xs">Vorschau</label>
                                 <img src={bugScreenshot} className="w-full rounded border border-white/20 object-contain max-h-[60vh] bg-black" alt="Screenshot Preview" />
                             </div>
                             
@@ -139,7 +139,7 @@ const BugReporter = () => {
                                 <textarea 
                                     value={bugDescription}
                                     onChange={(e) => setBugDescription(e.target.value)}
-                                    placeholder="Was ist passiert? Dein Text wird direkt für Gemini aufbereitet..."
+                                    placeholder="Was ist passiert? Beschreibe den Fehler kurz..."
                                     className="w-full flex-1 min-h-[150px] bg-black/60 border border-white/20 rounded-lg p-4 text-white text-lg focus:outline-none focus:border-red-500 resize-none transition-colors custom-scrollbar"
                                 />
                             </div>
@@ -147,7 +147,7 @@ const BugReporter = () => {
                         
                         <div className="p-4 border-t border-white/10 flex gap-4 bg-black/50">
                             <button onClick={() => setBugScreenshot(null)} className="flex-1 py-3 md:py-4 bg-gray-800 text-white rounded-lg font-bold hover:bg-gray-700 transition-colors">Abbrechen</button>
-                            <button onClick={saveBugReport} className="flex-1 py-3 md:py-4 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg font-black tracking-widest hover:from-red-500 hover:to-red-700 transition-colors shadow-lg shadow-red-600/30 uppercase">Speichern & Prompt kopieren</button>
+                            <button onClick={saveBugReport} className="flex-1 py-3 md:py-4 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg font-black tracking-widest hover:from-red-500 hover:to-red-700 transition-colors shadow-lg shadow-red-600/30 uppercase">Speichern & Kopieren</button>
                         </div>
                     </div>
                 </div>
@@ -375,7 +375,7 @@ const AppContent = () => {
                                     <label className="block text-gray-300 text-xs sm:text-sm font-bold mb-2 uppercase tracking-wide">{window.TRANSLATIONS[lang].nameLabel}</label>
                                     <input 
                                         type="text" 
-                                        placeholder={lang === 'de' ? "Dein Spielername..." : "Your player name..."}
+                                        placeholder={lang === 'de' ? "Dein Name..." : "Your name..."}
                                         value={playerName} 
                                         onChange={(e) => setPlayerName(e.target.value)} 
                                         className={`w-full p-3 sm:p-4 rounded-xl bg-black/50 border-2 text-white focus:outline-none transition-all text-base sm:text-xl placeholder-gray-600 shadow-inner ${!isNameValid && playerName.length > 0 ? 'border-red-500' : 'border-white/10 focus:border-yellow-500 focus:bg-black/80'}`}
@@ -388,7 +388,7 @@ const AppContent = () => {
                                         disabled={!isNameValid}
                                         className={`w-full py-4 sm:py-4 font-black rounded-xl transition-all text-base sm:text-xl border relative z-[100] duration-300 ${isNameValid ? 'bg-gradient-to-b from-yellow-500 to-yellow-700 hover:from-yellow-400 hover:to-yellow-600 text-black border-yellow-400 shadow-[0_5px_15px_rgba(250,204,21,0.3)] hover:shadow-[0_0_20px_rgba(250,204,21,0.6)] hover:-translate-y-1 active:translate-y-0 active:scale-95' : 'bg-gray-800 text-gray-500 border-gray-700 cursor-not-allowed opacity-60'}`}
                                     >
-                                        {lang === 'de' ? 'Offline Modus' : 'Offline Mode'}
+                                        {lang === 'de' ? 'Offline spielen' : 'Play Offline'}
                                     </button>
 
                                     <button 
@@ -396,7 +396,7 @@ const AppContent = () => {
                                         disabled={!isNameValid}
                                         className={`w-full py-4 sm:py-4 font-black rounded-xl transition-all text-base sm:text-xl border relative z-[100] duration-300 ${isNameValid ? 'bg-gradient-to-b from-blue-600 to-blue-800 hover:from-blue-500 hover:to-blue-700 text-white border-blue-500 shadow-[0_5px_15px_rgba(0,100,255,0.3)] hover:shadow-[0_0_20px_rgba(59,130,246,0.6)] hover:-translate-y-1 active:translate-y-0 active:scale-95' : 'bg-gray-900 text-gray-600 border-gray-800 cursor-not-allowed opacity-60'}`}
                                     >
-                                        {lang === 'de' ? 'Online Modus' : 'Online Mode'}
+                                        {lang === 'de' ? 'Online spielen' : 'Play Online'}
                                     </button>
                                 </div>
                             </div>
@@ -418,7 +418,7 @@ const AppContent = () => {
 
                                     <div>
                                         <label className="block text-gray-400 text-[10px] font-bold mb-1.5 uppercase tracking-wide">
-                                            {lang === 'de' ? 'KI-Schwierigkeit' : 'AI Difficulty'}
+                                            {lang === 'de' ? 'Bot-Stärke' : 'Bot Difficulty'}
                                         </label>
                                         <div className="flex justify-between gap-1.5 sm:gap-2">
                                             {[
@@ -449,7 +449,7 @@ const AppContent = () => {
                                             <div className="flex flex-col text-left">
                                                 <span className="text-white font-bold text-[10px] sm:text-xs uppercase tracking-wide">{window.TRANSLATIONS[lang].testModeLabel}</span>
                                                 <span className="text-gray-400 text-[9px] sm:text-[10px] mt-0.5 leading-tight">
-                                                    {lang === 'de' ? 'Bots Karten offen einsehen + Starte IMMER mit allen Spezialkarten & Joker' : 'View bots cards + ALWAYS start with all special cards & a Joker'}
+                                                    {window.TRANSLATIONS[lang].testModeDesc}
                                                 </span>
                                             </div>
                                         </div>
@@ -462,13 +462,18 @@ const AppContent = () => {
                                     </button>
                                     
                                     <button onClick={() => setMenuScreen('home')} className="text-gray-500 hover:text-white text-[10px] sm:text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-1.5 transition-colors w-full py-2.5 relative z-[100] bg-white/5 rounded-lg">
-                                        <span className="text-sm sm:text-base leading-none mb-[2px]">←</span> {lang === 'de' ? 'Zurück zum Menü' : 'Back to Menu'}
+                                        <span className="text-sm sm:text-base leading-none mb-[2px]">←</span> {window.TRANSLATIONS[lang].backToMenu}
                                     </button>
                                 </div>
                                 
                             </div>
                         )}
                     </div>
+                </div>
+
+                {/* Versionsnummer unten rechts */}
+                <div className="absolute bottom-2 right-4 text-white/30 text-[10px] font-bold tracking-widest z-50 pointer-events-none">
+                    {window.APP_VERSION || "v1.1.0"}
                 </div>
             </div>
         );

@@ -90,14 +90,13 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal }) =>
                     </div>
                 </div>
 
-                {/* HIER GEFIXT: Der Regeln-Button direkt in den Einstellungen integriert */}
                 {setShowRulesModal && (
                     <div className="mb-6">
                         <button onClick={() => { setShowRulesModal(true); onClose(); }} className="w-full py-3 bg-black/40 border border-white/20 text-yellow-400 font-bold rounded-lg hover:bg-black/60 hover:border-yellow-400 transition-all uppercase tracking-wider flex items-center justify-center gap-2">
                             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                             </svg>
-                            {T.rulesTitle || "Spielregeln anzeigen"}
+                            {T.rulesClick || "Spielregeln anzeigen"}
                         </button>
                     </div>
                 )}
@@ -109,11 +108,11 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal }) =>
                     
                     {onBackToMenu && (
                         <button onClick={() => {
-                            if(window.confirm(lang === 'de' ? "Willst du das aktuelle Spiel wirklich abbrechen?" : "Do you really want to leave the current match?")) {
+                            if(window.confirm(lang === 'de' ? "Willst du das Spiel wirklich abbrechen?" : "Do you really want to quit the current match?")) {
                                 onBackToMenu();
                             }
                         }} className="w-full py-2 bg-red-900/40 text-red-400 font-black rounded-lg hover:bg-red-500 hover:text-white transition-all border border-red-900 hover:border-red-400 uppercase tracking-wider text-[10px] sm:text-xs">
-                            {lang === 'de' ? 'Zurück zum Menü' : 'Back to Menu'}
+                            {T.backToMenu}
                         </button>
                     )}
                 </div>
@@ -184,7 +183,6 @@ const ActionPanel = ({ isMyTurn, me, history, lang, simulationSpeed, setSimulati
     );
 };
 
-/* HIER GEFIXT: RulesButton zeigt nur noch das Zahnrad an! */
 const RulesButton = ({ setShowSettings, lang }) => {
     return (
         <div className="rules-panel-container absolute z-[200] pointer-events-auto flex flex-row gap-2 sm:gap-3"
@@ -205,12 +203,12 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => (
             <h2 className="text-xl sm:text-2xl font-black text-yellow-400 mb-2 border-b border-white/10 pb-1 text-center uppercase tracking-wider">{window.TRANSLATIONS[lang].rulesTitle}</h2>
             <div className="text-gray-200 text-[10px] sm:text-xs">
                 <p className="mb-3 leading-tight text-center px-4">
-                    {lang === 'en' ? "Get rid of all your cards first. Play a card equal to or higher than the top card. If you can't, take the pile." : "Werde als Erster alle Karten los. Lege eine Karte gleich/höher der obersten Karte. Kannst du nicht, musst du den Stapel nehmen."}
+                    {lang === 'en' ? "Be the first to play all your cards. Your card must be equal to or higher than the top card. Pick up the pile if you can't play." : "Werde als Erster alle Karten los. Lege eine Karte, die mindestens so hoch ist wie die auf dem Tisch. Kannst du nicht, nimmst du den ganzen Stapel auf."}
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
                     <div className="flex gap-2 items-center bg-white/5 p-2 rounded-lg border border-white/10">
                         <span className="bg-yellow-500 text-black font-black w-6 h-6 flex items-center justify-center rounded shrink-0">2</span>
-                        <span className="leading-tight"><b>Reset:</b> {lang === 'en' ? 'Play on anything.' : 'Immer auf alles spielbar.'}</span>
+                        <span className="leading-tight"><b>Reset:</b> {lang === 'en' ? 'Play on anything.' : 'Auf alles spielbar. Startet neu.'}</span>
                     </div>
                     <div className="flex gap-2 items-center bg-white/5 p-2 rounded-lg border border-white/10">
                         <span className="bg-gray-400 text-black font-black w-6 h-6 flex items-center justify-center rounded shrink-0">5</span>
@@ -218,7 +216,7 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => (
                     </div>
                     <div className="flex gap-2 items-center bg-white/5 p-2 rounded-lg border border-white/10">
                         <span className="bg-blue-500 text-white font-black w-6 h-6 flex items-center justify-center rounded shrink-0">7</span>
-                        <span className="leading-tight"><b>{lang === 'en' ? 'Lower/Equal:' : 'Tiefer/Gleich:'}</b> {lang === 'en' ? 'Next card MUST be ≤ 7.' : 'Nächste Karte MUSS ≤ 7 sein.'}</span>
+                        <span className="leading-tight"><b>{lang === 'en' ? 'Lower:' : 'Runter:'}</b> {lang === 'en' ? 'Next card MUST be ≤ 7.' : 'Nächste Karte MUSS ≤ 7 sein.'}</span>
                     </div>
                     <div className="flex gap-2 items-center bg-white/5 p-2 rounded-lg border border-white/10">
                         <span className="bg-purple-500 text-white font-black w-6 h-6 flex items-center justify-center rounded shrink-0">8</span>
@@ -226,11 +224,11 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => (
                     </div>
                     <div className="flex gap-2 items-center bg-white/5 p-2 rounded-lg border border-white/10">
                         <span className="bg-red-500 text-white font-black w-6 h-6 flex items-center justify-center rounded shrink-0">10</span>
-                        <span className="leading-tight"><b>Burn:</b> {lang === 'en' ? 'Burns pile, play again.' : 'Stapel weg, du bist nochmal dran.'}</span>
+                        <span className="leading-tight"><b>Burn:</b> {lang === 'en' ? 'Burns pile, play again.' : 'Stapel kommt weg, du bist nochmal dran.'}</span>
                     </div>
                     <div className="flex gap-2 items-center bg-white/5 p-2 rounded-lg border border-white/10">
                         <span className="bg-gradient-to-br from-yellow-300 to-red-500 text-black font-black w-6 h-6 flex items-center justify-center rounded shrink-0 shadow-inner">4x</span>
-                        <span className="leading-tight"><b>{lang === 'en' ? '4-of-a-Kind:' : 'Vierling:'}</b> {lang === 'en' ? 'Also burns the pile!' : 'Verbrennt den Stapel ebenfalls!'}</span>
+                        <span className="leading-tight"><b>{lang === 'en' ? '4-of-a-Kind:' : 'Vierling:'}</b> {lang === 'en' ? 'Also burns the pile!' : 'Verbrennt den Stapel ebenfalls.'}</span>
                     </div>
                 </div>
             </div>
