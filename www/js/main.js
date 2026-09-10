@@ -183,7 +183,6 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             copyLink: "Einladen",
             copied: "Kopiert!",
             players: "Spieler",
-            kick: "Kicken",
             startBtn: "Spiel Starten",
             startDisabled: "Warte auf Spieler...",
             joinTitle: "Lobby Beitreten",
@@ -195,7 +194,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             loadingPlayers: "Lade Spieler...",
             full: "Voll",
             kickedTitle: "Gekickt",
-            kickedDesc: "Du wurdest vom Host aus der Lobby entfernt.",
+            kickedDesc: "Du wurdest aus der Lobby entfernt.",
             roomNotFound: "Fehler: Dieser Raum existiert nicht!",
             lobbyClosedTitle: "Lobby Geschlossen",
             lobbyClosedDesc: "Der Host hat die Lobby aufgelöst.",
@@ -211,7 +210,6 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             copyLink: "Invite Friends",
             copied: "Copied!",
             players: "Players",
-            kick: "Kick",
             startBtn: "Start Game",
             startDisabled: "Waiting for players...",
             joinTitle: "Join Lobby",
@@ -223,7 +221,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             loadingPlayers: "Loading Players...",
             full: "Full",
             kickedTitle: "Kicked",
-            kickedDesc: "You have been removed from the lobby by the host.",
+            kickedDesc: "You have been removed from the lobby.",
             roomNotFound: "Error: This room does not exist!",
             lobbyClosedTitle: "Lobby Closed",
             lobbyClosedDesc: "The host has closed the lobby.",
@@ -267,7 +265,6 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         }
     };
 
-    // HIER GEFIXT: Intelligente Warteschleife beim Beitreten
     const handleJoinLobby = (codeToJoin = joinCodeInput) => {
         if (codeToJoin.length < 3) {
             if (view === 'auto-join') setView('join');
@@ -287,7 +284,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     if (window.gameSocket.connected) {
                         clearInterval(checkInterval);
                         window.gameSocket.emit('join_room', { roomCode: codeToJoin, playerName: playerName });
-                    } else if (checks > 30) { // 4.5 Sekunden Timeout
+                    } else if (checks > 30) {
                         clearInterval(checkInterval);
                         setIsConnecting(false);
                         setErrorMessage("Verbindung zum Backend gescheitert. Bitte prüfe, ob der Server läuft!");
@@ -300,7 +297,6 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             setErrorMessage("Keine Serververbindung möglich (Lokale Datei).");
             setView('join');
         } else {
-            // Skript ist noch nicht geladen - warte bis zu 3 Sekunden!
             let checks = 0;
             const waitScriptInterval = setInterval(() => {
                 checks++;
@@ -403,7 +399,6 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         };
     }, [playerName, onStartGame, onClose, T.roomNotFound, isLocalFile, currentRoomCode, view]); 
 
-    // HIER GEFIXT: Intelligente Warteschleife beim Erstellen (Host)
     const handleCreateLobby = () => {
         setErrorMessage("");
         setIsConnecting(true);
@@ -435,7 +430,6 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
             setView('host');
         } else {
-            // Skript ist noch nicht geladen - warte
             let checks = 0;
             const waitScriptInterval = setInterval(() => {
                 checks++;
@@ -452,12 +446,6 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             }, 100);
         }
     };
-
-    const handleKickPlayer = (playerId) => {
-        if (window.gameSocket) {
-            window.gameSocket.emit('kick_player', { roomCode: inviteCode, playerId: playerId });
-        }
-    }
 
     const handleStartGame = () => {
         if (window.gameSocket && !isLocalFile && window.gameSocket.connected) {
@@ -568,11 +556,6 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                                             {p.isHost && <span className="text-yellow-500 text-sm drop-shadow-[0_0_5px_rgba(250,204,21,0.8)]">(Host)</span>}
                                             {p.name}
                                         </span>
-                                        {!p.isHost && p.id !== "lokal" && (
-                                            <button onClick={() => handleKickPlayer(p.id)} className="text-red-500 text-[10px] sm:text-xs font-black hover:text-red-400 uppercase bg-red-500/10 px-2 py-1 rounded border border-red-500/20 transition-all hover:bg-red-500/20">
-                                                {T.kick}
-                                            </button>
-                                        )}
                                     </div>
                                 ))}
                             </div>
@@ -761,15 +744,24 @@ const AppContent = () => {
                 alert(lang === 'de' ? "Du wurdest aus der Lobby entfernt." : "You have been kicked from the lobby.");
             };
 
+            // HIER GEFIXT: Event Listener für Inaktivitäts-Kick, der den Spieler sauber ins Hauptmenü wirft
+            const onKickedInactivity = () => {
+                setGameState(prev => ({ ...prev, phase: 'menu', isOnline: false, roomCode: null }));
+                alert(lang === 'de' ? "Du wurdest wegen Inaktivität gekickt." : "You were kicked for inactivity.");
+            };
+
             window.gameSocket.off('gamestate_updated');
             window.gameSocket.off('kicked');
+            window.gameSocket.off('kicked_inactivity');
             
             window.gameSocket.on('gamestate_updated', onGameStateUpdate);
             window.gameSocket.on('kicked', onKicked);
+            window.gameSocket.on('kicked_inactivity', onKickedInactivity);
 
             return () => {
                 window.gameSocket.off('gamestate_updated', onGameStateUpdate);
                 window.gameSocket.off('kicked', onKicked);
+                window.gameSocket.off('kicked_inactivity', onKickedInactivity);
             };
         }
     }, [gameState.isOnline, lang]);
@@ -1063,7 +1055,7 @@ const AppContent = () => {
                 </div>
 
                 <div className="absolute bottom-2 right-4 text-white/30 text-[10px] font-bold tracking-widest z-50 pointer-events-none">
-                    {window.APP_VERSION || "v1.7.0"}
+                    {window.APP_VERSION || "v2.0.0"}
                 </div>
             </div>
         );

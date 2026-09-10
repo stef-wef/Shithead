@@ -43,7 +43,6 @@ function removePlayerFromRooms(socketId) {
         io.to(roomCode).emit('update_players', room.players);
         io.to(roomCode).emit('player_left_game', { playerId: socketId, name: removedPlayer.name });
         
-        // Falls jemand im Ladescreen geht, prüfen ob der Rest loslegen kann
         const allReady = room.players.every(p => p.isSetupReady);
         if (allReady && room.players.length > 0 && room.players.some(p => p.isSetupReady)) {
             const startIndex = Math.floor(Math.random() * room.players.length);
@@ -99,15 +98,28 @@ io.on('connection', (socket) => {
     io.to(roomCode.toUpperCase()).emit('update_players', room.players);
   });
 
-  socket.on('kick_player', ({ roomCode, playerId }) => {
+  // HIER GEFIXT: Timeout Kick Funktion (Manuelles Kick wurde komplett entfernt)
+  socket.on('kick_timeout', ({ roomCode, playerId }) => {
     const room = rooms.get(roomCode?.toUpperCase());
-    if (room && room.hostId === socket.id) {
-      io.to(playerId).emit('kicked');
+    if (room) {
+      io.to(playerId).emit('kicked_inactivity');
       const targetSocket = io.sockets.sockets.get(playerId);
       if (targetSocket) targetSocket.leave(roomCode.toUpperCase());
 
+      const removed = room.players.find(p => p.id === playerId);
       room.players = room.players.filter(p => p.id !== playerId);
-      io.to(roomCode.toUpperCase()).emit('update_players', room.players);
+      
+      if (removed && removed.isHost && room.players.length > 0) {
+        room.players[0].isHost = true;
+        room.hostId = room.players[0].id;
+      }
+
+      if (room.players.length === 0) {
+        rooms.delete(roomCode.toUpperCase());
+      } else {
+        io.to(roomCode.toUpperCase()).emit('update_players', room.players);
+        io.to(roomCode.toUpperCase()).emit('player_left_game', { playerId: playerId, name: removed ? removed.name : "Ein Spieler", reason: 'timeout' });
+      }
     }
   });
 
@@ -119,7 +131,6 @@ io.on('connection', (socket) => {
     }
   });
 
-  // HIER GEFIXT: Fehlende Logik zum Verarbeiten der Setup-Phase im Server
   socket.on('setup_ready', ({ roomCode, faceUpCards, handCards }) => {
     const room = rooms.get(roomCode?.toUpperCase());
     if (room) {
@@ -130,7 +141,6 @@ io.on('connection', (socket) => {
             player.hand = handCards;
         }
         
-        // Prüfen ob alle Spieler fertig sind
         const allReady = room.players.every(p => p.isSetupReady);
         if (allReady && room.players.length > 1) { 
             const startIndex = Math.floor(Math.random() * room.players.length);

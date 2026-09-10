@@ -100,9 +100,10 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         }
     }
 
+    // Timer Reset & Countdown
     useEffect(() => {
         setTurnTimeLeft(30);
-    }, [gameState.currentPlayerIndex, gameState.turnCounter]);
+    }, [gameState.currentPlayerIndex, gameState.turnCounter, gameState.players.length]);
 
     useEffect(() => {
         if (!gameState.isOnline || gameState.phase !== 'playing') return;
@@ -121,24 +122,36 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         return () => clearInterval(interval);
     }, [gameState.isOnline, gameState.phase, gameState.currentPlayerIndex, isMyTurn]);
 
+    // HIER GEFIXT: Wenn Zeit abläuft wird ein Inaktivitäts-Kick für sich selbst ausgelöst (Online).
     const handleTurnTimeout = () => {
         if (!isMyTurn) return;
         
-        if (validMovesAvailable) {
-            let activeCards = me.hand.length > 0 ? me.hand : (me.faceUp.filter(c => c !== null).length > 0 ? me.faceUp.filter(c => c !== null) : null);
-            if (activeCards) {
-                const validCards = activeCards.filter(c => localCanPlayCard(c, effectiveTop, gameState.forcedUnder7, 1) && !isBlockedBy7(c.rank, gameState.forcedUnder7));
-                if (validCards.length > 0) {
-                    validCards.sort((a, b) => RANK_VALUES[a.rank] - RANK_VALUES[b.rank]);
-                    const source = me.hand.length > 0 ? 'hand' : 'faceUp';
-                    attemptPlay([validCards[0]], source);
-                    return;
+        if (gameState.isOnline && window.gameSocket) {
+            window.gameSocket.emit('kick_timeout', { roomCode: gameState.roomCode, playerId: me.realId || me.id });
+        } else {
+            // Im Offline-Modus wird weiterhin nur auto-played oder gezogen
+            if (validMovesAvailable) {
+                let activeCards = me.hand.length > 0 ? me.hand : (me.faceUp.filter(c => c !== null).length > 0 ? me.faceUp.filter(c => c !== null) : null);
+                if (activeCards) {
+                    const validCards = activeCards.filter(c => localCanPlayCard(c, effectiveTop, gameState.forcedUnder7, 1) && !isBlockedBy7(c.rank, gameState.forcedUnder7));
+                    if (validCards.length > 0) {
+                        validCards.sort((a, b) => RANK_VALUES[a.rank] - RANK_VALUES[b.rank]);
+                        const source = me.hand.length > 0 ? 'hand' : 'faceUp';
+                        attemptPlay([validCards[0]], source);
+                        return;
+                    }
                 }
             }
-        }
-        
-        if (gameState.playPile.length > 0) {
-            executeTakePile('player');
+            if (gameState.playPile.length > 0) {
+                executeTakePile('player');
+            } else {
+                setGameState(prev => {
+                    let next = {...prev};
+                    next.currentPlayerIndex = getNextPlayerIndex(next, 1);
+                    next.turnCounter = (next.turnCounter || 0) + 1;
+                    return next;
+                });
+            }
         }
     };
 
@@ -184,15 +197,33 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 }
             };
             
+            // HIER GEFIXT: Wenn ein Spieler disconnected (oder aus dem Fenster rausgeht), wird er restlos gelöscht.
             const onPlayerLeftGame = (data) => {
                 setGameState(prev => {
                     const next = { ...prev };
                     next.history = [...next.history];
-                    next.history.unshift(`🏃 ${data.name || 'Ein Spieler'} hat das Spiel verlassen.`);
+                    
+                    if (data.reason === 'timeout') {
+                        next.history.unshift(`💤 ${data.name || 'Ein Spieler'} wurde wegen Inaktivität entfernt.`);
+                    } else {
+                        next.history.unshift(`🏃 ${data.name || 'Ein Spieler'} hat das Spiel verlassen.`);
+                    }
+
                     next.players = next.players.filter(p => (p.realId || p.id) !== data.playerId);
+                    
                     if (next.currentPlayerIndex >= next.players.length) {
                         next.currentPlayerIndex = 0;
                     }
+
+                    // Check if game is over automatically
+                    const activePlayers = next.players.filter(pl => !pl.finishedRank);
+                    if (activePlayers.length <= 1) {
+                        next.phase = 'finished';
+                        if (activePlayers.length === 1) {
+                            activePlayers[0].finishedRank = next.players.filter(pl => pl.finishedRank).length + 1;
+                        }
+                    }
+
                     return next;
                 });
             };
@@ -291,13 +322,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
         const timer = setTimeout(() => { executeBotTurn(currentPlayer); }, BOT_DELAY); 
         return () => clearTimeout(timer);
-    }, [gameState.currentPlayerIndex, gameState.phase, gameState.turnCounter, BOT_DELAY]); 
-
-    const handleKickPlayer = (playerId) => {
-        if (window.confirm(lang === 'de' ? "Möchtest du diesen Spieler aus dem Spiel werfen?" : "Do you really want to kick this player?")) {
-            window.gameSocket.emit('kick_player', { roomCode: gameState.roomCode, playerId: playerId });
-        }
-    };
+    }, [gameState.currentPlayerIndex, gameState.phase, gameState.turnCounter, BOT_DELAY, gameState.players.length]); 
 
     const executeBotTurn = (bot) => {
         const effTop = getEffectiveTopCard(gameState.playPile);
@@ -533,7 +558,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 setAnimatingDraws(anims);
             }
 
-            // HIER GEFIXT: Absolute React State Immutability für Spieler, damit UI nicht asynchron hängt.
             setGameState(prev => {
                 let nextState = { ...prev };
                 
@@ -611,7 +635,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
                 const totalLeft = p.hand.length + p.faceUp.filter(c=>c).length + p.faceDown.filter(c=>c).length;
                 const specialRanks = ['2', '5', '7', '8', '10', 'Joker'];
-
                 const specialBypass = (source === 'faceDown' && rankToPlay === '10' && totalLeft === 0 && !nextState.forcedUnder7);
 
                 if (totalLeft === 0 && specialRanks.includes(cardsToPlay[0].rank) && !specialBypass) {
@@ -627,14 +650,12 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     if (nextState.isOnline && window.gameSocket && (playerId === 'player' || (p.isBot && me.isHost))) {
                         window.gameSocket.emit("update_gamestate", { newState: nextState });
                     }
-                    
                     return nextState;
                 }
 
                 nextState.playPile = [...nextState.playPile, ...cardsToPlay];
                 nextState.history.unshift(`➡️ ${pName} ${window.TRANSLATIONS[lang].logPlays} ${cardsToPlay.length > 1 ? cardsToPlay.length + 'x ' : ''}${rankToPlay}.`);
 
-                let drawnCards = [];
                 while (p.hand.length < 4 && nextState.deck && nextState.deck.length > 0) {
                     p.hand.push(nextState.deck.pop());
                 }
@@ -651,7 +672,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                         if (nextState.isOnline && window.gameSocket && (playerId === 'player' || (p.isBot && me.isHost))) {
                             window.gameSocket.emit("update_gamestate", { newState: nextState });
                         }
-                        
                         return nextState;
                     }
                 }
@@ -1058,16 +1078,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 />
             )}
 
-            <BotsArea 
-                bots={bots} 
-                currentPlayerId={gameState.players[gameState.currentPlayerIndex]?.id} 
-                isTestMode={gameState.isTestMode} 
-                lang={lang} 
-                isOnline={gameState.isOnline} 
-                isHost={me?.isHost} 
-                handleKick={handleKickPlayer} 
-                turnTimeLeft={turnTimeLeft}
-            />
+            {/* HIER GEFIXT: Der Kick Button wurde restlos entfernt, es gibt nur noch Auto-Kick (siehe Z.214-239 in PlayingPhase_Table) */}
+            <BotsArea bots={bots} currentPlayerId={gameState.players[gameState.currentPlayerIndex]?.id} isTestMode={gameState.isTestMode} lang={lang} isOnline={gameState.isOnline} turnTimeLeft={turnTimeLeft} />
 
             <CenterPlayArea 
                 deckLength={gameState.deck.length} 
