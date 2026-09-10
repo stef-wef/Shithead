@@ -180,7 +180,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         
         for (let card of activeCards) {
              if (card.rank === 'Joker') return true; 
-             let potentialPlayCount = rankCounts[card.rank] + jokerCount;
+             // HIER GEFIXT: Joker dürfen bei der 10 nicht als möglicher Vierling mitgezählt werden
+             let potentialPlayCount = card.rank === '10' ? rankCounts[card.rank] : rankCounts[card.rank] + jokerCount;
              if (localCanPlayCard(card, effectiveTop, gameState.forcedUnder7, potentialPlayCount >= 4 ? 4 : 1) && !isBlockedBy7(card.rank, gameState.forcedUnder7)) return true;
         }
         return false;
@@ -320,7 +321,9 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
             for (const rank in rankGroups) {
                 const group = rankGroups[rank];
-                let totalAvailable = group.length + jokerCount;
+                
+                // HIER GEFIXT: Bots wissen jetzt, dass Joker bei einer "10" nicht verwendet werden können!
+                let totalAvailable = rank === '10' ? group.length : group.length + jokerCount; 
                 let groupValid = localCanPlayCard(group[0], effTop, forced, 1);
                 let canBurn = totalAvailable >= 4;
                 
@@ -857,7 +860,16 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             setSelectedCards(selectedCards.filter(c => c.id !== card.id));
         } else {
             if (selectedCards.length > 0) {
+                const has10 = selectedCards.some(c => c.rank === '10');
+                const hasJoker = selectedCards.some(c => c.rank === 'Joker');
                 const nonJoker = selectedCards.find(c => c.rank !== 'Joker');
+
+                // HIER GEFIXT: UI blockiert ab jetzt unzulässige 10er & Joker Auswahl direkt beim Klick!
+                if ((card.rank === 'Joker' && has10) || (card.rank === '10' && hasJoker)) {
+                    setSelectedCards([card]);
+                    return;
+                }
+
                 if (nonJoker && card.rank !== 'Joker' && card.rank !== nonJoker.rank) {
                     setSelectedCards([card]); 
                     return;
@@ -882,8 +894,14 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
         let currentSelection = [...latestSelectedCards.current];
         if (!currentSelection.find(c => c.id === card.id)) {
+            const has10 = currentSelection.some(c => c.rank === '10');
+            const hasJoker = currentSelection.some(c => c.rank === 'Joker');
             const nonJoker = currentSelection.find(c => c.rank !== 'Joker');
-            if (currentSelection.length > 0 && nonJoker && card.rank !== 'Joker' && card.rank !== nonJoker.rank) {
+
+            // HIER GEFIXT: Auch beim Doppelklick greift die Blockade von 10er & Joker
+            if ((card.rank === 'Joker' && has10) || (card.rank === '10' && hasJoker)) {
+                currentSelection = [card];
+            } else if (currentSelection.length > 0 && nonJoker && card.rank !== 'Joker' && card.rank !== nonJoker.rank) {
                 currentSelection = [card]; 
             } else {
                 currentSelection.push(card);
@@ -994,7 +1012,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 />
             )}
 
-            {/* HIER GEFIXT: Der Kick Button (`handleKickPlayer`) steht nun den Hosts für BotsArea zur Verfügung */}
             <BotsArea bots={bots} currentPlayerId={gameState.players[gameState.currentPlayerIndex]?.id} isTestMode={gameState.isTestMode} lang={lang} isOnline={gameState.isOnline} isHost={me?.isHost} handleKick={handleKickPlayer} />
 
             <CenterPlayArea 
