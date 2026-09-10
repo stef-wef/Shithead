@@ -181,6 +181,40 @@ const AppContent = () => {
         window.dispatchEvent(new Event('settingsChanged')); 
     }, []);
 
+    // HIER GEFIXT: Globale, sichere Socket Listener, die Race-Conditions beim Updaten der Arrays verhindern
+    React.useEffect(() => {
+        if (gameState.isOnline && window.gameSocket) {
+            const onGameStateUpdate = (newState) => {
+                setGameState(prev => {
+                    const mappedState = { ...newState };
+                    mappedState.players = newState.players.map(p => {
+                        let newP = { ...p };
+                        if (newP.id === 'player') newP.id = newP.realId;
+                        if (newP.realId === window.gameSocket.id) newP.id = 'player';
+                        return newP;
+                    });
+                    return { ...prev, ...mappedState };
+                });
+            };
+
+            const onKicked = () => {
+                setGameState(prev => ({ ...prev, phase: 'menu', isOnline: false, roomCode: null }));
+                alert(lang === 'de' ? "Du wurdest aus der Lobby entfernt." : "You have been kicked from the lobby.");
+            };
+
+            window.gameSocket.off('gamestate_updated');
+            window.gameSocket.off('kicked');
+            
+            window.gameSocket.on('gamestate_updated', onGameStateUpdate);
+            window.gameSocket.on('kicked', onKicked);
+
+            return () => {
+                window.gameSocket.off('gamestate_updated', onGameStateUpdate);
+                window.gameSocket.off('kicked', onKicked);
+            };
+        }
+    }, [gameState.isOnline, lang]);
+
     const startOfflineGame = () => {
         if (playerName.trim() === "") return;
         setGameState(prev => ({ ...prev, phase: 'loading' }));
@@ -241,21 +275,22 @@ const AppContent = () => {
     };
 
     const startOnlineGame = (lobbyPlayers, activeRoomCode) => {
-        setGameState(prev => ({ ...prev, phase: 'loading' }));
+        setGameState(prev => ({ ...prev, phase: 'loading', isOnline: true, roomCode: activeRoomCode }));
 
-        setTimeout(() => {
-            const me = lobbyPlayers.find(p => p.id === window.gameSocket?.id);
-            const isHost = me && me.isHost;
+        // HIER GEFIXT: Ausschließlich der allererste Spieler in der Lobby ist der Dealer!
+        // Niemand sonst generiert Deck-Kopien. Clients warten einfach brav auf den Broadcast vom Dealer.
+        const isDealer = lobbyPlayers[0].id === window.gameSocket?.id;
 
-            if (isHost) {
-                const deck = generateDeck(lobbyPlayers.length); 
+        if (isDealer) {
+            setTimeout(() => {
+                const deck = generateDeck(); 
                 
                 let players = lobbyPlayers.map((p, index) => ({
                     id: p.id === window.gameSocket?.id ? 'player' : p.id,
                     realId: p.id,
                     name: p.name,
                     isBot: false,
-                    isHost: p.isHost,
+                    isHost: index === 0,
                     index: index,
                     hand: [], faceDown: [], faceUp: [], finishedRank: null
                 }));
@@ -283,28 +318,8 @@ const AppContent = () => {
 
                 setGameState(prev => ({ ...prev, ...newState }));
                 window.gameSocket.emit("update_gamestate", { newState });
-            } else {
-                let players = lobbyPlayers.map((p, index) => ({
-                    id: p.id === window.gameSocket?.id ? 'player' : p.id,
-                    realId: p.id,
-                    name: p.name,
-                    isBot: false,
-                    isHost: p.isHost,
-                    index: index,
-                    hand: [], faceDown: [], faceUp: [], finishedRank: null
-                }));
-
-                setGameState(prev => ({
-                    ...prev,
-                    phase: 'setup',
-                    isOnline: true,
-                    roomCode: activeRoomCode,
-                    players: players,
-                    deck: [], 
-                    history: [window.TRANSLATIONS[lang].logDistributed]
-                }));
-            }
-        }, 2000);
+            }, 2000);
+        }
     };
 
     let currentView = null;
@@ -471,9 +486,8 @@ const AppContent = () => {
                     </div>
                 </div>
 
-                {/* Versionsnummer unten rechts */}
                 <div className="absolute bottom-2 right-4 text-white/30 text-[10px] font-bold tracking-widest z-50 pointer-events-none">
-                    {window.APP_VERSION || "v1.1.0"}
+                    {window.APP_VERSION || "v1.4.0"}
                 </div>
             </div>
         );

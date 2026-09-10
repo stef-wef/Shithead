@@ -36,34 +36,10 @@ const SetupPhase = ({ gameState, setGameState }) => {
                 });
             };
 
-            const onLobbyClosed = () => setHostLeft(true);
-
-            const onGameStateUpdate = (newState) => {
-                if (newState.phase === 'setup') {
-                    setGameState(prev => {
-                        const mappedState = { ...newState };
-                        mappedState.players = newState.players.map(p => {
-                            let mappedId = p.id;
-                            if (p.id === window.gameSocket.id || p.realId === window.gameSocket.id) mappedId = 'player';
-                            return {
-                                ...p,
-                                id: mappedId,
-                                realId: p.realId || p.id
-                            };
-                        });
-                        return { ...prev, ...mappedState };
-                    });
-                }
-            };
-            
             window.gameSocket.on("all_setup_ready", onAllSetupReady);
-            window.gameSocket.on("lobby_closed", onLobbyClosed);
-            window.gameSocket.on("gamestate_updated", onGameStateUpdate);
             
             return () => {
                 window.gameSocket.off("all_setup_ready", onAllSetupReady);
-                window.gameSocket.off("lobby_closed", onLobbyClosed);
-                window.gameSocket.off("gamestate_updated", onGameStateUpdate);
             };
         }
     }, [gameState.isOnline, setGameState, lang]);
@@ -161,7 +137,6 @@ const SetupPhase = ({ gameState, setGameState }) => {
                         <h2 className="text-2xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-600 mb-2 uppercase">{window.TRANSLATIONS[lang].setupTitle}</h2>
                         <p className="text-gray-300 text-xs sm:text-xl font-bold mb-6 sm:mb-8">{window.TRANSLATIONS[lang].setupDesc}</p>
                         
-                        {/* HIER GEFIXT: Das perfekt wrapende Flex-Layout für 7 Karten (4 oben, 3 unten) ohne Skalierungs-Overlap! Hover-Effekt ist wieder da. */}
                         <div className="flex flex-row flex-wrap justify-center gap-2 sm:gap-3 mb-6 sm:mb-8 w-full max-w-[340px] sm:max-w-none mx-auto">
                             {sortedHand.map(card => {
                                 const isSelected = !!selectedCards.find(c => c.id === card.id);

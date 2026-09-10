@@ -100,30 +100,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
     useEffect(() => {
         if (gameState.isOnline && window.gameSocket) {
-            const onGameStateUpdate = (newState) => {
-                const mappedState = { ...newState };
-                mappedState.players = newState.players.map(p => {
-                    if (p.id === 'player') p.id = p.realId;
-                    if (p.realId === window.gameSocket.id) p.id = 'player';
-                    return p;
-                });
-                setGameState(mappedState);
-            };
-            
-            const onLobbyClosed = () => {
-                if (me && me.isHost) {
-                    setGameState(prev => ({ ...prev, phase: 'menu', isOnline: false, roomCode: null }));
-                } else {
-                    setHostLeft(true);
-                }
-            };
-
-            // HIER GEFIXT: Hört nun auch auf Kicks und leitet den Spieler direkt raus
-            const onKicked = () => {
-                setGameState(prev => ({ ...prev, phase: 'menu', isOnline: false, roomCode: null }));
-                alert(lang === 'de' ? "Du wurdest vom Host aus der Runde entfernt." : "You have been kicked by the host.");
-            };
-
             const onActionReceived = (data) => {
                 if (data.type === 'play_cards') {
                     const remoteId = data.playerId === window.gameSocket.id ? 'player' : data.playerId;
@@ -164,15 +140,9 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 }
             };
             
-            window.gameSocket.on('gamestate_updated', onGameStateUpdate);
-            window.gameSocket.on('lobby_closed', onLobbyClosed);
-            window.gameSocket.on('kicked', onKicked);
             window.gameSocket.on('action_received', onActionReceived);
             
             return () => {
-                window.gameSocket.off('gamestate_updated', onGameStateUpdate);
-                window.gameSocket.off('lobby_closed', onLobbyClosed);
-                window.gameSocket.off('kicked', onKicked);
                 window.gameSocket.off('action_received', onActionReceived);
             };
         }
@@ -249,7 +219,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         if (gameState.burningPile && gameState.burningPile.length > 0) {
             const timer = setTimeout(() => {
                 setGameState(prev => ({ ...prev, burningPile: [] }));
-            }, 1200); // Längeres Timeout für das vollständige Verkohlen
+            }, 1200);
             return () => clearTimeout(timer);
         }
     }, [gameState.burningPile, setGameState]);
@@ -264,7 +234,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         return () => clearTimeout(timer);
     }, [gameState.currentPlayerIndex, gameState.phase, gameState.turnCounter, BOT_DELAY]); 
 
-    // HIER GEFIXT: Kick-Funktion, die vom UI-Panel ausgelöst wird
     const handleKickPlayer = (playerId) => {
         if (window.confirm(lang === 'de' ? "Möchtest du diesen Spieler aus dem Spiel werfen?" : "Do you really want to kick this player?")) {
             window.gameSocket.emit('kick_player', { roomCode: gameState.roomCode, playerId: playerId });
@@ -1008,7 +977,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
             <TopOverlays jokerPopup={jokerPopup} lang={lang} />
             
-            {/* HIER GEFIXT: isOnline={gameState.isOnline} korrekt übergeben */}
             <ActionPanel isMyTurn={isMyTurn} me={me} history={gameState.history} lang={lang} simulationSpeed={simulationSpeed} setSimulationSpeed={setSimulationSpeed} isOnline={gameState.isOnline} />
             
             <RulesButton setShowSettings={setShowSettingsModal} lang={lang} />
@@ -1026,7 +994,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 />
             )}
 
-            {/* HIER GEFIXT: isOnline, isHost und handleKickPlayer für das Kick-System an BotsArea übergeben */}
+            {/* HIER GEFIXT: Der Kick Button (`handleKickPlayer`) steht nun den Hosts für BotsArea zur Verfügung */}
             <BotsArea bots={bots} currentPlayerId={gameState.players[gameState.currentPlayerIndex]?.id} isTestMode={gameState.isTestMode} lang={lang} isOnline={gameState.isOnline} isHost={me?.isHost} handleKick={handleKickPlayer} />
 
             <CenterPlayArea 
