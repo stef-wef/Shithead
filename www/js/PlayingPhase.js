@@ -29,6 +29,39 @@ const localCanPlayCard = (card, effectiveTop, forcedUnder7, playCount = 1) => {
 
 const PlayingPhase = ({ gameState, setGameState }) => {
     const isProcessing = useRef(false);
+    const processingTimeoutRef = useRef(null);
+    const lastEmittedTurnRef = useRef(-1);
+
+    const clearProcessingLock = () => {
+        if (processingTimeoutRef.current) {
+            clearTimeout(processingTimeoutRef.current);
+            processingTimeoutRef.current = null;
+        }
+        isProcessing.current = false;
+    };
+
+    const startProcessingLock = () => {
+        if (processingTimeoutRef.current) {
+            clearTimeout(processingTimeoutRef.current);
+        }
+        isProcessing.current = true;
+        processingTimeoutRef.current = setTimeout(() => {
+            isProcessing.current = false;
+            processingTimeoutRef.current = null;
+        }, 2500);
+    };
+
+    const emitOnlineStateOnce = (nextState, actionPayload = null) => {
+        if (!nextState.isOnline || !window.gameSocket) return;
+        const turnKey = `${nextState.phase}_${nextState.turnCounter}`;
+        if (lastEmittedTurnRef.current === turnKey) return;
+        lastEmittedTurnRef.current = turnKey;
+        const stateToEmit = { ...nextState, burningPile: nextState.burningPile || [] };
+        window.gameSocket.emit("update_gamestate", { newState: stateToEmit });
+        if (actionPayload) {
+            window.gameSocket.emit("game_action", actionPayload);
+        }
+    };
 
     const [selectedCards, setSelectedCards] = useState([]);
     const [hostLeft, setHostLeft] = useState(false); 
@@ -47,7 +80,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
     const [showSettingsModal, setShowSettingsModal] = useState(false);
     const [invalidCards, setInvalidCards] = useState([]);
 
-    const [turnTimeLeft, setTurnTimeLeft] = useState(30);
+    const [turnTimeLeft, setTurnTimeLeft] = useState(60);
 
     const me = gameState.players.find(p => p.id === 'player');
     const isMyTurn = gameState.players[gameState.currentPlayerIndex]?.id === 'player';
@@ -102,8 +135,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
     // Timer Reset & Countdown
     useEffect(() => {
-        setTurnTimeLeft(30);
-        isProcessing.current = false;
+        setTurnTimeLeft(60);
+        clearProcessingLock();
     }, [gameState.currentPlayerIndex, gameState.turnCounter, gameState.players.length]);
 
     useEffect(() => {
@@ -576,6 +609,10 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             setAnimatingCards(animCards);
         }
 
+        if (playerId === 'player') {
+            setSelectedCards([]);
+        }
+
         const stateUpdateDelay = localAnimDur > 0 ? localAnimDur * 0.85 : 0;
 
         setTimeout(() => {
@@ -600,8 +637,15 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             }
 
             setGameState(prev => {
+                // Sicherung 1: Prüfen, ob der Spieler überhaupt noch am Zug ist
+                if (prev.players[prev.currentPlayerIndex]?.id !== playerId) {
+                    if (playerId === 'player') clearProcessingLock();
+                    return prev;
+                }
+
                 let nextState = { ...prev };
-                
+                nextState.deck = Array.isArray(prev.deck) ? [...prev.deck] : [];
+                nextState.playPile = Array.isArray(prev.playPile) ? [...prev.playPile] : [];
                 nextState.players = prev.players.map(pl => ({
                     ...pl,
                     hand: [...pl.hand],
@@ -611,7 +655,30 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 nextState.history = [...prev.history];
 
                 let p = nextState.players.find(pl => pl.id === playerId);
-                if (!p) return prev;
+                if (!p) {
+                    if (playerId === 'player') clearProcessingLock();
+                    return prev;
+                }
+
+                // Sicherung 2: Prüfen, ob die zu spielenden Karten noch an ihrer Quelle existieren
+                if (source === 'hand') {
+                    const allInHand = cardsToPlay.every(pc => p.hand.some(hc => hc && hc.id === pc.id));
+                    if (!allInHand) {
+                        if (playerId === 'player') clearProcessingLock();
+                        return prev;
+                    }
+                } else if (source === 'faceUp') {
+                    const allInFaceUp = cardsToPlay.every(pc => p.faceUp.some(fuc => fuc && fuc.id === pc.id));
+                    if (!allInFaceUp) {
+                        if (playerId === 'player') clearProcessingLock();
+                        return prev;
+                    }
+                } else if (source === 'faceDown') {
+                    if (!p.faceDown[faceDownIndex] || p.faceDown[faceDownIndex].id !== cardsToPlay[0].id) {
+                        if (playerId === 'player') clearProcessingLock();
+                        return prev;
+                    }
+                }
 
                 const pName = p.name;
                 const top = getEffectiveTopCard(nextState.playPile);
@@ -621,7 +688,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     let isBlocked = isBlockedBy7(rankToPlay, nextState.forcedUnder7);
                     
                     if (!isValidPlay || isBlocked) {
-                        if (playerId === 'player') isProcessing.current = false;
+                        if (playerId === 'player') clearProcessingLock();
                         triggerShake(cardsToPlay);
                         return prev; 
                     }
@@ -659,15 +726,17 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     if (!isValidPlay || isBlocked) {
                         nextState.history.unshift(`🙈 ${pName} ${window.TRANSLATIONS[lang].logTake}`);
                         const pileToTake = nextState.playPile.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
-                        p.hand = [...pileToTake, ...cardsToPlay];
+                        const resetCards = cardsToPlay.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
+                        p.hand = [...pileToTake, ...resetCards];
                         nextState.playPile = [];
                         nextState.forcedUnder7 = false;
                         nextState.currentPlayerIndex = getNextPlayerIndex(nextState, 1);
                         nextState.turnCounter = (nextState.turnCounter || 0) + 1;
-                        if (playerId === 'player') isProcessing.current = false;
+                        if (playerId === 'player') clearProcessingLock();
                         
+                        if (window.sanitizeGameState) nextState = window.sanitizeGameState(nextState);
                         if (nextState.isOnline && window.gameSocket && (playerId === 'player' || (p.isBot && me.isHost))) {
-                            window.gameSocket.emit("update_gamestate", { newState: nextState });
+                            emitOnlineStateOnce(nextState);
                         }
                         
                         return nextState;
@@ -681,15 +750,17 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 if (totalLeft === 0 && specialRanks.includes(cardsToPlay[0].rank) && !specialBypass) {
                     nextState.history.unshift(`❌ ${pName} ${lang === 'de' ? 'darf nicht mit einer Spezialkarte beenden!' : 'cannot finish with a special card!'}`);
                     const pileToTake = nextState.playPile.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
-                    p.hand = [...pileToTake, ...cardsToPlay];
+                    const resetCards = cardsToPlay.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
+                    p.hand = [...pileToTake, ...resetCards];
                     nextState.playPile = [];
                     nextState.forcedUnder7 = false;
                     nextState.currentPlayerIndex = getNextPlayerIndex(nextState, 1);
                     nextState.turnCounter = (nextState.turnCounter || 0) + 1;
-                    if (playerId === 'player') isProcessing.current = false;
+                    if (playerId === 'player') clearProcessingLock();
                     
+                    if (window.sanitizeGameState) nextState = window.sanitizeGameState(nextState);
                     if (nextState.isOnline && window.gameSocket && (playerId === 'player' || (p.isBot && me.isHost))) {
-                        window.gameSocket.emit("update_gamestate", { newState: nextState });
+                        emitOnlineStateOnce(nextState);
                     }
                     return nextState;
                 }
@@ -708,10 +779,12 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     justFinished = true;
                     if (nextState.players.filter(pl => !pl.finishedRank).length <= 1) {
                         nextState.phase = 'finished';
-                        if (playerId === 'player') isProcessing.current = false; 
+                        nextState.turnCounter = (nextState.turnCounter || 0) + 1;
+                        if (playerId === 'player') clearProcessingLock(); 
                         
+                        if (window.sanitizeGameState) nextState = window.sanitizeGameState(nextState);
                         if (nextState.isOnline && window.gameSocket && (playerId === 'player' || (p.isBot && me.isHost))) {
-                            window.gameSocket.emit("update_gamestate", { newState: nextState });
+                            emitOnlineStateOnce(nextState);
                         }
                         return nextState;
                     }
@@ -783,12 +856,11 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 }
                 nextState.turnCounter = (nextState.turnCounter || 0) + 1;
                 
-                if (playerId === 'player') isProcessing.current = false; 
+                if (playerId === 'player') clearProcessingLock(); 
                 
+                if (window.sanitizeGameState) nextState = window.sanitizeGameState(nextState);
                 if (nextState.isOnline && window.gameSocket && (playerId === 'player' || (p.isBot && me.isHost))) {
-                    window.gameSocket.emit("update_gamestate", { newState: nextState });
-                    
-                    window.gameSocket.emit("game_action", {
+                    emitOnlineStateOnce(nextState, {
                         roomCode: nextState.roomCode,
                         type: 'play_cards',
                         playerId: p.realId || window.gameSocket.id,
@@ -805,7 +877,12 @@ const PlayingPhase = ({ gameState, setGameState }) => {
     const executeTakePile = (playerId) => {
         if (playerId === 'player') {
             if (isProcessing.current) return;
-            isProcessing.current = true;
+            startProcessingLock();
+        }
+
+        const chosenFaceUpCards = playerId === 'player' ? [...latestSelectedCards.current] : [];
+        if (playerId === 'player') {
+            setSelectedCards([]);
         }
 
         const localAnimDur = playerId === 'player' ? getBaseAnimDuration() : ANIMATION_DURATION;
@@ -832,7 +909,14 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
         setTimeout(() => {
             setGameState(prev => {
+                if (prev.players[prev.currentPlayerIndex]?.id !== playerId) {
+                    if (playerId === 'player') clearProcessingLock();
+                    return prev;
+                }
+
                 let nextState = { ...prev };
+                nextState.deck = Array.isArray(prev.deck) ? [...prev.deck] : [];
+                nextState.playPile = Array.isArray(prev.playPile) ? [...prev.playPile] : [];
                 nextState.players = prev.players.map(pl => ({
                     ...pl,
                     hand: [...pl.hand],
@@ -842,14 +926,17 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 nextState.history = [...prev.history];
 
                 let p = nextState.players.find(pl => pl.id === playerId);
-                if (!p) return prev;
+                if (!p) {
+                    if (playerId === 'player') clearProcessingLock();
+                    return prev;
+                }
                 const pName = p.name;
                 const pileToTake = nextState.playPile.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
                 let faceUpToTake = [];
                 
                 if (p.hand.length === 0 && p.faceUp.some(c=>c)) {
-                    if (p.id === 'player' && selectedCards.length > 0 && sourceHasOnlyFaceUpSelected(selectedCards, p.faceUp)) {
-                        faceUpToTake = [...selectedCards];
+                    if (p.id === 'player' && chosenFaceUpCards.length > 0 && sourceHasOnlyFaceUpSelected(chosenFaceUpCards, p.faceUp)) {
+                        faceUpToTake = [...chosenFaceUpCards];
                     } else {
                         const validFaceUps = p.faceUp.filter(c=>c);
                         validFaceUps.sort((a,b) => RANK_VALUES[a.rank] - RANK_VALUES[b.rank]);
@@ -873,10 +960,11 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 nextState.currentPlayerIndex = getNextPlayerIndex(nextState, 1);
                 nextState.turnCounter = (nextState.turnCounter || 0) + 1;
                 
-                if (playerId === 'player') isProcessing.current = false; 
+                if (playerId === 'player') clearProcessingLock(); 
                 
+                if (window.sanitizeGameState) nextState = window.sanitizeGameState(nextState);
                 if (nextState.isOnline && window.gameSocket && (playerId === 'player' || (p.isBot && me.isHost))) {
-                    window.gameSocket.emit("update_gamestate", { newState: nextState });
+                    emitOnlineStateOnce(nextState);
                 }
                 
                 return nextState;
@@ -903,15 +991,9 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
     const attemptPlay = (cardsToPlay, source) => {
         if (cardsToPlay.length === 0) {
-            isProcessing.current = false;
+            clearProcessingLock();
             return;
         }
-
-        setTimeout(() => {
-            if (isProcessing.current) {
-                isProcessing.current = false;
-            }
-        }, 2500);
         
         const hasJoker = cardsToPlay.some(c => c.rank === 'Joker');
         const nonJokers = cardsToPlay.filter(c => c.rank !== 'Joker');
@@ -925,25 +1007,25 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     executePlay('player', cards, source);
                 } else {
                     triggerShake(cardsToPlay);
-                    isProcessing.current = false;
+                    clearProcessingLock();
                 }
             } else {
                 setPendingPlay(cardsToPlay);
                 setShowJokerModal(true);
-                isProcessing.current = false; 
+                clearProcessingLock(); 
             }
         } else {
             if (localCanPlayCard(cardsToPlay[0], effectiveTop, gameState.forcedUnder7, cardsToPlay.length) && !isBlockedBy7(cardsToPlay[0].rank, gameState.forcedUnder7)) {
                 executePlay('player', cardsToPlay, source);
             } else {
                 triggerShake(cardsToPlay);
-                isProcessing.current = false;
+                clearProcessingLock();
             }
         }
     };
 
     const toggleCardSelection = (card, source) => {
-        if (!isMyTurn || hostLeft) return; 
+        if (!isMyTurn || hostLeft || isProcessing.current) return; 
         if (source === 'faceUp' && hasHand) return;
         if (source === 'faceDown' && (hasHand || hasFaceUp)) return;
 
@@ -951,12 +1033,12 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             const idx = me?.faceDown.findIndex(c => c && c.id === card.id);
             if (!hasHand && !hasFaceUp) {
                 if (isProcessing.current) return;
-                isProcessing.current = true;
+                startProcessingLock();
                 
                 if (card.rank === 'Joker') {
                     setPendingPlay([{...card, source: 'faceDown', faceDownIndex: idx}]);
                     setShowJokerModal(true);
-                    isProcessing.current = false; 
+                    clearProcessingLock(); 
                 } else {
                     executePlay('player', [card], 'faceDown', idx);
                 }
@@ -993,7 +1075,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         if (source === 'faceUp' && hasHand) return;
         if (source === 'faceDown' && (hasHand || hasFaceUp)) return;
 
-        isProcessing.current = true;
+        startProcessingLock();
 
         let currentSelection = [...latestSelectedCards.current];
         if (!currentSelection.find(c => c.id === card.id)) {
@@ -1017,12 +1099,13 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         if (isProcessing.current || hostLeft) return; 
         if (selectedCards.length === 0) return;
         
-        isProcessing.current = true;
+        startProcessingLock();
         const source = hasHand ? 'hand' : 'faceUp';
         attemptPlay(selectedCards, source);
     };
 
     const confirmJokerPlay = (value) => {
+        if (isProcessing.current || hostLeft) return;
         if (value === '10') {
             alert(lang === 'de' ? "Ein Joker darf nicht als 10 gespielt werden!" : "Joker cannot be played as a 10!");
             setShowJokerModal(false);
@@ -1040,21 +1123,22 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         const fdIdx = playArray[0].faceDownIndex;
         let cards = playArray.map(c => c.rank === 'Joker' ? { ...c, jokerValue: value } : c);
         
+        setPendingPlay(null);
+        setSelectedCards([]);
+
         if (isFaceDown) {
-            isProcessing.current = true;
+            startProcessingLock();
             executePlay('player', cards, 'faceDown', fdIdx);
         } else {
             if (localCanPlayCard(cards[0], effectiveTop, gameState.forcedUnder7, cards.length) && !isBlockedBy7(cards[0].jokerValue, gameState.forcedUnder7)) {
                 const source = hasHand ? 'hand' : 'faceUp';
-                isProcessing.current = true;
+                startProcessingLock();
                 executePlay('player', cards, source);
             } else {
                 setInvalidCards(playArray.map(c => c.id));
                 setTimeout(() => setInvalidCards([]), 400);
             }
         }
-        setPendingPlay(null);
-        setSelectedCards([]); 
     };
 
     const sortedHand = useMemo(() => {

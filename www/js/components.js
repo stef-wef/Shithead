@@ -301,23 +301,23 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
     >
       {centerWatermark}
 
-      <div className="absolute top-1 left-1.5 sm:top-2 sm:left-2 flex flex-col items-center leading-none pointer-events-none">
+      <div className={`absolute top-1 left-1 sm:top-2 sm:left-1.5 flex flex-col items-center leading-none pointer-events-none ${small ? 'w-5 sm:w-6' : 'w-7 sm:w-9 lg:w-11'}`}>
         {isJoker ? (
           <div className={`${jokerRankText} ${jFontClass}`} style={jFontStyle}>J</div>
         ) : (
           <>
-            <div className={`${rankText} font-black tracking-tighter drop-shadow-sm`}>{card.rank}</div>
+            <div className={`${rankText} font-black drop-shadow-sm ${card.rank === '10' ? 'tracking-[-0.12em] scale-x-[0.82]' : 'tracking-tighter'}`}>{card.rank}</div>
             <div className={`${suitText} leading-[0.85] drop-shadow-sm mt-0`}>{symbol}</div>
           </>
         )}
       </div>
       
-      <div className="absolute bottom-1 right-1.5 sm:bottom-2 sm:right-2 flex flex-col items-center leading-none rotate-180 pointer-events-none">
+      <div className={`absolute bottom-1 right-1 sm:bottom-2 sm:right-1.5 flex flex-col items-center leading-none rotate-180 pointer-events-none ${small ? 'w-5 sm:w-6' : 'w-7 sm:w-9 lg:w-11'}`}>
         {isJoker ? (
           <div className={`${jokerRankText} ${jFontClass}`} style={jFontStyle}>J</div>
         ) : (
           <>
-            <div className={`${rankText} font-black tracking-tighter drop-shadow-sm`}>{card.rank}</div>
+            <div className={`${rankText} font-black drop-shadow-sm ${card.rank === '10' ? 'tracking-[-0.12em] scale-x-[0.82]' : 'tracking-tighter'}`}>{card.rank}</div>
             <div className={`${suitText} leading-[0.85] drop-shadow-sm mt-0`}>{symbol}</div>
           </>
         )}

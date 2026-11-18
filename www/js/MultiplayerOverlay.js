@@ -4,12 +4,12 @@
 
 const SERVER_URL = window.location.origin;
 
-const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoinCode }) => {
+const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoinCode, rejoinRoomCode }) => {
     const { useState, useEffect } = window;
     
-    const [view, setView] = useState(initialJoinCode ? 'auto-join' : 'select');
-    const [inviteCode, setInviteCode] = useState("");
-    const [joinCodeInput, setJoinCodeInput] = useState(initialJoinCode || "");
+    const [view, setView] = useState(rejoinRoomCode ? 'auto-rejoin' : (initialJoinCode ? 'auto-join' : 'select'));
+    const [inviteCode, setInviteCode] = useState(rejoinRoomCode || "");
+    const [joinCodeInput, setJoinCodeInput] = useState(rejoinRoomCode || initialJoinCode || "");
     const [copied, setCopied] = useState(false);
     const [lobbyPlayers, setLobbyPlayers] = useState([]);
     const [errorMessage, setErrorMessage] = useState(""); 
@@ -165,6 +165,34 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
     useEffect(() => {
         if (view === 'auto-join') {
             handleJoinLobby(initialJoinCode);
+        } else if (view === 'auto-rejoin' && rejoinRoomCode) {
+            setErrorMessage("");
+            setIsConnecting(true);
+            if (window.io && window.gameSocket && !isLocalFile) {
+                if (window.gameSocket.connected) {
+                    window.gameSocket.emit('return_to_lobby', { roomCode: rejoinRoomCode, playerName });
+                } else {
+                    window.gameSocket.connect();
+                    let checks = 0;
+                    const checkInterval = setInterval(() => {
+                        checks++;
+                        if (window.gameSocket.connected) {
+                            clearInterval(checkInterval);
+                            window.gameSocket.emit('return_to_lobby', { roomCode: rejoinRoomCode, playerName });
+                        } else if (checks > 30) {
+                            clearInterval(checkInterval);
+                            setIsConnecting(false);
+                            setErrorMessage(T.roomNotFound);
+                            setView('select');
+                        }
+                    }, 150);
+                }
+            } else {
+                setIsConnecting(false);
+                setInviteCode("LOKAL");
+                setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
+                setView('host');
+            }
         }
     }, [view]);
 
@@ -180,9 +208,21 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 setView('waiting'); 
                 setIsConnecting(false);
             });
+
+            s.off('returned_to_lobby').on('returned_to_lobby', (data) => {
+                setInviteCode(data.roomCode);
+                setJoinCodeInput(data.roomCode);
+                setView(data.isHost ? 'host' : 'waiting');
+                setIsConnecting(false);
+            });
             
             s.off('update_players').on('update_players', (players) => {
                 setLobbyPlayers(players);
+                const meInLobby = players.find(p => p.id === s.id);
+                if (meInLobby && meInLobby.isHost) {
+                    setInviteCode(prev => prev || currentRoomCode);
+                    setView(prev => (prev === 'waiting' || prev === 'auto-rejoin') ? 'host' : prev);
+                }
             });
             
             s.off('kicked').on('kicked', () => {
@@ -243,6 +283,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             if (window.gameSocket && window.gameSocket.off) {
                 window.gameSocket.off('room_created');
                 window.gameSocket.off('room_joined');
+                window.gameSocket.off('returned_to_lobby');
                 window.gameSocket.off('update_players');
                 window.gameSocket.off('kicked');
                 window.gameSocket.off('error_message');
@@ -372,7 +413,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 )}
 
                 {/* AUTO-JOIN LOADING SCREEN */}
-                {view === 'auto-join' && (
+                {(view === 'auto-join' || view === 'auto-rejoin') && (
                     <div className="flex flex-col items-center justify-center py-10 animate-pop w-full">
                         <div className="w-12 h-12 border-4 border-yellow-500/30 border-t-yellow-400 rounded-full animate-spin mb-6 shadow-[0_0_15px_rgba(250,204,21,0.5)]"></div>
                         <h2 className="text-xl font-black text-yellow-400 text-center uppercase tracking-wide drop-shadow-md">

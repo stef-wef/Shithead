@@ -38,7 +38,7 @@ const SetupPhase = ({ gameState, setGameState }) => {
                     nextState.currentPlayerIndex = data.startIndex;
                     nextState.phase = 'playing';
                     nextState.isWaitingForOthers = false;
-                    return nextState;
+                    return window.sanitizeGameState ? window.sanitizeGameState(nextState) : nextState;
                 });
             };
 

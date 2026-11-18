@@ -13,154 +13,12 @@ const MENU_BG_CARDS = [
     { id: 'm_s4', suit: 'Diamonds', rank: '2', rot: -35, bottom: '2%', left: '45%', z: 1, delay: '-3s', dur: '14s' },
 ];
 
-const BugReporter = () => {
-    const [bugScreenshot, setBugScreenshot] = useState(null);
-    const [bugDescription, setBugDescription] = useState('');
-    const [isCapturing, setIsCapturing] = useState(false);
-
-    const handleBugReport = async () => {
-        if (isCapturing) return;
-        setIsCapturing(true);
-        
-        const btn = document.getElementById('bug-button');
-        if (btn) btn.style.display = 'none';
-        
-        try {
-            const canvas = await window.html2canvas(document.body, { 
-                useCORS: true, 
-                logging: false
-            });
-            
-            setBugScreenshot(canvas.toDataURL("image/png"));
-            setBugDescription('');
-        } catch (e) {
-            alert("Fehler beim Erstellen des Screenshots.");
-        }
-
-        if (btn) btn.style.display = 'flex';
-        setIsCapturing(false);
-    };
-
-    const saveBugReport = () => {
-        const count = parseInt(localStorage.getItem('shithead_bug_count') || '0') + 1;
-        localStorage.setItem('shithead_bug_count', count.toString());
-
-        const aiPrompt = `Fehlerbericht Shithead:\n\nBeschreibung:\n"${bugDescription}"\n\nBitte analysiere das Bild und korrigiere den Code.`;
-        navigator.clipboard.writeText(aiPrompt).catch(() => console.log("Clipboard access denied"));
-
-        const img = new Image();
-        img.src = bugScreenshot;
-        img.onload = () => {
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            
-            const extraHeight = 220;
-            canvas.width = img.width;
-            canvas.height = img.height + extraHeight;
-            
-            ctx.drawImage(img, 0, 0);
-            
-            ctx.fillStyle = '#111827';
-            ctx.fillRect(0, img.height, canvas.width, extraHeight);
-            
-            ctx.fillStyle = '#ef4444';
-            ctx.font = 'bold 24px Arial';
-            ctx.fillText(`🐛 Bug-Report #${count}`, 30, img.height + 40);
-            
-            ctx.fillStyle = '#fbbf24'; 
-            ctx.font = 'bold 16px Courier New';
-            ctx.fillText(`[GEMINI_BUG_DESCRIPTION]`, 30, img.height + 70);
-            
-            ctx.fillStyle = '#ffffff'; 
-            ctx.font = '20px Arial';
-            
-            const words = bugDescription.split(' ');
-            let line = '';
-            let y = img.height + 100;
-            const maxWidth = canvas.width - 60;
-
-            for(let n = 0; n < words.length; n++) {
-                let testLine = line + words[n] + ' ';
-                let metrics = ctx.measureText(testLine);
-                if (metrics.width > maxWidth && n > 0) {
-                    ctx.fillText(line, 30, y);
-                    line = words[n] + ' ';
-                    y += 30;
-                } else {
-                    line = testLine;
-                }
-            }
-            ctx.fillText(line, 30, y);
-            
-            ctx.fillStyle = '#fbbf24';
-            ctx.font = 'bold 16px Courier New';
-            ctx.fillText(`[/GEMINI_BUG_DESCRIPTION]`, 30, y + 30);
-            
-            const link = document.createElement('a');
-            link.download = `Shithead_BugReport_${count}.png`;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
-            
-            setBugScreenshot(null);
-            
-            setTimeout(() => {
-                alert("Screenshot gespeichert! 📸 Der Text wurde in die Zwischenablage kopiert (Strg+V). Füge ihn mit dem Bild in den Chat ein.");
-            }, 300);
-        };
-    };
-
-    return (
-        <>
-            <button 
-                id="bug-button"
-                onClick={handleBugReport}
-                className="fixed bottom-4 right-4 z-[99999] bg-red-600 hover:bg-red-500 hover:scale-110 text-white w-12 h-12 rounded-full shadow-[0_0_20px_rgba(220,38,38,0.6)] transition-all hidden sm:flex items-center justify-center text-xl group"
-                title="Fehler melden"
-            >
-                🐛
-            </button>
-
-            {bugScreenshot && (
-                <div className="fixed inset-0 z-[999999] bg-black/90 flex items-center justify-center p-4 backdrop-blur-sm animate-fade-in">
-                    <div className="bg-gray-900 border-2 border-red-500 rounded-xl max-w-4xl w-full flex flex-col max-h-[95dvh] shadow-[0_0_50px_rgba(220,38,38,0.3)]">
-                        <div className="p-4 border-b border-white/10 flex justify-between items-center bg-black/50">
-                            <h2 className="text-xl md:text-2xl font-black text-red-500">🐛 Fehlerbericht #{parseInt(localStorage.getItem('shithead_bug_count') || '0') + 1}</h2>
-                            <button onClick={() => setBugScreenshot(null)} className="text-gray-400 hover:text-white text-3xl">&times;</button>
-                        </div>
-                        
-                        <div className="flex-1 overflow-auto p-4 flex flex-col md:flex-row gap-4">
-                            <div className="md:w-1/2 flex flex-col gap-2">
-                                <label className="text-gray-400 font-bold uppercase tracking-wider text-xs">Vorschau</label>
-                                <img src={bugScreenshot} className="w-full rounded border border-white/20 object-contain max-h-[60vh] bg-black" alt="Screenshot Preview" />
-                            </div>
-                            
-                            <div className="md:w-1/2 flex flex-col gap-2">
-                                <label className="text-gray-400 font-bold uppercase tracking-wider text-xs">Fehlerbeschreibung</label>
-                                <textarea 
-                                    value={bugDescription}
-                                    onChange={(e) => setBugDescription(e.target.value)}
-                                    placeholder="Was ist passiert? Beschreibe den Fehler kurz..."
-                                    className="w-full flex-1 min-h-[150px] bg-black/60 border border-white/20 rounded-lg p-4 text-white text-lg focus:outline-none focus:border-red-500 resize-none transition-colors custom-scrollbar"
-                                />
-                            </div>
-                        </div>
-                        
-                        <div className="p-4 border-t border-white/10 flex gap-4 bg-black/50">
-                            <button onClick={() => setBugScreenshot(null)} className="flex-1 py-3 md:py-4 bg-gray-800 text-white rounded-lg font-bold hover:bg-gray-700 transition-colors">Abbrechen</button>
-                            <button onClick={saveBugReport} className="flex-1 py-3 md:py-4 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg font-black tracking-widest hover:from-red-500 hover:to-red-700 transition-colors shadow-lg shadow-red-600/30 uppercase">Speichern & Kopieren</button>
-                        </div>
-                    </div>
-                </div>
-            )}
-        </>
-    );
-};
-
 const AppContent = () => {
     const [gameState, setGameState] = useState({ phase: 'menu', language: 'de', players: [], deck: [], playPile: [], currentPlayerIndex: 0, history: [], forcedUnder7: false, turnCounter: 0, isTestMode: false, difficulty: 'normal', roomCode: null, isOnline: false });
     
     const [menuScreen, setMenuScreen] = useState('home'); 
     const [showMultiplayer, setShowMultiplayer] = useState(false);
+    const [rejoinRoomCode, setRejoinRoomCode] = useState(null);
     const [showSettings, setShowSettings] = useState(false);
     const [showRulesModal, setShowRulesModal] = useState(false); 
     const [playerName, setPlayerName] = useState("");
@@ -196,6 +54,16 @@ const AppContent = () => {
         if (gameState.isOnline && window.gameSocket) {
             const onGameStateUpdate = (newState) => {
                 setGameState(prev => {
+                    if (
+                        prev.phase === 'playing' &&
+                        newState.phase === 'playing' &&
+                        prev.roomCode === newState.roomCode &&
+                        typeof newState.turnCounter === 'number' &&
+                        typeof prev.turnCounter === 'number' &&
+                        newState.turnCounter <= prev.turnCounter
+                    ) {
+                        return prev;
+                    }
                     const mappedState = { ...newState };
                     mappedState.players = newState.players.map(p => {
                         let newP = { ...p };
@@ -203,7 +71,8 @@ const AppContent = () => {
                         if (newP.realId === window.gameSocket.id) newP.id = 'player';
                         return newP;
                     });
-                    return { ...prev, ...mappedState };
+                    const merged = { ...prev, ...mappedState };
+                    return window.sanitizeGameState ? window.sanitizeGameState(merged) : merged;
                 });
             };
 
@@ -297,6 +166,7 @@ const AppContent = () => {
 
     const startOnlineGame = (lobbyPlayers, activeRoomCode) => {
         setShowMultiplayer(false);
+        setRejoinRoomCode(null);
         setGameState(prev => ({ ...prev, phase: 'loading', isOnline: true, roomCode: activeRoomCode }));
 
         const isDealer = lobbyPlayers[0].id === window.gameSocket?.id;
@@ -368,11 +238,12 @@ const AppContent = () => {
                 
                 {showMultiplayer && (
                     <MultiplayerOverlay 
-                        onClose={() => setShowMultiplayer(false)} 
+                        onClose={() => { setShowMultiplayer(false); setRejoinRoomCode(null); }} 
                         playerName={playerName} 
                         lang={lang} 
                         onStartGame={(players, code) => startOnlineGame(players, code)}
                         initialJoinCode={urlRoomCode}
+                        rejoinRoomCode={rejoinRoomCode}
                     />
                 )}
                 
@@ -548,12 +419,32 @@ const AppContent = () => {
                         ))}
                     </div>
                     
-                    <button onClick={() => {
-                        if (gameState.isOnline && window.gameSocket) window.gameSocket.emit("leave_lobby");
-                        setGameState(prev => ({...prev, phase: 'menu', isOnline: false, roomCode: null}));
-                    }} className="px-6 py-4 bg-gradient-to-b from-yellow-400 to-yellow-600 text-black font-black rounded-xl shadow-[0_10px_20px_rgba(0,0,0,0.5)] hover:from-yellow-300 hover:to-yellow-500 hover:-translate-y-1 active:translate-y-0 active:scale-95 transition-all text-lg w-full border border-yellow-300">
-                        {window.TRANSLATIONS[lang].newGame}
-                    </button>
+                    <div className="flex flex-col gap-3">
+                        <button onClick={() => {
+                            if (gameState.isOnline && gameState.roomCode) {
+                                setRejoinRoomCode(gameState.roomCode);
+                                setShowMultiplayer(true);
+                                setGameState(prev => ({...prev, phase: 'menu', isOnline: false, roomCode: null}));
+                            } else {
+                                startOfflineGame();
+                            }
+                        }} className="px-6 py-4 bg-gradient-to-b from-yellow-400 to-yellow-600 text-black font-black rounded-xl shadow-[0_10px_20px_rgba(0,0,0,0.5)] hover:from-yellow-300 hover:to-yellow-500 hover:-translate-y-1 active:translate-y-0 active:scale-95 transition-all text-lg w-full border border-yellow-300 uppercase tracking-wider">
+                            {gameState.isOnline
+                                ? (lang === 'de' ? 'Nochmal spielen (Lobby)' : 'Play Again (Lobby)')
+                                : window.TRANSLATIONS[lang].newGame}
+                        </button>
+
+                        <button onClick={() => {
+                            if (gameState.isOnline && window.gameSocket) window.gameSocket.emit("leave_lobby");
+                            setRejoinRoomCode(null);
+                            setShowMultiplayer(false);
+                            setGameState(prev => ({...prev, phase: 'menu', isOnline: false, roomCode: null}));
+                        }} className="px-6 py-3.5 bg-red-900/40 hover:bg-red-800/60 text-red-300 hover:text-white font-black rounded-xl border border-red-500/40 hover:border-red-400 transition-all text-sm sm:text-base w-full uppercase tracking-wider">
+                            {gameState.isOnline
+                                ? (lang === 'de' ? 'Lobby verlassen' : 'Leave Lobby')
+                                : window.TRANSLATIONS[lang].backToMenu}
+                        </button>
+                    </div>
                 </div>
             </div>
         );
@@ -566,12 +457,7 @@ const AppContent = () => {
         );
     }
 
-    return (
-        <>
-            {currentView}
-            {isVIP && <BugReporter />}
-        </>
-    );
+    return currentView;
 };
 
 const App = () => {

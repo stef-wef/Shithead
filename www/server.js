@@ -25,6 +25,10 @@ function generateRoomCode() {
   return code;
 }
 
+function getLobbyPlayers(room) {
+  return room.players.filter(p => p.inLobby !== false);
+}
+
 function removePlayerFromRooms(socketId) {
   for (const [roomCode, room] of rooms.entries()) {
     const playerIndex = room.players.findIndex(p => p.id === socketId);
@@ -33,14 +37,16 @@ function removePlayerFromRooms(socketId) {
       
       // Wenn der Host geht und noch andere da sind, wird der Nächste Host
       if (removedPlayer.isHost && room.players.length > 0) {
-        room.players[0].isHost = true;
-        room.hostId = room.players[0].id;
+        const nextHost = room.players.find(p => p.inLobby !== false) || room.players[0];
+        room.players.forEach(p => { p.isHost = false; });
+        nextHost.isHost = true;
+        room.hostId = nextHost.id;
       }
 
       if (room.players.length === 0) {
         rooms.delete(roomCode);
       } else {
-        io.to(roomCode).emit('update_players', room.players);
+        io.to(roomCode).emit('update_players', getLobbyPlayers(room));
         io.to(roomCode).emit('player_left_game', { playerId: socketId, name: removedPlayer.name });
         
         const allReady = room.players.every(p => p.isSetupReady);
@@ -70,14 +76,14 @@ io.on('connection', (socket) => {
     const newRoom = {
       hostId: socket.id,
       phase: 'lobby',
-      players: [{ id: socket.id, name: playerName || 'Host', isHost: true, isSetupReady: false }]
+      players: [{ id: socket.id, name: playerName || 'Host', isHost: true, isSetupReady: false, inLobby: true }]
     };
 
     rooms.set(roomCode, newRoom);
     socket.join(roomCode);
 
     socket.emit('room_created', { roomCode });
-    io.to(roomCode).emit('update_players', newRoom.players);
+    io.to(roomCode).emit('update_players', getLobbyPlayers(newRoom));
   });
 
   socket.on('join_room', ({ roomCode, playerName }) => {
@@ -94,11 +100,52 @@ io.on('connection', (socket) => {
       return;
     }
 
-    room.players.push({ id: socket.id, name: playerName || 'Spieler', isHost: false, isSetupReady: false });
+    room.players.push({ id: socket.id, name: playerName || 'Spieler', isHost: false, isSetupReady: false, inLobby: true });
     socket.join(roomCode.toUpperCase());
 
     socket.emit('room_joined', { roomCode: roomCode.toUpperCase() });
-    io.to(roomCode.toUpperCase()).emit('update_players', room.players);
+    io.to(roomCode.toUpperCase()).emit('update_players', getLobbyPlayers(room));
+  });
+
+  socket.on('return_to_lobby', ({ roomCode, playerName }) => {
+    const code = roomCode?.toUpperCase();
+    const room = rooms.get(code);
+    if (!room) {
+      socket.emit('error_message', { message: 'room_not_found' });
+      return;
+    }
+
+    let player = room.players.find(p => p.id === socket.id);
+    if (!player) {
+      if (getLobbyPlayers(room).length >= 5) {
+        socket.emit('error_message', { message: 'room_full' });
+        return;
+      }
+      const hasHost = room.players.some(p => p.isHost);
+      player = { id: socket.id, name: playerName || 'Spieler', isHost: !hasHost, isSetupReady: false, inLobby: true };
+      if (!hasHost) room.hostId = socket.id;
+      room.players.push(player);
+    } else {
+      player.inLobby = true;
+      player.isSetupReady = false;
+      delete player.faceUp;
+      delete player.hand;
+    }
+
+    if (!room.players.some(p => p.isHost)) {
+      const nextHost = room.players.find(p => p.inLobby !== false) || room.players[0];
+      if (nextHost) {
+        nextHost.isHost = true;
+        room.hostId = nextHost.id;
+      }
+    }
+
+    room.phase = 'lobby';
+    room.lastTurnCounter = -1;
+    socket.join(code);
+
+    socket.emit('returned_to_lobby', { roomCode: code, isHost: !!player.isHost });
+    io.to(code).emit('update_players', getLobbyPlayers(room));
   });
 
   // HIER GEFIXT: Timeout Kick Funktion (Manuelles Kick wurde komplett entfernt)
@@ -129,11 +176,24 @@ io.on('connection', (socket) => {
   });
 
   socket.on('start_game', ({ roomCode }) => {
-    const room = rooms.get(roomCode?.toUpperCase());
+    const code = roomCode?.toUpperCase();
+    const room = rooms.get(code);
     if (room && room.hostId === socket.id) {
+      // Spieler entfernen, die nach Spielende nicht in die Lobby zurückgekehrt sind
+      const inactivePlayers = room.players.filter(p => p.inLobby === false);
+      inactivePlayers.forEach(p => {
+        const s = io.sockets.sockets.get(p.id);
+        if (s) s.leave(code);
+      });
+      room.players = room.players.filter(p => p.inLobby !== false);
+
       room.phase = 'setup';
-      room.players.forEach(p => { p.isSetupReady = false; });
-      io.to(roomCode.toUpperCase()).emit('game_started', { players: room.players });
+      room.lastTurnCounter = -1;
+      room.players.forEach(p => {
+        p.isSetupReady = false;
+        p.inLobby = false;
+      });
+      io.to(code).emit('game_started', { players: room.players });
     }
   });
 
@@ -166,13 +226,25 @@ io.on('connection', (socket) => {
 
   socket.on('update_gamestate', ({ newState }) => {
     if (newState && newState.roomCode) {
-      socket.to(newState.roomCode).emit('gamestate_updated', newState);
+      const targetCode = newState.roomCode.toUpperCase();
+      const room = rooms.get(targetCode);
+      if (room) {
+        if (newState.phase === 'setup') {
+          room.lastTurnCounter = -1;
+        } else if (typeof newState.turnCounter === 'number') {
+          if (room.lastTurnCounter !== undefined && newState.turnCounter <= room.lastTurnCounter) {
+            return; // Doppeltes oder veraltetes State-Update blockieren
+          }
+          room.lastTurnCounter = newState.turnCounter;
+        }
+      }
+      socket.to(targetCode).emit('gamestate_updated', newState);
     }
   });
 
   socket.on('game_action', (data) => {
     if (data && data.roomCode) {
-      socket.to(data.roomCode).emit('action_received', data);
+      socket.to(data.roomCode.toUpperCase()).emit('action_received', data);
     }
   });
 

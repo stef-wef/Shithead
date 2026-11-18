@@ -200,6 +200,57 @@ const canPlayCard = (card, effectiveTop, forcedUnder7, playCount = 1) => {
   return val >= topVal;
 };
 
+/**
+ * SICHERUNG GEGEN KARTEN-VERDOPPLUNG (Synchronisations-Schutz)
+ * Stellt sicher, dass jede Karten-ID im gesamten Spielzustand (Ablagestapel,
+ * Hände, offene/verdeckte Tischkarten, Nachziehstapel) maximal einmal existiert.
+ */
+const sanitizeGameState = (state) => {
+  if (!state) return state;
+  const seenIds = new Set();
+
+  const dedupeList = (list) => {
+    if (!Array.isArray(list)) return [];
+    const result = [];
+    for (const c of list) {
+      if (c && c.id) {
+        if (!seenIds.has(c.id)) {
+          seenIds.add(c.id);
+          result.push(c);
+        }
+      }
+    }
+    return result;
+  };
+
+  const dedupeSlots = (slots) => {
+    if (!Array.isArray(slots)) return [];
+    return slots.map((c) => {
+      if (!c) return null;
+      if (!c.id || seenIds.has(c.id)) return null;
+      seenIds.add(c.id);
+      return c;
+    });
+  };
+
+  const next = { ...state };
+  if (Array.isArray(next.playPile)) {
+    next.playPile = dedupeList(next.playPile);
+  }
+  if (Array.isArray(next.players)) {
+    next.players = next.players.map((pl) => ({
+      ...pl,
+      hand: dedupeList(pl.hand),
+      faceUp: next.phase === 'setup' ? dedupeList(pl.faceUp) : dedupeSlots(pl.faceUp),
+      faceDown: dedupeSlots(pl.faceDown)
+    }));
+  }
+  if (Array.isArray(next.deck)) {
+    next.deck = dedupeList(next.deck);
+  }
+  return next;
+};
+
 window.SUITS = SUITS;
 window.RANKS = RANKS;
 window.RANK_VALUES = RANK_VALUES;
@@ -208,3 +259,4 @@ window.SPECIAL_CARDS = SPECIAL_CARDS;
 window.generateDeck = generateDeck;
 window.getEffectiveTopCard = getEffectiveTopCard;
 window.canPlayCard = canPlayCard;
+window.sanitizeGameState = sanitizeGameState;

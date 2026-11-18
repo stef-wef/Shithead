@@ -158,11 +158,11 @@ body[data-card-design="green"] .card-back-pattern { background-color: #064e3b; b
 }
 
 @media screen and (orientation: landscape) {
-    .center-play-area { top: 48% !important; transform: translate(-50%, -50%) scale(0.75) !important; }
+    .center-play-area { top: 47% !important; transform: translate(-50%, -50%) scale(0.82) !important; }
     .player-hand-area { 
-        bottom: max(24px, env(safe-area-inset-bottom, 24px)) !important; 
+        bottom: max(16px, env(safe-area-inset-bottom, 16px)) !important; 
         padding-bottom: 0 !important; 
-        transform: translateX(-50%) scale(0.75) !important; 
+        transform: translateX(-50%) scale(0.8) !important; 
         transform-origin: bottom center !important; 
     }
     .action-panel-container { 
@@ -179,5 +179,13 @@ body[data-card-design="green"] .card-back-pattern { background-color: #064e3b; b
         bottom: auto !important; 
         transform: scale(0.85) !important; 
         transform-origin: top right !important; 
+    }
+}
+
+@media screen and (orientation: landscape) and (max-height: 600px) {
+    .center-play-area { top: 47% !important; transform: translate(-50%, -50%) scale(0.72) !important; }
+    .player-hand-area { 
+        bottom: max(12px, env(safe-area-inset-bottom, 12px)) !important; 
+        transform: translateX(-50%) scale(0.7) !important; 
     }
 }
