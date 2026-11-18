@@ -43,7 +43,7 @@ const JokerModal = ({ onSelect, onCancel, effectiveTop, forcedUnder7, lang }) =>
                         }
                         
                         // forcedUnder7 greift immer, unabhängig von topRank!
-                        if (val === '2' || val === '5') {
+                        if (val === '2' || val === '5' || val === '7') {
                             isValid = true; 
                         } else if (forcedUnder7) {
                             isValid = myValue <= 7; 

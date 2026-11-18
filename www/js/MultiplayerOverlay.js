@@ -4,11 +4,10 @@
 
 const SERVER_URL = window.location.origin;
 
-// HIER GEFIXT: initialJoinCode als neuen Parameter entgegengenommen
 const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoinCode }) => {
     const { useState, useEffect } = window;
     
-    const [view, setView] = useState(initialJoinCode ? 'join' : 'select');
+    const [view, setView] = useState(initialJoinCode ? 'auto-join' : 'select');
     const [inviteCode, setInviteCode] = useState("");
     const [joinCodeInput, setJoinCodeInput] = useState(initialJoinCode || "");
     const [copied, setCopied] = useState(false);
@@ -17,10 +16,9 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
     const [isConnecting, setIsConnecting] = useState(false);
     
     const isLocalFile = window.location.protocol === 'file:';
-    
     const MAX_PLAYERS = 5;
 
-    const T = {
+    const translations = {
         de: {
             title: "Online Multiplayer",
             descSelect: `Wie möchtest du spielen, ${playerName}?`,
@@ -28,11 +26,9 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             joinBtn: "Lobby Beitreten",
             hostTitle: "Deine Lobby",
             roomCode: "Raum-Code",
-            copyLink: "Link kopieren",
-            whatsapp: "WhatsApp",
+            copyLink: "Einladen",
             copied: "Kopiert!",
             players: "Spieler",
-            kick: "Kicken",
             startBtn: "Spiel Starten",
             startDisabled: "Warte auf Spieler...",
             joinTitle: "Lobby Beitreten",
@@ -44,8 +40,9 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             loadingPlayers: "Lade Spieler...",
             full: "Voll",
             kickedTitle: "Gekickt",
-            kickedDesc: "Du wurdest vom Host aus der Lobby entfernt.",
+            kickedDesc: "Du wurdest aus der Lobby entfernt.",
             roomNotFound: "Fehler: Dieser Raum existiert nicht!",
+            roomFull: "Fehler: Dieser Raum ist bereits voll!",
             lobbyClosedTitle: "Lobby Geschlossen",
             lobbyClosedDesc: "Der Host hat die Lobby aufgelöst.",
             localWarning: "⚠️ Du hast das Spiel als lokale Datei geöffnet! Für Multiplayer müssen alle Spieler über den Browser auf die IP-Adresse des Hosts zugreifen (z.B. http://192.168.X.X:3000)."
@@ -57,11 +54,9 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             joinBtn: "Join Lobby",
             hostTitle: "Your Lobby",
             roomCode: "Room Code",
-            copyLink: "Copy Link",
-            whatsapp: "WhatsApp",
+            copyLink: "Invite Friends",
             copied: "Copied!",
             players: "Players",
-            kick: "Kick",
             startBtn: "Start Game",
             startDisabled: "Waiting for players...",
             joinTitle: "Join Lobby",
@@ -73,13 +68,105 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             loadingPlayers: "Loading Players...",
             full: "Full",
             kickedTitle: "Kicked",
-            kickedDesc: "You have been removed from the lobby by the host.",
+            kickedDesc: "You have been removed from the lobby.",
             roomNotFound: "Error: This room does not exist!",
+            roomFull: "Error: This room is already full!",
             lobbyClosedTitle: "Lobby Closed",
             lobbyClosedDesc: "The host has closed the lobby.",
             localWarning: "⚠️ You opened the game as a local file! For multiplayer, everyone needs to access the Host's IP via browser (e.g., http://192.168.X.X:3000)."
         }
-    }[lang] || T.en;
+    };
+    const T = translations[lang] || translations.en;
+
+    const currentRoomCode = inviteCode || joinCodeInput;
+    const fullInviteLink = `${window.location.origin}${window.location.pathname}?room=${currentRoomCode}`;
+    const shareText = lang === 'de' 
+        ? `Lass uns eine Runde Shithead spielen! 💩🃏\n\nKomm in meine Lobby:` 
+        : `Let's play a round of Shithead! 💩🃏\n\nJoin my lobby:`;
+
+    const handleShare = async () => {
+        const shareData = {
+            title: 'Shithead Multiplayer',
+            text: shareText,
+            url: fullInviteLink
+        };
+
+        if (navigator.share) {
+            try {
+                await navigator.share(shareData);
+            } catch (err) {
+                console.log("Teilen abgebrochen", err);
+            }
+        } else {
+            const fallbackText = `${shareText} ${fullInviteLink}`;
+            const textArea = document.createElement("textarea");
+            textArea.value = fallbackText;
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+            } catch (err) {
+                console.error("Kopieren fehlgeschlagen", err);
+            }
+            document.body.removeChild(textArea);
+        }
+    };
+
+    const handleJoinLobby = (codeToJoin = joinCodeInput) => {
+        if (codeToJoin.length < 3) {
+            if (view === 'auto-join') setView('join');
+            return;
+        }
+        setErrorMessage("");
+        setIsConnecting(true);
+        
+        if (window.io && window.gameSocket && !isLocalFile) {
+            if (window.gameSocket.connected) {
+                window.gameSocket.emit('join_room', { roomCode: codeToJoin, playerName: playerName });
+            } else {
+                window.gameSocket.connect();
+                let checks = 0;
+                const checkInterval = setInterval(() => {
+                    checks++;
+                    if (window.gameSocket.connected) {
+                        clearInterval(checkInterval);
+                        window.gameSocket.emit('join_room', { roomCode: codeToJoin, playerName: playerName });
+                    } else if (checks > 30) {
+                        clearInterval(checkInterval);
+                        setIsConnecting(false);
+                        setErrorMessage("Verbindung zum Backend gescheitert. Bitte prüfe, ob der Server läuft!");
+                        setView('join');
+                    }
+                }, 150);
+            }
+        } else if (isLocalFile) {
+            setIsConnecting(false);
+            setErrorMessage("Keine Serververbindung möglich (Lokale Datei).");
+            setView('join');
+        } else {
+            let checks = 0;
+            const waitScriptInterval = setInterval(() => {
+                checks++;
+                if (window.io && window.gameSocket) {
+                    clearInterval(waitScriptInterval);
+                    handleJoinLobby(codeToJoin); 
+                } else if (checks > 30) {
+                    clearInterval(waitScriptInterval);
+                    setIsConnecting(false);
+                    setErrorMessage("Keine Serververbindung möglich. Bitte Internet prüfen.");
+                    setView('join');
+                }
+            }, 100);
+        }
+    };
+
+    useEffect(() => {
+        if (view === 'auto-join') {
+            handleJoinLobby(initialJoinCode);
+        }
+    }, [view]);
 
     useEffect(() => {
         const initSocketListeners = (s) => {
@@ -106,15 +193,18 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 if (data.message === "room_not_found") {
                     setErrorMessage(T.roomNotFound);
                     setView('join'); 
+                } else if (data.message === "room_full") {
+                    setErrorMessage(T.roomFull);
+                    setView('join');
                 }
                 setIsConnecting(false);
             });
             
             s.off('game_started').on('game_started', (data) => {
                 if (onStartGame && data && data.players) {
-                    onStartGame(data.players, inviteCode || joinCodeInput);
+                    onStartGame(data.players, currentRoomCode);
                 } else if (onStartGame) {
-                    onStartGame(lobbyPlayers, inviteCode || joinCodeInput); 
+                    onStartGame(lobbyPlayers, currentRoomCode); 
                 } else {
                     onClose();
                 }
@@ -132,7 +222,9 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 initSocketListeners(window.gameSocket);
             };
             script.onerror = () => {
-                setErrorMessage("Socket.io konnte nicht geladen werden (Internetverbindung prüfen).");
+                if (view !== 'auto-join') {
+                    setErrorMessage("Socket.io konnte nicht geladen werden (Internetverbindung prüfen).");
+                }
             }
             document.head.appendChild(script);
         } else {
@@ -157,17 +249,15 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 window.gameSocket.off('game_started');
             }
         };
-    }, [playerName, onStartGame, onClose, T.roomNotFound, isLocalFile, inviteCode, joinCodeInput]); 
+    }, [playerName, onStartGame, onClose, T.roomNotFound, T.roomFull, isLocalFile, currentRoomCode, view]); 
 
     const handleCreateLobby = () => {
         setErrorMessage("");
+        setIsConnecting(true);
         
         if (window.io && window.gameSocket && !isLocalFile) {
-            setIsConnecting(true);
-            
             if (window.gameSocket.connected) {
                 window.gameSocket.emit('create_room', { playerName: playerName });
-                setTimeout(() => setIsConnecting(false), 500);
             } else {
                 window.gameSocket.connect();
                 let checks = 0;
@@ -176,58 +266,38 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     if (window.gameSocket.connected) {
                         clearInterval(checkInterval);
                         window.gameSocket.emit('create_room', { playerName: playerName });
-                        setIsConnecting(false);
-                    } else if (checks > 15) { 
+                    } else if (checks > 20) { 
                         clearInterval(checkInterval);
                         setIsConnecting(false);
-                        setErrorMessage("Server offline! Lokale Lobby erstellt (Zweiter Tab kann nicht beitreten). Läuft server.js?");
+                        setErrorMessage("Server offline! Lokale Lobby erstellt.");
                         setInviteCode("LOKAL");
                         setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
                         setView('host');
                     }
                 }, 150);
             }
-        } else {
+        } else if (isLocalFile) {
+            setIsConnecting(false);
             setInviteCode("LOKAL");
             setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
             setView('host');
-        }
-    };
-
-    const handleJoinLobby = () => {
-        if (joinCodeInput.length < 3) return;
-        setErrorMessage("");
-        
-        if (window.io && window.gameSocket && !isLocalFile) {
-            setIsConnecting(true);
-            
-            if (window.gameSocket.connected) {
-                window.gameSocket.emit('join_room', { roomCode: joinCodeInput, playerName: playerName });
-            } else {
-                window.gameSocket.connect();
-                let checks = 0;
-                const checkInterval = setInterval(() => {
-                    checks++;
-                    if (window.gameSocket.connected) {
-                        clearInterval(checkInterval);
-                        window.gameSocket.emit('join_room', { roomCode: joinCodeInput, playerName: playerName });
-                    } else if (checks > 15) {
-                        clearInterval(checkInterval);
-                        setIsConnecting(false);
-                        setErrorMessage("Verbindung zum Backend (Port 3000) gescheitert. Bitte prüfe, ob der Server läuft!");
-                    }
-                }, 150);
-            }
         } else {
-            setErrorMessage("Keine Serververbindung möglich.");
+            let checks = 0;
+            const waitScriptInterval = setInterval(() => {
+                checks++;
+                if (window.io && window.gameSocket) {
+                    clearInterval(waitScriptInterval);
+                    handleCreateLobby();
+                } else if (checks > 30) { 
+                    clearInterval(waitScriptInterval);
+                    setIsConnecting(false);
+                    setInviteCode("LOKAL");
+                    setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
+                    setView('host');
+                }
+            }, 100);
         }
     };
-
-    const handleKickPlayer = (playerId) => {
-        if (window.gameSocket) {
-            window.gameSocket.emit('kick_player', { roomCode: inviteCode, playerId: playerId });
-        }
-    }
 
     const handleStartGame = () => {
         if (window.gameSocket && !isLocalFile && window.gameSocket.connected) {
@@ -243,43 +313,6 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             window.gameSocket.emit('leave_lobby');
         }
         setView('select');
-    };
-
-    // HIER GEFIXT: Dynamische URL Generierung inklusive des Raum-Codes als URL Parameter
-    const fullInviteLink = `${window.location.origin}${window.location.pathname}?room=${inviteCode}`;
-    const shareText = lang === 'de' ? `Lass uns Shithead spielen! Komm in meine Lobby:` : `Let's play Shithead! Join my lobby:`;
-    const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(shareText + ' ' + fullInviteLink)}`;
-
-    const handleCopyLink = () => {
-        const fallbackCopy = (text) => {
-            const textArea = document.createElement("textarea");
-            textArea.value = text;
-            textArea.style.position = "fixed";
-            textArea.style.top = "-9999px";
-            textArea.style.left = "-9999px";
-            document.body.appendChild(textArea);
-            textArea.focus();
-            textArea.select();
-            try {
-                document.execCommand('copy');
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-            } catch (err) {
-                console.error("Kopieren fehlgeschlagen:", err);
-            }
-            document.body.removeChild(textArea);
-        };
-
-        if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText(fullInviteLink)
-                .then(() => {
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
-                })
-                .catch(() => fallbackCopy(fullInviteLink));
-        } else {
-            fallbackCopy(fullInviteLink);
-        }
     };
 
     return (
@@ -338,6 +371,16 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     </div>
                 )}
 
+                {/* AUTO-JOIN LOADING SCREEN */}
+                {view === 'auto-join' && (
+                    <div className="flex flex-col items-center justify-center py-10 animate-pop w-full">
+                        <div className="w-12 h-12 border-4 border-yellow-500/30 border-t-yellow-400 rounded-full animate-spin mb-6 shadow-[0_0_15px_rgba(250,204,21,0.5)]"></div>
+                        <h2 className="text-xl font-black text-yellow-400 text-center uppercase tracking-wide drop-shadow-md">
+                            {lang === 'de' ? 'Lobby wird betreten...' : 'Joining Lobby...'}
+                        </h2>
+                    </div>
+                )}
+
                 {/* HOST LOBBY */}
                 {view === 'host' && (
                     <div className="animate-fade-in">
@@ -347,17 +390,10 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                             <span className="text-gray-400 text-sm font-bold uppercase mb-1">{T.roomCode}</span>
                             <div className="text-4xl font-black tracking-widest text-white mb-4 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]">{inviteCode}</div>
                             
-                            {/* HIER GEFIXT: Link-Kopieren und WhatsApp-Button */}
-                            <div className="flex gap-2 w-full">
-                                <button onClick={handleCopyLink} className={`flex-1 py-2.5 rounded-lg font-bold text-xs sm:text-sm transition-all border flex items-center justify-center gap-2 ${copied ? 'bg-green-500 text-black border-green-400 shadow-[0_0_10px_rgba(74,222,128,0.5)]' : 'bg-white/5 text-yellow-300 border-white/10 hover:bg-white/10 hover:border-yellow-500/50'}`}>
-                                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" /></svg>
-                                    {copied ? T.copied : T.copyLink}
-                                </button>
-                                <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="flex-1 py-2.5 rounded-lg font-bold text-xs sm:text-sm transition-all border bg-[#25D366]/20 text-[#25D366] border-[#25D366]/50 hover:bg-[#25D366]/30 hover:border-[#25D366] flex items-center justify-center gap-2">
-                                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-                                    {T.whatsapp}
-                                </a>
-                            </div>
+                            <button onClick={handleShare} className={`w-full py-3 rounded-lg font-bold text-sm sm:text-base transition-all border flex items-center justify-center gap-2 ${copied ? 'bg-green-500 text-black border-green-400 shadow-[0_0_10px_rgba(74,222,128,0.5)]' : 'bg-white/10 text-yellow-300 border-white/20 hover:bg-white/20 hover:border-yellow-500/50 shadow-md'}`}>
+                                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
+                                {copied ? T.copied : T.copyLink}
+                            </button>
                         </div>
 
                         <div className="mb-6">
@@ -372,11 +408,6 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                                             {p.isHost && <span className="text-yellow-500 text-sm drop-shadow-[0_0_5px_rgba(250,204,21,0.8)]">(Host)</span>}
                                             {p.name}
                                         </span>
-                                        {!p.isHost && p.id !== "lokal" && (
-                                            <button onClick={() => handleKickPlayer(p.id)} className="text-red-500 text-[10px] sm:text-xs font-black hover:text-red-400 uppercase bg-red-500/10 px-2 py-1 rounded border border-red-500/20 transition-all hover:bg-red-500/20">
-                                                {T.kick}
-                                            </button>
-                                        )}
                                     </div>
                                 ))}
                             </div>
@@ -417,7 +448,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                                 className="w-full p-4 rounded-xl bg-black/50 border-2 border-yellow-500/30 text-yellow-400 font-black text-center text-3xl tracking-widest focus:outline-none focus:border-yellow-400 focus:shadow-[0_0_15px_rgba(250,204,21,0.2)] transition-all placeholder-gray-700 uppercase"
                             />
                         </div>
-                        <button onClick={handleJoinLobby} disabled={joinCodeInput.length < 3 || isConnecting} className={`w-full py-4 font-black rounded-xl transition-all text-xl border uppercase tracking-wider flex items-center justify-center gap-3 ${joinCodeInput.length >= 3 && !isConnecting ? 'bg-gradient-to-b from-yellow-500 to-yellow-700 hover:from-yellow-400 hover:to-yellow-600 text-black border-yellow-400 hover:-translate-y-1 active:translate-y-0 active:scale-95 shadow-[0_5px_15px_rgba(250,204,21,0.3)]' : 'bg-gray-800 text-gray-500 border-gray-700 cursor-not-allowed opacity-70'}`}>
+                        <button onClick={() => handleJoinLobby()} disabled={joinCodeInput.length < 3 || isConnecting} className={`w-full py-4 font-black rounded-xl transition-all text-xl border uppercase tracking-wider flex items-center justify-center gap-3 ${joinCodeInput.length >= 3 && !isConnecting ? 'bg-gradient-to-b from-yellow-500 to-yellow-700 hover:from-yellow-400 hover:to-yellow-600 text-black border-yellow-400 hover:-translate-y-1 active:translate-y-0 active:scale-95 shadow-[0_5px_15px_rgba(250,204,21,0.3)]' : 'bg-gray-800 text-gray-500 border-gray-700 cursor-not-allowed opacity-70'}`}>
                             {isConnecting ? <div className="w-5 h-5 border-4 border-gray-500 border-t-gray-300 rounded-full animate-spin"></div> : null}
                             {T.joinRoomBtn}
                         </button>
@@ -431,11 +462,20 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 {/* WARTE AUF HOST */}
                 {view === 'waiting' && (
                     <div className="flex flex-col items-center justify-center py-4 animate-pop w-full">
-                        <div className="w-12 h-12 border-4 border-yellow-500/30 border-t-yellow-400 rounded-full animate-spin mb-4 shadow-[0_0_15px_rgba(250,204,21,0.5)]"></div>
                         <h2 className="text-xl font-black text-yellow-400 text-center mb-1 uppercase tracking-wide drop-shadow-md">{T.waitingTitle}</h2>
                         <p className="text-yellow-100/50 text-center font-medium text-sm mb-6">{T.waitingDesc}</p>
                         
-                        <div className="w-full bg-black/40 border border-yellow-500/30 rounded-xl p-4 mb-6 shadow-inner text-left">
+                        <div className="bg-black/40 border border-yellow-500/30 rounded-xl p-4 mb-6 flex flex-col items-center shadow-inner w-full">
+                            <span className="text-gray-400 text-xs font-bold uppercase mb-1">{T.roomCode}</span>
+                            <div className="text-3xl font-black tracking-widest text-white mb-4 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]">{currentRoomCode}</div>
+                            
+                            <button onClick={handleShare} className={`w-full py-2.5 rounded-lg font-bold text-xs sm:text-sm transition-all border flex items-center justify-center gap-2 ${copied ? 'bg-green-500 text-black border-green-400 shadow-[0_0_10px_rgba(74,222,128,0.5)]' : 'bg-white/10 text-yellow-300 border-white/20 hover:bg-white/20 hover:border-yellow-500/50 shadow-md'}`}>
+                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
+                                {copied ? T.copied : T.copyLink}
+                            </button>
+                        </div>
+                        
+                        <div className="w-full bg-black/40 border border-white/10 rounded-xl p-4 mb-6 shadow-inner text-left">
                             <h3 className="text-gray-400 text-sm font-bold uppercase mb-3 flex items-center justify-between">
                                 <span>{T.players} ({lobbyPlayers.length}/{MAX_PLAYERS})</span>
                             </h3>

@@ -10,6 +10,15 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
 
     const effectiveTop = getEffectiveTopCard(playPile);
 
+    const handRankCounts = {};
+    let handJokerCount = 0;
+    if (isHandActive && sortedHand) {
+        sortedHand.forEach(c => {
+            if (c.rank === 'Joker') handJokerCount++;
+            else handRankCounts[c.rank] = (handRankCounts[c.rank] || 0) + 1;
+        });
+    }
+
     return (
         <div id="player-node-player" className="player-hand-area absolute bottom-0 sm:bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end pointer-events-none z-30 w-full max-w-5xl px-0 sm:px-2 pb-1 sm:pb-4 portrait:scale-[0.7] portrait:origin-bottom">
             
@@ -70,7 +79,8 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                             
                             let isValidToPlayHand = false;
                             if (isHandActive) {
-                                isValidToPlayHand = localCanPlayCard(card, effectiveTop, forcedUnder7, 1);
+                                const potentialCount = card.rank === 'Joker' ? 1 : (card.rank === '10' ? handRankCounts[card.rank] : (handRankCounts[card.rank] || 0) + handJokerCount);
+                                isValidToPlayHand = localCanPlayCard(card, effectiveTop, forcedUnder7, potentialCount >= 4 ? 4 : 1);
                             }
                             
                             let mlClass = "";

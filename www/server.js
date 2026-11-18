@@ -44,7 +44,9 @@ function removePlayerFromRooms(socketId) {
         io.to(roomCode).emit('player_left_game', { playerId: socketId, name: removedPlayer.name });
         
         const allReady = room.players.every(p => p.isSetupReady);
-        if (allReady && room.players.length > 0 && room.players.some(p => p.isSetupReady)) {
+        if (room.phase === 'setup' && allReady && room.players.length > 1) {
+            room.phase = 'playing';
+            room.players.forEach(p => { p.isSetupReady = false; });
             const startIndex = Math.floor(Math.random() * room.players.length);
             io.to(roomCode).emit('all_setup_ready', {
                 players: room.players,
@@ -67,6 +69,7 @@ io.on('connection', (socket) => {
 
     const newRoom = {
       hostId: socket.id,
+      phase: 'lobby',
       players: [{ id: socket.id, name: playerName || 'Host', isHost: true, isSetupReady: false }]
     };
 
@@ -102,14 +105,16 @@ io.on('connection', (socket) => {
   socket.on('kick_timeout', ({ roomCode, playerId }) => {
     const room = rooms.get(roomCode?.toUpperCase());
     if (room) {
+      const removed = room.players.find(p => p.id === playerId);
+      if (!removed) return;
+
       io.to(playerId).emit('kicked_inactivity');
       const targetSocket = io.sockets.sockets.get(playerId);
       if (targetSocket) targetSocket.leave(roomCode.toUpperCase());
 
-      const removed = room.players.find(p => p.id === playerId);
       room.players = room.players.filter(p => p.id !== playerId);
       
-      if (removed && removed.isHost && room.players.length > 0) {
+      if (removed.isHost && room.players.length > 0) {
         room.players[0].isHost = true;
         room.hostId = room.players[0].id;
       }
@@ -118,7 +123,7 @@ io.on('connection', (socket) => {
         rooms.delete(roomCode.toUpperCase());
       } else {
         io.to(roomCode.toUpperCase()).emit('update_players', room.players);
-        io.to(roomCode.toUpperCase()).emit('player_left_game', { playerId: playerId, name: removed ? removed.name : "Ein Spieler", reason: 'timeout' });
+        io.to(roomCode.toUpperCase()).emit('player_left_game', { playerId: playerId, name: removed.name || "Ein Spieler", reason: 'timeout' });
       }
     }
   });
@@ -126,6 +131,7 @@ io.on('connection', (socket) => {
   socket.on('start_game', ({ roomCode }) => {
     const room = rooms.get(roomCode?.toUpperCase());
     if (room && room.hostId === socket.id) {
+      room.phase = 'setup';
       room.players.forEach(p => { p.isSetupReady = false; });
       io.to(roomCode.toUpperCase()).emit('game_started', { players: room.players });
     }
@@ -143,6 +149,8 @@ io.on('connection', (socket) => {
         
         const allReady = room.players.every(p => p.isSetupReady);
         if (allReady && room.players.length > 1) { 
+            room.phase = 'playing';
+            room.players.forEach(p => { p.isSetupReady = false; });
             const startIndex = Math.floor(Math.random() * room.players.length);
             io.to(roomCode.toUpperCase()).emit('all_setup_ready', {
                 players: room.players,

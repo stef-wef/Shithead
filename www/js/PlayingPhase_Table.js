@@ -21,7 +21,7 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
                         </div>
                     </>
                 ) : (
-                    <div className="w-full h-full border-2 border-dashed border-white/20 rounded-xl flex items-center justify-center text-white/30 text-xs sm:text-base font-bold bg-black/20 backdrop-blur-sm">Leer</div>
+                    <div className="w-full h-full border-2 border-dashed border-white/20 rounded-xl flex items-center justify-center text-white/30 text-xs sm:text-base font-bold bg-black/20 backdrop-blur-sm">{lang === 'de' ? 'Leer' : 'Empty'}</div>
                 )}
             </div>
 

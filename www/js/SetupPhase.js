@@ -29,6 +29,7 @@ const SetupPhase = ({ gameState, setGameState }) => {
                             id: mappedId,
                             realId: p.id,
                             isBot: false,
+                            finishedRank: oldPlayer?.finishedRank ?? null,
                             faceDown: oldPlayer?.faceDown || [],
                             faceUp: p.faceUp || [],
                             hand: p.hand || []
@@ -41,10 +42,22 @@ const SetupPhase = ({ gameState, setGameState }) => {
                 });
             };
 
+            const onPlayerLeftSetup = (data) => {
+                setGameState(prev => {
+                    const remaining = prev.players.filter(p => (p.realId || p.id) !== data.playerId);
+                    if (remaining.length < 2) {
+                        setHostLeft(true);
+                    }
+                    return { ...prev, players: remaining };
+                });
+            };
+
             window.gameSocket.on("all_setup_ready", onAllSetupReady);
+            window.gameSocket.on("player_left_game", onPlayerLeftSetup);
             
             return () => {
                 window.gameSocket.off("all_setup_ready", onAllSetupReady);
+                window.gameSocket.off("player_left_game", onPlayerLeftSetup);
             };
         }
     }, [gameState.isOnline, setGameState, lang]);
@@ -122,7 +135,7 @@ const SetupPhase = ({ gameState, setGameState }) => {
                     onClose={() => setShowSettingsModal(false)} 
                     onBackToMenu={() => {
                         if (gameState.isOnline && window.gameSocket) window.gameSocket.emit("leave_lobby");
-                        setGameState(prev => ({...prev, phase: 'menu'}));
+                        setGameState(prev => ({...prev, phase: 'menu', isOnline: false, roomCode: null, isWaitingForOthers: false}));
                     }} 
                     lang={lang} 
                     setShowRulesModal={setShowRulesModal}

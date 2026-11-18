@@ -103,6 +103,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
     // Timer Reset & Countdown
     useEffect(() => {
         setTurnTimeLeft(30);
+        isProcessing.current = false;
     }, [gameState.currentPlayerIndex, gameState.turnCounter, gameState.players.length]);
 
     useEffect(() => {
@@ -120,15 +121,23 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         }, 1000);
 
         return () => clearInterval(interval);
-    }, [gameState.isOnline, gameState.phase, gameState.currentPlayerIndex, isMyTurn]);
+    }, [gameState.isOnline, gameState.phase, gameState.currentPlayerIndex, gameState.turnCounter, gameState.players.length, isMyTurn]);
 
     // HIER GEFIXT: Wenn Zeit abläuft wird ein Inaktivitäts-Kick für sich selbst ausgelöst (Online).
     const handleTurnTimeout = () => {
-        if (!isMyTurn) return;
-        
         if (gameState.isOnline && window.gameSocket) {
-            window.gameSocket.emit('kick_timeout', { roomCode: gameState.roomCode, playerId: me.realId || me.id });
-        } else {
+            if (isMyTurn) {
+                window.gameSocket.emit('kick_timeout', { roomCode: gameState.roomCode, playerId: me.realId || me.id });
+            } else if (me?.isHost) {
+                const currentPlayer = gameState.players[gameState.currentPlayerIndex];
+                if (currentPlayer) {
+                    window.gameSocket.emit('kick_timeout', { roomCode: gameState.roomCode, playerId: currentPlayer.realId || currentPlayer.id });
+                }
+            }
+            return;
+        }
+        if (!isMyTurn) return;
+        if (true) {
             // Im Offline-Modus wird weiterhin nur auto-played oder gezogen
             if (validMovesAvailable) {
                 let activeCards = me.hand.length > 0 ? me.hand : (me.faceUp.filter(c => c !== null).length > 0 ? me.faceUp.filter(c => c !== null) : null);
@@ -161,6 +170,14 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 if (data.type === 'play_cards') {
                     const remoteId = data.playerId === window.gameSocket.id ? 'player' : data.playerId;
                     if (remoteId === 'player') return;
+
+                    const jokerCard = data.cards && data.cards.find(c => c.rank === 'Joker');
+                    if (jokerCard) {
+                        const jokerName = window.TRANSLATIONS[lang].jokerNames[jokerCard.variant] || 'Joker';
+                        const rankPlayed = data.cards[0].rank === 'Joker' ? data.cards[0].jokerValue : data.cards[0].rank;
+                        setJokerPopup({ value: jokerCard.jokerValue || rankPlayed, name: jokerName });
+                        setTimeout(() => setJokerPopup(null), 1500);
+                    }
 
                     const suffixes = ['-mob-land', '-mobile', ''];
                     let coords = { x: 0, y: -300 };
@@ -200,6 +217,9 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             // HIER GEFIXT: Wenn ein Spieler disconnected (oder aus dem Fenster rausgeht), wird er restlos gelöscht.
             const onPlayerLeftGame = (data) => {
                 setGameState(prev => {
+                    const leftIndex = prev.players.findIndex(p => (p.realId || p.id) === data.playerId);
+                    if (leftIndex === -1) return prev;
+
                     const next = { ...prev };
                     next.history = [...next.history];
                     
@@ -209,10 +229,24 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                         next.history.unshift(`🏃 ${data.name || 'Ein Spieler'} hat das Spiel verlassen.`);
                     }
 
-                    next.players = next.players.filter(p => (p.realId || p.id) !== data.playerId);
+                    const removedPlayer = prev.players[leftIndex];
+                    next.players = prev.players.filter((_, idx) => idx !== leftIndex).map(p => ({ ...p }));
+
+                    if (removedPlayer.isHost && next.players.length > 0) {
+                        next.players[0].isHost = true;
+                    }
                     
-                    if (next.currentPlayerIndex >= next.players.length) {
-                        next.currentPlayerIndex = 0;
+                    if (next.players.length > 0) {
+                        if (leftIndex < next.currentPlayerIndex) {
+                            next.currentPlayerIndex -= 1;
+                        } else if (leftIndex === next.currentPlayerIndex) {
+                            next.currentPlayerIndex = next.currentPlayerIndex % next.players.length;
+                            let failsafe = 0;
+                            while (next.players[next.currentPlayerIndex]?.finishedRank && failsafe < next.players.length) {
+                                next.currentPlayerIndex = (next.currentPlayerIndex + 1) % next.players.length;
+                                failsafe++;
+                            }
+                        }
                     }
 
                     // Check if game is over automatically
@@ -362,7 +396,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                  if (testCard.jokerValue === '10') testCard.jokerValue = 'J';
                  if (localCanPlayCard(testCard, effTop, forced, jokerCount >= 4 ? 4 : 1) && !isBlockedBy7(testCard.jokerValue, forced)) validPlays.push(card);
             } else {
-                 let potentialPlayCount = rankCounts[card.rank] + jokerCount;
+                 let potentialPlayCount = card.rank === '10' ? rankCounts[card.rank] : rankCounts[card.rank] + jokerCount;
                  if (localCanPlayCard(card, effTop, forced, potentialPlayCount >= 4 ? 4 : 1) && !isBlockedBy7(card.rank, forced)) validPlays.push(card);
             }
         });
@@ -431,7 +465,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
             if (bestPlay.length === 0) {
                 const jokers = validPlays.filter(c => c.rank === 'Joker');
-                if (jokers.length > 0 && totalCardsLeft > 1) { 
+                if (jokers.length > 0) { 
                     let jCard = { ...jokers[0] };
                     if (forced) jCard.jokerValue = '7';
                     else if (effTop) jCard.jokerValue = (effTop.rank === 'Joker' ? effTop.jokerValue : effTop.rank);
@@ -491,6 +525,15 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
     const executePlay = (playerId, cardsToPlay, source, faceDownIndex = -1) => {
         const coords = getPlayerCoords(playerId);
+        const top = getEffectiveTopCard(gameState.playPile);
+        let pTemp = gameState.players.find(pl => pl.id === playerId);
+
+        if (pTemp && pTemp.isBot && source === 'faceDown' && cardsToPlay[0].rank === 'Joker' && !cardsToPlay[0].jokerValue) {
+            let autoVal = gameState.forcedUnder7 ? '7' : (top ? (top.rank === 'Joker' ? top.jokerValue : top.rank) : '2');
+            if (autoVal === '10') autoVal = 'J';
+            cardsToPlay = [{ ...cardsToPlay[0], jokerValue: autoVal }];
+        }
+
         const rankToPlay = cardsToPlay[0].rank === 'Joker' ? cardsToPlay[0].jokerValue : cardsToPlay[0].rank;
 
         const jokerCard = cardsToPlay.find(c => c.rank === 'Joker');
@@ -503,14 +546,12 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         const localAnimDur = playerId === 'player' ? getBaseAnimDuration() : ANIMATION_DURATION;
         const playerScale = playerId === 'player' ? 1 : 0.6;
 
-        const top = getEffectiveTopCard(gameState.playPile);
         let isValidPlay = localCanPlayCard(cardsToPlay[0], top, gameState.forcedUnder7, cardsToPlay.length);
         let isBlocked = isBlockedBy7(rankToPlay, gameState.forcedUnder7);
         
-        let pTemp = gameState.players.find(pl => pl.id === playerId);
         let newlyDrawn = [];
         
-        if (isValidPlay && !isBlocked) {
+        if (pTemp && isValidPlay && !isBlocked) {
             let projectedHandLength = source === 'hand' ? (pTemp.hand.length - cardsToPlay.length) : pTemp.hand.length;
             let cardsToDrawCount = Math.max(0, 4 - projectedHandLength);
             cardsToDrawCount = Math.min(cardsToDrawCount, gameState.deck.length); 
@@ -951,11 +992,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         if (!isMyTurn) return;
         if (source === 'faceUp' && hasHand) return;
         if (source === 'faceDown' && (hasHand || hasFaceUp)) return;
-        
-        if (!localCanPlayCard(card, effectiveTop, gameState.forcedUnder7, 1)) {
-            triggerShake([card]);
-            return; 
-        }
 
         isProcessing.current = true;
 
@@ -1071,7 +1107,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     onClose={() => setShowSettingsModal(false)} 
                     onBackToMenu={() => {
                         if (gameState.isOnline && window.gameSocket) window.gameSocket.emit("leave_lobby");
-                        setGameState(prev => ({...prev, phase: 'menu'}));
+                        setGameState(prev => ({...prev, phase: 'menu', isOnline: false, roomCode: null}));
                     }} 
                     lang={lang} 
                     setShowRulesModal={setShowRulesModal}
@@ -1116,7 +1152,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             <AnimationsLayer animatingCards={animatingCards} animatingDraws={animatingDraws} burningPile={gameState.burningPile} ANIMATION_DURATION={ANIMATION_DURATION} />
 
             {showJokerModal && !hostLeft && (
-                <JokerModal onSelect={confirmJokerPlay} onCancel={() => { setShowJokerModal(false); setSelectedCards([]); setPendingPlay(null); }} forcedUnder7={gameState.forcedUnder7} lang={lang} />
+                <JokerModal onSelect={confirmJokerPlay} onCancel={() => { setShowJokerModal(false); setSelectedCards([]); setPendingPlay(null); }} effectiveTop={effectiveTop} forcedUnder7={gameState.forcedUnder7} lang={lang} />
             )}
         </div>
     );
