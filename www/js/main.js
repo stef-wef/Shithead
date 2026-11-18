@@ -14,25 +14,57 @@ const MENU_BG_CARDS = [
 ];
 
 const AppContent = () => {
-    const [gameState, setGameState] = useState({ phase: 'menu', language: 'de', players: [], deck: [], playPile: [], currentPlayerIndex: 0, history: [], forcedUnder7: false, turnCounter: 0, isTestMode: false, difficulty: 'normal', roomCode: null, isOnline: false });
+    const [urlRoomCode, setUrlRoomCode] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        return params.get('room');
+    });
+
+    const [gameState, setGameState] = useState(() => {
+        const defaultState = { phase: 'menu', language: 'de', players: [], deck: [], playPile: [], currentPlayerIndex: 0, history: [], forcedUnder7: false, turnCounter: 0, isTestMode: false, difficulty: 'normal', roomCode: null, isOnline: false };
+        try {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('room')) return defaultState;
+            const saved = sessionStorage.getItem('shithead_saved_game');
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                if (parsed && (parsed.phase === 'setup' || parsed.phase === 'playing' || parsed.phase === 'finished')) {
+                    return parsed;
+                }
+            }
+        } catch (e) {}
+        return defaultState;
+    });
     
     const [menuScreen, setMenuScreen] = useState('home'); 
     const [showMultiplayer, setShowMultiplayer] = useState(false);
     const [rejoinRoomCode, setRejoinRoomCode] = useState(null);
     const [showSettings, setShowSettings] = useState(false);
     const [showRulesModal, setShowRulesModal] = useState(false); 
-    const [playerName, setPlayerName] = useState("");
+    const [playerName, setPlayerName] = useState(() => {
+        try { return sessionStorage.getItem('shithead_player_name') || ""; } catch (e) { return ""; }
+    });
     const [botCount, setBotCount] = useState(3);
     const [difficulty, setDifficulty] = useState("normal");
     const [isTestMode, setIsTestMode] = useState(false);
 
-    const [urlRoomCode, setUrlRoomCode] = useState(() => {
-        const params = new URLSearchParams(window.location.search);
-        return params.get('room');
-    });
-
     const lang = gameState.language || 'de';
     const isVIP = playerName.trim().toLowerCase() === 'stef';
+
+    React.useEffect(() => {
+        try {
+            if (playerName.trim()) sessionStorage.setItem('shithead_player_name', playerName);
+        } catch (e) {}
+    }, [playerName]);
+
+    React.useEffect(() => {
+        try {
+            if (gameState.phase === 'setup' || gameState.phase === 'playing' || gameState.phase === 'finished') {
+                sessionStorage.setItem('shithead_saved_game', JSON.stringify(gameState));
+            } else if (gameState.phase === 'menu') {
+                sessionStorage.removeItem('shithead_saved_game');
+            }
+        } catch (e) {}
+    }, [gameState]);
 
     React.useEffect(() => {
         const bg = localStorage.getItem('shithead_table_bg') || 'red';
@@ -49,6 +81,41 @@ const AppContent = () => {
             window.history.replaceState({}, document.title, window.location.pathname);
         }
     }, [urlRoomCode]);
+
+    // Automatische Wiederverbindung nach Seiten-Reload (F5) im Online-Spiel
+    React.useEffect(() => {
+        if (!gameState.isOnline || !gameState.roomCode || gameState.phase === 'menu') return;
+        if (window.location.protocol === 'file:' || !window.io) return;
+
+        if (!window.gameSocket || !window.gameSocket.io) {
+            window.gameSocket = window.io(window.location.origin, {
+                transports: ['websocket', 'polling']
+            });
+        } else if (window.gameSocket.disconnected) {
+            window.gameSocket.connect();
+        }
+
+        const s = window.gameSocket;
+        const attemptRejoin = () => {
+            const cid = window.getClientId ? window.getClientId() : null;
+            const mePlayer = gameState.players?.find(p => p.id === 'player');
+            s.emit('rejoin_active_game', {
+                roomCode: gameState.roomCode,
+                clientId: cid,
+                playerName: mePlayer?.name || playerName
+            });
+        };
+
+        if (s.connected) {
+            attemptRejoin();
+        } else {
+            s.once('connect', attemptRejoin);
+        }
+
+        return () => {
+            s.off('connect', attemptRejoin);
+        };
+    }, [gameState.isOnline, gameState.roomCode]);
 
     React.useEffect(() => {
         if (gameState.isOnline && window.gameSocket) {
@@ -76,7 +143,60 @@ const AppContent = () => {
                 });
             };
 
+            const onRejoinSuccess = (data) => {
+                if (data.roomPhase === 'lobby') {
+                    setRejoinRoomCode(data.roomCode);
+                    setShowMultiplayer(true);
+                    setGameState(prev => ({ ...prev, phase: 'menu', isOnline: false, roomCode: null }));
+                    return;
+                }
+                if (data.gameState) {
+                    setGameState(prev => {
+                        const mapped = { ...data.gameState };
+                        mapped.players = (data.gameState.players || []).map(p => {
+                            let newP = { ...p };
+                            if (newP.realId === data.newSocketId || newP.id === data.newSocketId || newP.realId === data.oldSocketId) {
+                                newP.id = 'player';
+                                newP.realId = data.newSocketId;
+                            } else if (newP.id === 'player') {
+                                newP.id = newP.realId;
+                            }
+                            return newP;
+                        });
+                        const merged = { ...prev, ...mapped, isOnline: true, roomCode: data.roomCode };
+                        return window.sanitizeGameState ? window.sanitizeGameState(merged) : merged;
+                    });
+                } else {
+                    setGameState(prev => ({
+                        ...prev,
+                        players: prev.players.map(p => p.id === 'player' ? { ...p, realId: data.newSocketId } : p)
+                    }));
+                }
+            };
+
+            const onRejoinFailed = () => {
+                try { sessionStorage.removeItem('shithead_saved_game'); } catch (e) {}
+                setGameState(prev => ({ ...prev, phase: 'menu', isOnline: false, roomCode: null }));
+            };
+
+            const onPlayerReconnected = ({ oldPlayerId, newPlayerId }) => {
+                setGameState(prev => ({
+                    ...prev,
+                    players: prev.players.map(p => {
+                        if (p.realId === oldPlayerId || p.id === oldPlayerId) {
+                            return {
+                                ...p,
+                                id: p.id === 'player' ? 'player' : newPlayerId,
+                                realId: newPlayerId
+                            };
+                        }
+                        return p;
+                    })
+                }));
+            };
+
             const onKicked = () => {
+                try { sessionStorage.removeItem('shithead_saved_game'); } catch (e) {}
                 setShowMultiplayer(false);
                 setGameState(prev => ({ ...prev, phase: 'menu', isOnline: false, roomCode: null }));
                 alert(lang === 'de' ? "Du wurdest aus der Lobby entfernt." : "You have been kicked from the lobby.");
@@ -84,21 +204,31 @@ const AppContent = () => {
 
             // HIER GEFIXT: Event Listener für Inaktivitäts-Kick, der den Spieler sauber ins Hauptmenü wirft
             const onKickedInactivity = () => {
+                try { sessionStorage.removeItem('shithead_saved_game'); } catch (e) {}
                 setShowMultiplayer(false);
                 setGameState(prev => ({ ...prev, phase: 'menu', isOnline: false, roomCode: null }));
                 alert(lang === 'de' ? "Du wurdest wegen Inaktivität gekickt." : "You were kicked for inactivity.");
             };
 
             window.gameSocket.off('gamestate_updated');
+            window.gameSocket.off('rejoin_success');
+            window.gameSocket.off('rejoin_failed');
+            window.gameSocket.off('player_reconnected');
             window.gameSocket.off('kicked');
             window.gameSocket.off('kicked_inactivity');
             
             window.gameSocket.on('gamestate_updated', onGameStateUpdate);
+            window.gameSocket.on('rejoin_success', onRejoinSuccess);
+            window.gameSocket.on('rejoin_failed', onRejoinFailed);
+            window.gameSocket.on('player_reconnected', onPlayerReconnected);
             window.gameSocket.on('kicked', onKicked);
             window.gameSocket.on('kicked_inactivity', onKickedInactivity);
 
             return () => {
                 window.gameSocket.off('gamestate_updated', onGameStateUpdate);
+                window.gameSocket.off('rejoin_success', onRejoinSuccess);
+                window.gameSocket.off('rejoin_failed', onRejoinFailed);
+                window.gameSocket.off('player_reconnected', onPlayerReconnected);
                 window.gameSocket.off('kicked', onKicked);
                 window.gameSocket.off('kicked_inactivity', onKickedInactivity);
             };

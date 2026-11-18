@@ -251,6 +251,19 @@ const sanitizeGameState = (state) => {
   return next;
 };
 
+const getClientId = () => {
+  try {
+    let cid = sessionStorage.getItem('shithead_client_id');
+    if (!cid) {
+      cid = 'cid_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now().toString(36);
+      sessionStorage.setItem('shithead_client_id', cid);
+    }
+    return cid;
+  } catch (e) {
+    return 'cid_fallback';
+  }
+};
+
 window.SUITS = SUITS;
 window.RANKS = RANKS;
 window.RANK_VALUES = RANK_VALUES;
@@ -260,3 +273,4 @@ window.generateDeck = generateDeck;
 window.getEffectiveTopCard = getEffectiveTopCard;
 window.canPlayCard = canPlayCard;
 window.sanitizeGameState = sanitizeGameState;
+window.getClientId = getClientId;

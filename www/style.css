@@ -158,11 +158,11 @@ body[data-card-design="green"] .card-back-pattern { background-color: #064e3b; b
 }
 
 @media screen and (orientation: landscape) {
-    .center-play-area { top: 47% !important; transform: translate(-50%, -50%) scale(0.82) !important; }
+    .center-play-area { top: 49% !important; transform: translate(-50%, -50%) scale(0.76) !important; }
     .player-hand-area { 
-        bottom: max(16px, env(safe-area-inset-bottom, 16px)) !important; 
+        bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important; 
         padding-bottom: 0 !important; 
-        transform: translateX(-50%) scale(0.8) !important; 
+        transform: translateX(-50%) scale(0.74) !important; 
         transform-origin: bottom center !important; 
     }
     .action-panel-container { 

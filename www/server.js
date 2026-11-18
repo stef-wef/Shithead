@@ -34,6 +34,10 @@ function removePlayerFromRooms(socketId) {
     const playerIndex = room.players.findIndex(p => p.id === socketId);
     if (playerIndex !== -1) {
       const removedPlayer = room.players.splice(playerIndex, 1)[0];
+      if (removedPlayer.disconnectTimer) {
+        clearTimeout(removedPlayer.disconnectTimer);
+        removedPlayer.disconnectTimer = null;
+      }
       
       // Wenn der Host geht und noch andere da sind, wird der Nächste Host
       if (removedPlayer.isHost && room.players.length > 0) {
@@ -41,6 +45,13 @@ function removePlayerFromRooms(socketId) {
         room.players.forEach(p => { p.isHost = false; });
         nextHost.isHost = true;
         room.hostId = nextHost.id;
+      }
+
+      if (room.gameState && Array.isArray(room.gameState.players)) {
+        room.gameState.players = room.gameState.players.filter(p => (p.realId || p.id) !== socketId);
+        if (removedPlayer.isHost && room.gameState.players.length > 0) {
+          room.gameState.players[0].isHost = true;
+        }
       }
 
       if (room.players.length === 0) {
@@ -65,7 +76,7 @@ function removePlayerFromRooms(socketId) {
 }
 
 io.on('connection', (socket) => {
-  socket.on('create_room', ({ playerName }) => {
+  socket.on('create_room', ({ playerName, clientId }) => {
     removePlayerFromRooms(socket.id);
 
     let roomCode = generateRoomCode();
@@ -76,7 +87,7 @@ io.on('connection', (socket) => {
     const newRoom = {
       hostId: socket.id,
       phase: 'lobby',
-      players: [{ id: socket.id, name: playerName || 'Host', isHost: true, isSetupReady: false, inLobby: true }]
+      players: [{ id: socket.id, clientId: clientId || null, name: playerName || 'Host', isHost: true, isSetupReady: false, inLobby: true }]
     };
 
     rooms.set(roomCode, newRoom);
@@ -86,7 +97,7 @@ io.on('connection', (socket) => {
     io.to(roomCode).emit('update_players', getLobbyPlayers(newRoom));
   });
 
-  socket.on('join_room', ({ roomCode, playerName }) => {
+  socket.on('join_room', ({ roomCode, playerName, clientId }) => {
     removePlayerFromRooms(socket.id);
 
     const room = rooms.get(roomCode?.toUpperCase());
@@ -100,14 +111,14 @@ io.on('connection', (socket) => {
       return;
     }
 
-    room.players.push({ id: socket.id, name: playerName || 'Spieler', isHost: false, isSetupReady: false, inLobby: true });
+    room.players.push({ id: socket.id, clientId: clientId || null, name: playerName || 'Spieler', isHost: false, isSetupReady: false, inLobby: true });
     socket.join(roomCode.toUpperCase());
 
     socket.emit('room_joined', { roomCode: roomCode.toUpperCase() });
     io.to(roomCode.toUpperCase()).emit('update_players', getLobbyPlayers(room));
   });
 
-  socket.on('return_to_lobby', ({ roomCode, playerName }) => {
+  socket.on('return_to_lobby', ({ roomCode, playerName, clientId }) => {
     const code = roomCode?.toUpperCase();
     const room = rooms.get(code);
     if (!room) {
@@ -115,17 +126,24 @@ io.on('connection', (socket) => {
       return;
     }
 
-    let player = room.players.find(p => p.id === socket.id);
+    let player = room.players.find(p => p.id === socket.id || (clientId && p.clientId === clientId));
     if (!player) {
       if (getLobbyPlayers(room).length >= 5) {
         socket.emit('error_message', { message: 'room_full' });
         return;
       }
       const hasHost = room.players.some(p => p.isHost);
-      player = { id: socket.id, name: playerName || 'Spieler', isHost: !hasHost, isSetupReady: false, inLobby: true };
+      player = { id: socket.id, clientId: clientId || null, name: playerName || 'Spieler', isHost: !hasHost, isSetupReady: false, inLobby: true };
       if (!hasHost) room.hostId = socket.id;
       room.players.push(player);
     } else {
+      if (player.disconnectTimer) {
+        clearTimeout(player.disconnectTimer);
+        player.disconnectTimer = null;
+      }
+      if (player.isHost) room.hostId = socket.id;
+      player.id = socket.id;
+      if (clientId) player.clientId = clientId;
       player.inLobby = true;
       player.isSetupReady = false;
       delete player.faceUp;
@@ -146,6 +164,64 @@ io.on('connection', (socket) => {
 
     socket.emit('returned_to_lobby', { roomCode: code, isHost: !!player.isHost });
     io.to(code).emit('update_players', getLobbyPlayers(room));
+  });
+
+  // Rejoin nach Seiten-Reload (F5 / Browser-Refresh) während eines laufenden Spiels
+  socket.on('rejoin_active_game', ({ roomCode, clientId, playerName }) => {
+    const code = roomCode?.toUpperCase();
+    const room = rooms.get(code);
+    if (!room) {
+      socket.emit('rejoin_failed');
+      return;
+    }
+
+    let player = room.players.find(p => (clientId && p.clientId === clientId) || p.id === socket.id);
+    if (!player && playerName) {
+      player = room.players.find(p => p.name === playerName && p.disconnectTimer);
+    }
+    if (!player) {
+      socket.emit('rejoin_failed');
+      return;
+    }
+
+    if (player.disconnectTimer) {
+      clearTimeout(player.disconnectTimer);
+      player.disconnectTimer = null;
+    }
+
+    const oldSocketId = player.id;
+    player.id = socket.id;
+    if (clientId) player.clientId = clientId;
+    if (player.isHost || room.hostId === oldSocketId) {
+      player.isHost = true;
+      room.hostId = socket.id;
+    }
+
+    if (room.gameState && Array.isArray(room.gameState.players)) {
+      room.gameState.players = room.gameState.players.map(gp => {
+        if (gp.realId === oldSocketId || gp.id === oldSocketId) {
+          return { ...gp, id: socket.id, realId: socket.id };
+        }
+        return gp;
+      });
+    }
+
+    socket.join(code);
+    socket.emit('rejoin_success', {
+      roomCode: code,
+      roomPhase: room.phase,
+      gameState: room.gameState || null,
+      players: room.players,
+      oldSocketId,
+      newSocketId: socket.id
+    });
+
+    if (oldSocketId !== socket.id) {
+      socket.to(code).emit('player_reconnected', {
+        oldPlayerId: oldSocketId,
+        newPlayerId: socket.id
+      });
+    }
   });
 
   // HIER GEFIXT: Timeout Kick Funktion (Manuelles Kick wurde komplett entfernt)
@@ -212,6 +288,25 @@ io.on('connection', (socket) => {
             room.phase = 'playing';
             room.players.forEach(p => { p.isSetupReady = false; });
             const startIndex = Math.floor(Math.random() * room.players.length);
+            if (room.gameState && Array.isArray(room.gameState.players)) {
+                room.gameState.players = room.players.map(rp => {
+                    const oldP = room.gameState.players.find(op => (op.realId || op.id) === rp.id);
+                    return {
+                        ...(oldP || {}),
+                        ...rp,
+                        id: rp.id,
+                        realId: rp.id,
+                        isBot: false,
+                        finishedRank: oldP?.finishedRank ?? null,
+                        faceDown: oldP?.faceDown || [],
+                        faceUp: rp.faceUp || [],
+                        hand: rp.hand || []
+                    };
+                });
+                room.gameState.currentPlayerIndex = startIndex;
+                room.gameState.phase = 'playing';
+                room.gameState.isWaitingForOthers = false;
+            }
             io.to(roomCode.toUpperCase()).emit('all_setup_ready', {
                 players: room.players,
                 startIndex: startIndex
@@ -237,6 +332,14 @@ io.on('connection', (socket) => {
           }
           room.lastTurnCounter = newState.turnCounter;
         }
+        room.gameState = {
+          ...newState,
+          players: Array.isArray(newState.players) ? newState.players.map(p => ({
+            ...p,
+            id: p.realId || p.id,
+            realId: p.realId || p.id
+          })) : []
+        };
       }
       socket.to(targetCode).emit('gamestate_updated', newState);
     }
@@ -249,7 +352,16 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    removePlayerFromRooms(socket.id);
+    // 15 Sekunden Kulanzzeit bei Seiten-Reload (F5) oder kurzem Verbindungsabbruch
+    for (const [, room] of rooms.entries()) {
+      const player = room.players.find(p => p.id === socket.id);
+      if (player) {
+        if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
+        player.disconnectTimer = setTimeout(() => {
+          removePlayerFromRooms(socket.id);
+        }, 15000);
+      }
+    }
   });
 });
 

@@ -20,9 +20,9 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
     }
 
     return (
-        <div id="player-node-player" className="player-hand-area absolute bottom-0 sm:bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end pointer-events-none z-30 w-full max-w-5xl px-0 sm:px-2 pb-1 sm:pb-4 portrait:scale-[0.7] portrait:origin-bottom">
+        <div id="player-node-player" className="player-hand-area absolute bottom-0 sm:bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end pointer-events-none z-30 w-full max-w-5xl px-0 sm:px-2 pb-1 sm:pb-2 portrait:scale-[0.7] portrait:origin-bottom">
             
-            <div className="flex justify-center gap-3 sm:gap-8 mb-2 sm:mb-6 pointer-events-auto relative z-0 transition-all duration-300">
+            <div className="flex justify-center gap-3 sm:gap-8 mb-1 sm:mb-2 pointer-events-auto relative z-0 transition-all duration-300">
                 {me.faceDown.map((card, i) => {
                     const isInvalid = card && invalidCards.includes(card.id);
                     const isFaceUpSelected = me.faceUp[i] && !!selectedCards.find(c => c.id === me.faceUp[i].id);
@@ -68,7 +68,7 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
             </div>
 
             {/* HIER GEFIXT: Der scrollbare Bereich füllt jetzt perfekt den Bildschirm. portrait:px-[12vw] gibt den Karten am linken und rechten Rand schönen Abstand. */}
-            <div className="relative w-full overflow-x-auto no-scrollbar pt-24 pb-6 -mt-12 pointer-events-auto z-[200]" style={{ WebkitOverflowScrolling: 'touch' }}>
+            <div className="relative w-full overflow-x-auto no-scrollbar pt-12 pb-2 -mt-10 pointer-events-auto z-[200]" style={{ WebkitOverflowScrolling: 'touch' }}>
                 {sortedHand.length === 0 ? (
                     <div className="text-gray-400 italic text-sm sm:text-xl font-bold py-2 mb-2 w-full text-center"></div>
                 ) : (

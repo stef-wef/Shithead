@@ -123,8 +123,9 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         setIsConnecting(true);
         
         if (window.io && window.gameSocket && !isLocalFile) {
+            const clientId = window.getClientId ? window.getClientId() : null;
             if (window.gameSocket.connected) {
-                window.gameSocket.emit('join_room', { roomCode: codeToJoin, playerName: playerName });
+                window.gameSocket.emit('join_room', { roomCode: codeToJoin, playerName: playerName, clientId });
             } else {
                 window.gameSocket.connect();
                 let checks = 0;
@@ -132,7 +133,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     checks++;
                     if (window.gameSocket.connected) {
                         clearInterval(checkInterval);
-                        window.gameSocket.emit('join_room', { roomCode: codeToJoin, playerName: playerName });
+                        window.gameSocket.emit('join_room', { roomCode: codeToJoin, playerName: playerName, clientId });
                     } else if (checks > 30) {
                         clearInterval(checkInterval);
                         setIsConnecting(false);
@@ -169,8 +170,9 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             setErrorMessage("");
             setIsConnecting(true);
             if (window.io && window.gameSocket && !isLocalFile) {
+                const clientId = window.getClientId ? window.getClientId() : null;
                 if (window.gameSocket.connected) {
-                    window.gameSocket.emit('return_to_lobby', { roomCode: rejoinRoomCode, playerName });
+                    window.gameSocket.emit('return_to_lobby', { roomCode: rejoinRoomCode, playerName, clientId });
                 } else {
                     window.gameSocket.connect();
                     let checks = 0;
@@ -178,7 +180,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                         checks++;
                         if (window.gameSocket.connected) {
                             clearInterval(checkInterval);
-                            window.gameSocket.emit('return_to_lobby', { roomCode: rejoinRoomCode, playerName });
+                            window.gameSocket.emit('return_to_lobby', { roomCode: rejoinRoomCode, playerName, clientId });
                         } else if (checks > 30) {
                             clearInterval(checkInterval);
                             setIsConnecting(false);
@@ -297,8 +299,9 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         setIsConnecting(true);
         
         if (window.io && window.gameSocket && !isLocalFile) {
+            const clientId = window.getClientId ? window.getClientId() : null;
             if (window.gameSocket.connected) {
-                window.gameSocket.emit('create_room', { playerName: playerName });
+                window.gameSocket.emit('create_room', { playerName: playerName, clientId });
             } else {
                 window.gameSocket.connect();
                 let checks = 0;
@@ -306,7 +309,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     checks++;
                     if (window.gameSocket.connected) {
                         clearInterval(checkInterval);
-                        window.gameSocket.emit('create_room', { playerName: playerName });
+                        window.gameSocket.emit('create_room', { playerName: playerName, clientId });
                     } else if (checks > 20) { 
                         clearInterval(checkInterval);
                         setIsConnecting(false);
