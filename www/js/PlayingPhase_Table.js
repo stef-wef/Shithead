@@ -141,18 +141,18 @@ const AnimationsLayer = ({ animatingCards, animatingDraws, burningPile, ANIMATIO
 const getBotPositionClass = (index, totalBots) => {
     let baseClass = "";
     if (totalBots === 1) {
-        baseClass = "top-[4%] portrait:top-[8%] landscape:top-[2%] left-1/2 -translate-x-1/2"; 
+        baseClass = "top-[5%] portrait:top-[8%] landscape:top-[4%] left-1/2 -translate-x-1/2"; 
     } else if (totalBots === 2) {
         baseClass = index === 0 ? "top-[15%] portrait:top-[20%] portrait:left-[-1rem] landscape:top-[38%] left-2 sm:left-[8%] landscape:-translate-y-1/2" 
                                 : "top-[15%] portrait:top-[20%] portrait:right-[-1rem] landscape:top-[38%] right-2 sm:right-[8%] landscape:-translate-y-1/2"; 
     } else if (totalBots === 3) {
         if (index === 0) baseClass = "top-[25%] portrait:top-[26%] portrait:left-[-1rem] landscape:top-[38%] left-1 sm:left-[6%] landscape:-translate-y-1/2"; 
-        if (index === 1) baseClass = "top-[4%] portrait:top-[8%] landscape:top-[2%] left-1/2 -translate-x-1/2"; 
+        if (index === 1) baseClass = "top-[5%] portrait:top-[8%] landscape:top-[4%] left-1/2 -translate-x-1/2"; 
         if (index === 2) baseClass = "top-[25%] portrait:top-[26%] portrait:right-[-1rem] landscape:top-[38%] right-1 sm:right-[6%] landscape:-translate-y-1/2"; 
     } else if (totalBots === 4) {
         if (index === 0) baseClass = "top-[28%] portrait:top-[26%] portrait:left-[-0.5rem] landscape:top-[35%] landscape:left-[4%] landscape:-translate-y-1/2"; 
-        if (index === 1) baseClass = "top-[6%] portrait:top-[8%] portrait:left-[1.5rem] landscape:top-[2%] landscape:left-[30%] landscape:-translate-x-1/2"; 
-        if (index === 2) baseClass = "top-[6%] portrait:top-[8%] portrait:right-[1.5rem] landscape:top-[2%] landscape:right-[30%] landscape:translate-x-1/2"; 
+        if (index === 1) baseClass = "top-[6%] portrait:top-[8%] portrait:left-[1.5rem] landscape:top-[4%] landscape:left-[30%] landscape:-translate-x-1/2"; 
+        if (index === 2) baseClass = "top-[6%] portrait:top-[8%] portrait:right-[1.5rem] landscape:top-[4%] landscape:right-[30%] landscape:translate-x-1/2"; 
         if (index === 3) baseClass = "top-[28%] portrait:top-[26%] portrait:right-[-0.5rem] landscape:top-[35%] landscape:right-[4%] landscape:-translate-y-1/2"; 
     }
     return `absolute ${baseClass} bot-pos-${index}-${totalBots} bot-container origin-top`; 
@@ -181,7 +181,7 @@ const BotsArea = ({ bots, currentPlayerId, isTestMode, lang, isOnline, isHost, h
                 <div key={`bot-${p.id}`} id={`player-node-${p.id}`} className={`${posClass} flex flex-col items-center p-1 transition-all duration-300 z-10 pointer-events-none ${scaleClass}`}>
                     
                     {!p.finishedRank && p.hand.length > 0 && (
-                        <div className={`relative h-14 sm:h-16 w-full min-w-[5rem] flex justify-center items-end transition-all duration-300 ${isBotTurn && botHasHand ? 'drop-shadow-[0_0_25px_rgba(250,204,21,0.9)] scale-[1.06]' : ''}`}>
+                        <div className={`relative h-[4.5rem] sm:h-[5.5rem] w-full min-w-[5rem] flex justify-center items-end transition-all duration-300 ${isBotTurn && botHasHand ? 'drop-shadow-[0_0_25px_rgba(250,204,21,0.9)] scale-[1.06]' : ''}`}>
                             {p.hand.map((card, i) => {
                                 const botSpacing = Math.min(12, Math.max(4, 80 / p.hand.length));
                                 const angle = (i - (p.hand.length - 1) / 2) * Math.min(5, 30 / p.hand.length);
