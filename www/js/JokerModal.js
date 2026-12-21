@@ -19,8 +19,8 @@ const JokerModal = ({ onSelect, onCancel, effectiveTop, forcedUnder7, lang }) =>
     };
 
     return (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[9999] p-4 backdrop-blur-sm pointer-events-auto">
-            <div className="bg-gradient-to-b from-[#4a0a14] to-black border-2 border-yellow-500 rounded-2xl p-6 sm:p-8 max-w-sm w-full shadow-[0_0_50px_rgba(250,204,21,0.3)] animate-pop flex flex-col">
+        <div className="fixed inset-0 flex items-center justify-center z-[9999] p-4 modal-backdrop-blur pointer-events-auto" onClick={onCancel}>
+            <div className="modal-velvet rounded-[1.5rem] p-6 sm:p-7 max-w-sm w-full animate-pop flex flex-col" onClick={e => e.stopPropagation()}>
                 <h2 className="text-xl sm:text-2xl font-black text-yellow-400 mb-6 text-center uppercase tracking-widest drop-shadow-md">
                     {title}
                 </h2>

@@ -1156,22 +1156,22 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         <div className="w-full h-[100dvh] relative font-sans bg-game overflow-hidden pb-safe pt-safe">
             
             {hostLeft && (
-                <div className="absolute inset-0 z-[99999] bg-black/90 flex items-center justify-center p-4 backdrop-blur-md animate-fade-in">
-                    <div className="bg-gradient-to-b from-[#4a0a14] to-black border-2 border-orange-500/50 p-6 sm:p-10 rounded-[2rem] shadow-[0_0_50px_rgba(249,115,22,0.3)] max-w-md w-full flex flex-col items-center text-center animate-pop">
-                        <div className="w-20 h-20 bg-orange-500/10 rounded-full flex items-center justify-center mb-6 border border-orange-500/50 shadow-[0_0_30px_rgba(249,115,22,0.4)]">
-                            <svg className="w-10 h-10 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                <div className="absolute inset-0 z-[99999] modal-backdrop-blur flex items-center justify-center p-4 animate-fade-in">
+                    <div className="modal-velvet border-orange-500/50 p-6 sm:p-10 rounded-[2rem] max-w-md w-full flex flex-col items-center text-center animate-pop">
+                        <div className="w-16 h-16 bg-orange-500/15 rounded-2xl flex items-center justify-center mb-5 border border-orange-400/45 shadow-[0_0_26px_rgba(249,115,22,0.3)]">
+                            <svg className="w-8 h-8 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                             </svg>
                         </div>
-                        <h2 className="text-2xl sm:text-3xl font-black text-orange-500 mb-3 uppercase tracking-widest drop-shadow-md">
-                            {lang === 'de' ? "Lobby Geschlossen" : "Lobby Closed"}
+                        <h2 className="text-2xl sm:text-3xl font-black text-orange-400 mb-3 uppercase tracking-wider">
+                            {lang === 'de' ? "Lobby geschlossen" : "Lobby Closed"}
                         </h2>
-                        <p className="text-orange-200/70 font-medium text-sm sm:text-base mb-8">
+                        <p className="text-gray-300/80 font-medium text-sm sm:text-base mb-7">
                             {lang === 'de' ? "Der Host hat das Spiel verlassen. Die Runde wurde beendet." : "The host has left the game. The match was ended."}
                         </p>
                         <button 
                             onClick={() => setGameState(prev => ({ ...prev, phase: 'menu', isOnline: false, roomCode: null }))}
-                            className="w-full py-4 font-black rounded-xl transition-all text-sm border bg-black/50 text-orange-400 border-orange-500/30 hover:bg-orange-900/30 hover:border-orange-400 hover:-translate-y-1 active:translate-y-0 active:scale-95 uppercase tracking-wider"
+                            className="btn-back-elegant w-full justify-center py-3.5 text-xs sm:text-sm"
                         >
                             {lang === 'de' ? "Zurück zum Menü" : "Back to Menu"}
                         </button>
@@ -1194,7 +1194,9 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                         setGameState(prev => ({...prev, phase: 'menu', isOnline: false, roomCode: null}));
                     }} 
                     lang={lang} 
+                    isOnline={gameState.isOnline}
                     setShowRulesModal={setShowRulesModal}
+                    onChangeLanguage={(newLang) => setGameState(prev => ({ ...prev, language: newLang }))}
                 />
             )}
 

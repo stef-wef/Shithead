@@ -1,20 +1,39 @@
 /**
- * SHITHEAD GAME - MULTIPLAYER OVERLAY
+ * SHITHEAD GAME - MULTIPLAYER OVERLAY & LOBBY
  */
 
 const SERVER_URL = window.location.origin;
 
+const getPlayerInitials = (name) => {
+    const clean = String(name || '?').trim();
+    if (!clean) return '?';
+    return clean.slice(0, 2).toUpperCase();
+};
+
+const AVATAR_COLORS = [
+    'from-amber-400 to-orange-600 text-black',
+    'from-sky-400 to-blue-600 text-white',
+    'from-emerald-400 to-teal-600 text-black',
+    'from-fuchsia-400 to-purple-600 text-white',
+    'from-rose-400 to-red-600 text-white'
+];
+
 const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoinCode, rejoinRoomCode }) => {
-    const { useState, useEffect } = window;
-    
+    const { useState, useEffect, useRef } = window;
+
     const [view, setView] = useState(rejoinRoomCode ? 'auto-rejoin' : (initialJoinCode ? 'auto-join' : 'select'));
     const [inviteCode, setInviteCode] = useState(rejoinRoomCode || "");
     const [joinCodeInput, setJoinCodeInput] = useState(rejoinRoomCode || initialJoinCode || "");
-    const [copied, setCopied] = useState(false);
+    const [copyState, setCopyState] = useState(null); // 'code' | 'link' | 'share' | null
     const [lobbyPlayers, setLobbyPlayers] = useState([]);
-    const [errorMessage, setErrorMessage] = useState(""); 
+    const [errorMessage, setErrorMessage] = useState("");
     const [isConnecting, setIsConnecting] = useState(false);
-    
+
+    // Server-Status & Live-Ping
+    const [serverStatus, setServerStatus] = useState('checking'); // 'online' | 'checking' | 'offline' | 'local'
+    const [pingMs, setPingMs] = useState(null);
+    const [serverRooms, setServerRooms] = useState(null);
+
     const isLocalFile = window.location.protocol === 'file:';
     const MAX_PLAYERS = 5;
 
@@ -22,110 +41,239 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         de: {
             title: "Online Multiplayer",
             descSelect: `Wie möchtest du spielen, ${playerName}?`,
-            hostBtn: "Lobby Erstellen",
-            joinBtn: "Lobby Beitreten",
+            hostBtn: "Lobby erstellen",
+            hostSub: "Neuen Raum öffnen & Freunde einladen",
+            joinBtn: "Lobby beitreten",
+            joinSub: "Mit 6-stelligem Raum-Code",
             hostTitle: "Deine Lobby",
             roomCode: "Raum-Code",
-            copyLink: "Einladen",
-            copied: "Kopiert!",
+            tapToCopy: "Tippen zum Kopieren",
+            codeCopied: "Code kopiert!",
+            copyLinkBtn: "Link kopieren",
+            linkCopied: "Link kopiert!",
+            shareBtn: "Teilen",
             players: "Spieler",
-            startBtn: "Spiel Starten",
-            startDisabled: "Warte auf Spieler...",
-            joinTitle: "Lobby Beitreten",
+            emptySeat: "Freier Platz – lade Freunde ein",
+            startBtn: "Spiel starten",
+            needMoreOne: "Noch 1 Spieler benötigt...",
+            needMoreMany: (n) => `Noch ${n} Spieler benötigt...`,
+            joinTitle: "Lobby beitreten",
             enterCode: "Raum-Code eingeben",
             joinRoomBtn: "Beitreten",
             back: "Zurück",
             waitingTitle: "Warte auf Host...",
-            waitingDesc: "Der Host wird das Spiel in Kürze starten.",
+            waitingDesc: "Sobald alle da sind, startet der Host das Spiel.",
             loadingPlayers: "Lade Spieler...",
             full: "Voll",
-            kickedTitle: "Gekickt",
+            youBadge: "Du",
+            kickedTitle: "Entfernt",
             kickedDesc: "Du wurdest aus der Lobby entfernt.",
-            roomNotFound: "Fehler: Dieser Raum existiert nicht!",
-            roomFull: "Fehler: Dieser Raum ist bereits voll!",
-            lobbyClosedTitle: "Lobby Geschlossen",
+            roomNotFound: "Dieser Raum existiert nicht (mehr).",
+            roomFull: "Dieser Raum ist bereits voll (5/5).",
+            gameInProgress: "In diesem Raum läuft bereits eine Runde.",
+            notEnoughPlayers: "Mindestens 2 Spieler nötig.",
+            lobbyClosedTitle: "Lobby geschlossen",
             lobbyClosedDesc: "Der Host hat die Lobby aufgelöst.",
-            localWarning: "⚠️ Du hast das Spiel als lokale Datei geöffnet! Für Multiplayer müssen alle Spieler über den Browser auf die IP-Adresse des Hosts zugreifen (z.B. http://192.168.X.X:3000)."
+            serverOnline: "Server online",
+            serverChecking: "Verbinde...",
+            serverOffline: "Server offline",
+            serverLocal: "Lokale Datei",
+            roomsActive: (n) => `${n} ${n === 1 ? 'Raum' : 'Räume'} aktiv`,
+            localWarning: "Du hast das Spiel als lokale Datei geöffnet. Für Online-Multiplayer öffne die Server-Adresse im Browser (z.B. http://192.168.X.X:3000)."
         },
         en: {
             title: "Online Multiplayer",
             descSelect: `How do you want to play, ${playerName}?`,
             hostBtn: "Create Lobby",
+            hostSub: "Open a new room & invite friends",
             joinBtn: "Join Lobby",
+            joinSub: "With a 6-character room code",
             hostTitle: "Your Lobby",
             roomCode: "Room Code",
-            copyLink: "Invite Friends",
-            copied: "Copied!",
+            tapToCopy: "Tap to copy",
+            codeCopied: "Code copied!",
+            copyLinkBtn: "Copy Link",
+            linkCopied: "Link copied!",
+            shareBtn: "Share",
             players: "Players",
+            emptySeat: "Open seat – invite a friend",
             startBtn: "Start Game",
-            startDisabled: "Waiting for players...",
+            needMoreOne: "Waiting for 1 more player...",
+            needMoreMany: (n) => `Waiting for ${n} more players...`,
             joinTitle: "Join Lobby",
             enterCode: "Enter Room Code",
             joinRoomBtn: "Join",
             back: "Back",
             waitingTitle: "Waiting for Host...",
             waitingDesc: "The host will start the game shortly.",
-            loadingPlayers: "Loading Players...",
+            loadingPlayers: "Loading players...",
             full: "Full",
-            kickedTitle: "Kicked",
+            youBadge: "You",
+            kickedTitle: "Removed",
             kickedDesc: "You have been removed from the lobby.",
-            roomNotFound: "Error: This room does not exist!",
-            roomFull: "Error: This room is already full!",
+            roomNotFound: "This room does not exist (anymore).",
+            roomFull: "This room is already full (5/5).",
+            gameInProgress: "A match is already in progress in this room.",
+            notEnoughPlayers: "At least 2 players are required.",
             lobbyClosedTitle: "Lobby Closed",
             lobbyClosedDesc: "The host has closed the lobby.",
-            localWarning: "⚠️ You opened the game as a local file! For multiplayer, everyone needs to access the Host's IP via browser (e.g., http://192.168.X.X:3000)."
+            serverOnline: "Server online",
+            serverChecking: "Connecting...",
+            serverOffline: "Server offline",
+            serverLocal: "Local file",
+            roomsActive: (n) => `${n} ${n === 1 ? 'room' : 'rooms'} active`,
+            localWarning: "You opened the game as a local file. For online multiplayer, open the server address in your browser (e.g. http://192.168.X.X:3000)."
         }
     };
     const T = translations[lang] || translations.en;
 
     const currentRoomCode = inviteCode || joinCodeInput;
     const fullInviteLink = `${window.location.origin}${window.location.pathname}?room=${currentRoomCode}`;
-    const shareText = lang === 'de' 
-        ? `Lass uns eine Runde Shithead spielen! 💩🃏\n\nKomm in meine Lobby:` 
-        : `Let's play a round of Shithead! 💩🃏\n\nJoin my lobby:`;
+    const shareText = lang === 'de'
+        ? `Lass uns eine Runde Shithead spielen! 💩🃏\nKomm in meine Lobby (Code: ${currentRoomCode}):`
+        : `Let's play a round of Shithead! 💩🃏\nJoin my lobby (Code: ${currentRoomCode}):`;
+
+    // Refs gegen stale Closures in Socket-Callbacks
+    const onStartGameRef = useRef(onStartGame);
+    const onCloseRef = useRef(onClose);
+    const currentRoomCodeRef = useRef(currentRoomCode);
+    const lobbyPlayersRef = useRef(lobbyPlayers);
+    const viewRef = useRef(view);
+    const TRef = useRef(T);
+    const copyTimerRef = useRef(null);
+
+    useEffect(() => { onStartGameRef.current = onStartGame; }, [onStartGame]);
+    useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+    useEffect(() => { currentRoomCodeRef.current = currentRoomCode; }, [currentRoomCode]);
+    useEffect(() => { lobbyPlayersRef.current = lobbyPlayers; }, [lobbyPlayers]);
+    useEffect(() => { viewRef.current = view; }, [view]);
+    useEffect(() => { TRef.current = T; }, [T]);
+
+    const flashCopy = (type) => {
+        setCopyState(type);
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => setCopyState(null), 2000);
+    };
+
+    const copyText = async (text, type) => {
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+                flashCopy(type);
+                return true;
+            }
+        } catch (err) {}
+
+        const textArea = document.createElement("textarea");
+        textArea.value = text;
+        textArea.style.position = "fixed";
+        textArea.style.opacity = "0";
+        document.body.appendChild(textArea);
+        textArea.select();
+        let ok = false;
+        try {
+            ok = document.execCommand('copy');
+            if (ok) flashCopy(type);
+        } catch (err) {}
+        document.body.removeChild(textArea);
+        return ok;
+    };
+
+    const handleCopyCode = () => {
+        if (!currentRoomCode) return;
+        copyText(currentRoomCode, 'code');
+    };
+
+    const handleCopyLink = () => {
+        if (!currentRoomCode) return;
+        copyText(fullInviteLink, 'link');
+    };
 
     const handleShare = async () => {
-        const shareData = {
-            title: 'Shithead Multiplayer',
-            text: shareText,
-            url: fullInviteLink
-        };
-
+        if (!currentRoomCode) return;
         if (navigator.share) {
             try {
-                await navigator.share(shareData);
+                await navigator.share({
+                    title: 'Shithead Multiplayer',
+                    text: shareText,
+                    url: fullInviteLink
+                });
+                flashCopy('share');
+                return;
             } catch (err) {
-                console.log("Teilen abgebrochen", err);
+                if (err && err.name === 'AbortError') return;
             }
-        } else {
-            const fallbackText = `${shareText} ${fullInviteLink}`;
-            const textArea = document.createElement("textarea");
-            textArea.value = fallbackText;
-            document.body.appendChild(textArea);
-            textArea.select();
-            try {
-                document.execCommand('copy');
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-            } catch (err) {
-                console.error("Kopieren fehlgeschlagen", err);
-            }
-            document.body.removeChild(textArea);
         }
+        await copyText(`${shareText} ${fullInviteLink}`, 'share');
+    };
+
+    const checkServerStatus = () => {
+        if (isLocalFile) {
+            setServerStatus('local');
+            setPingMs(null);
+            setServerRooms(null);
+            return;
+        }
+        setServerStatus(prev => prev === 'online' ? 'online' : 'checking');
+
+        if (window.gameSocket && window.gameSocket.connected) {
+            const started = performance.now();
+            let settled = false;
+            const timeout = setTimeout(() => {
+                if (!settled) {
+                    settled = true;
+                    setServerStatus('offline');
+                    setPingMs(null);
+                }
+            }, 2500);
+
+            window.gameSocket.emit('ping_check', {}, (res) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timeout);
+                if (res && res.ok) {
+                    setServerStatus('online');
+                    setPingMs(Math.max(1, Math.round(performance.now() - started)));
+                    setServerRooms(typeof res.rooms === 'number' ? res.rooms : null);
+                } else {
+                    setServerStatus('offline');
+                }
+            });
+            return;
+        }
+
+        const started = performance.now();
+        fetch('/api/status', { cache: 'no-store' })
+            .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP')))
+            .then(data => {
+                if (data && data.ok) {
+                    setServerStatus('online');
+                    setPingMs(Math.max(1, Math.round(performance.now() - started)));
+                    setServerRooms(typeof data.rooms === 'number' ? data.rooms : null);
+                } else {
+                    setServerStatus('offline');
+                }
+            })
+            .catch(() => {
+                setServerStatus('offline');
+                setPingMs(null);
+            });
     };
 
     const handleJoinLobby = (codeToJoin = joinCodeInput) => {
-        if (codeToJoin.length < 3) {
-            if (view === 'auto-join') setView('join');
+        const cleaned = String(codeToJoin || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+        setJoinCodeInput(cleaned);
+        if (cleaned.length < 3) {
+            if (viewRef.current === 'auto-join') setView('join');
             return;
         }
         setErrorMessage("");
         setIsConnecting(true);
-        
+
         if (window.io && window.gameSocket && !isLocalFile) {
             const clientId = window.getClientId ? window.getClientId() : null;
             if (window.gameSocket.connected) {
-                window.gameSocket.emit('join_room', { roomCode: codeToJoin, playerName: playerName, clientId });
+                window.gameSocket.emit('join_room', { roomCode: cleaned, playerName, clientId });
             } else {
                 window.gameSocket.connect();
                 let checks = 0;
@@ -133,18 +281,19 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     checks++;
                     if (window.gameSocket.connected) {
                         clearInterval(checkInterval);
-                        window.gameSocket.emit('join_room', { roomCode: codeToJoin, playerName: playerName, clientId });
+                        window.gameSocket.emit('join_room', { roomCode: cleaned, playerName, clientId });
                     } else if (checks > 30) {
                         clearInterval(checkInterval);
                         setIsConnecting(false);
-                        setErrorMessage("Verbindung zum Backend gescheitert. Bitte prüfe, ob der Server läuft!");
+                        setServerStatus('offline');
+                        setErrorMessage(lang === 'de' ? "Verbindung zum Server fehlgeschlagen." : "Could not connect to server.");
                         setView('join');
                     }
                 }, 150);
             }
         } else if (isLocalFile) {
             setIsConnecting(false);
-            setErrorMessage("Keine Serververbindung möglich (Lokale Datei).");
+            setErrorMessage(lang === 'de' ? "Keine Serververbindung möglich (lokale Datei)." : "Server unavailable (local file).");
             setView('join');
         } else {
             let checks = 0;
@@ -152,17 +301,68 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 checks++;
                 if (window.io && window.gameSocket) {
                     clearInterval(waitScriptInterval);
-                    handleJoinLobby(codeToJoin); 
+                    handleJoinLobby(cleaned);
                 } else if (checks > 30) {
                     clearInterval(waitScriptInterval);
                     setIsConnecting(false);
-                    setErrorMessage("Keine Serververbindung möglich. Bitte Internet prüfen.");
+                    setErrorMessage(lang === 'de' ? "Keine Serververbindung möglich." : "No server connection available.");
                     setView('join');
                 }
             }, 100);
         }
     };
 
+    const handleCreateLobby = () => {
+        setErrorMessage("");
+        setIsConnecting(true);
+
+        if (window.io && window.gameSocket && !isLocalFile) {
+            const clientId = window.getClientId ? window.getClientId() : null;
+            if (window.gameSocket.connected) {
+                window.gameSocket.emit('create_room', { playerName, clientId });
+            } else {
+                window.gameSocket.connect();
+                let checks = 0;
+                const checkInterval = setInterval(() => {
+                    checks++;
+                    if (window.gameSocket.connected) {
+                        clearInterval(checkInterval);
+                        window.gameSocket.emit('create_room', { playerName, clientId });
+                    } else if (checks > 20) {
+                        clearInterval(checkInterval);
+                        setIsConnecting(false);
+                        setServerStatus('offline');
+                        setErrorMessage(lang === 'de' ? "Server offline – lokale Vorschau-Lobby erstellt." : "Server offline – created local preview lobby.");
+                        setInviteCode("LOKAL");
+                        setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
+                        setView('host');
+                    }
+                }, 150);
+            }
+        } else if (isLocalFile) {
+            setIsConnecting(false);
+            setInviteCode("LOKAL");
+            setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
+            setView('host');
+        } else {
+            let checks = 0;
+            const waitScriptInterval = setInterval(() => {
+                checks++;
+                if (window.io && window.gameSocket) {
+                    clearInterval(waitScriptInterval);
+                    handleCreateLobby();
+                } else if (checks > 30) {
+                    clearInterval(waitScriptInterval);
+                    setIsConnecting(false);
+                    setInviteCode("LOKAL");
+                    setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
+                    setView('host');
+                }
+            }, 100);
+        }
+    };
+
+    // Auto-Join / Auto-Rejoin beim Öffnen
     useEffect(() => {
         if (view === 'auto-join') {
             handleJoinLobby(initialJoinCode);
@@ -184,7 +384,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                         } else if (checks > 30) {
                             clearInterval(checkInterval);
                             setIsConnecting(false);
-                            setErrorMessage(T.roomNotFound);
+                            setErrorMessage(TRef.current.roomNotFound);
                             setView('select');
                         }
                     }, 150);
@@ -198,60 +398,93 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         }
     }, [view]);
 
+    // Einmalige Socket-Initialisierung & Listener ohne Flackern
     useEffect(() => {
         const initSocketListeners = (s) => {
+            s.off('connect', handleConnect).on('connect', handleConnect);
+            s.off('disconnect', handleDisconnect).on('disconnect', handleDisconnect);
+            s.off('connect_error', handleDisconnect).on('connect_error', handleDisconnect);
+
             s.off('room_created').on('room_created', (data) => {
                 setInviteCode(data.roomCode);
+                setJoinCodeInput("");
+                setErrorMessage("");
                 setView('host');
                 setIsConnecting(false);
+                checkServerStatus();
             });
-            
-            s.off('room_joined').on('room_joined', () => {
-                setView('waiting'); 
+
+            s.off('room_joined').on('room_joined', (data) => {
+                if (data && data.roomCode) setInviteCode(data.roomCode);
+                setErrorMessage("");
+                setView('waiting');
                 setIsConnecting(false);
+                checkServerStatus();
             });
 
             s.off('returned_to_lobby').on('returned_to_lobby', (data) => {
                 setInviteCode(data.roomCode);
                 setJoinCodeInput(data.roomCode);
+                setErrorMessage("");
                 setView(data.isHost ? 'host' : 'waiting');
                 setIsConnecting(false);
+                checkServerStatus();
             });
-            
+
             s.off('update_players').on('update_players', (players) => {
                 setLobbyPlayers(players);
                 const meInLobby = players.find(p => p.id === s.id);
                 if (meInLobby && meInLobby.isHost) {
-                    setInviteCode(prev => prev || currentRoomCode);
+                    setInviteCode(prev => prev || currentRoomCodeRef.current);
                     setView(prev => (prev === 'waiting' || prev === 'auto-rejoin') ? 'host' : prev);
                 }
             });
-            
+
             s.off('kicked').on('kicked', () => {
                 setView('kicked');
             });
-            
+
             s.off('error_message').on('error_message', (data) => {
+                const t = TRef.current;
                 if (data.message === "room_not_found") {
-                    setErrorMessage(T.roomNotFound);
-                    setView('join'); 
+                    setErrorMessage(t.roomNotFound);
+                    setView(prev => prev === 'auto-rejoin' ? 'select' : 'join');
                 } else if (data.message === "room_full") {
-                    setErrorMessage(T.roomFull);
+                    setErrorMessage(t.roomFull);
                     setView('join');
+                } else if (data.message === "game_in_progress") {
+                    setErrorMessage(t.gameInProgress);
+                    setView('join');
+                } else if (data.message === "not_enough_players") {
+                    setErrorMessage(t.notEnoughPlayers);
                 }
                 setIsConnecting(false);
             });
-            
+
             s.off('game_started').on('game_started', (data) => {
-                if (onStartGame && data && data.players) {
-                    onStartGame(data.players, currentRoomCode);
-                } else if (onStartGame) {
-                    onStartGame(lobbyPlayers, currentRoomCode); 
-                } else {
-                    onClose();
+                const code = (data && data.roomCode) || currentRoomCodeRef.current;
+                if (onStartGameRef.current) {
+                    onStartGameRef.current((data && data.players) || lobbyPlayersRef.current, code);
+                } else if (onCloseRef.current) {
+                    onCloseRef.current();
                 }
             });
         };
+
+        const handleConnect = () => {
+            checkServerStatus();
+        };
+        const handleDisconnect = () => {
+            if (!isLocalFile) {
+                setServerStatus('offline');
+                setPingMs(null);
+            }
+        };
+
+        if (isLocalFile) {
+            setServerStatus('local');
+            return;
+        }
 
         if (!window.io) {
             const script = document.createElement('script');
@@ -262,12 +495,14 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     transports: ['websocket', 'polling']
                 });
                 initSocketListeners(window.gameSocket);
+                checkServerStatus();
             };
             script.onerror = () => {
-                if (view !== 'auto-join') {
-                    setErrorMessage("Socket.io konnte nicht geladen werden (Internetverbindung prüfen).");
+                setServerStatus('offline');
+                if (viewRef.current !== 'auto-join') {
+                    setErrorMessage(lang === 'de' ? "Socket.io konnte nicht geladen werden." : "Could not load Socket.io.");
                 }
-            }
+            };
             document.head.appendChild(script);
         } else {
             if (!window.gameSocket || !window.gameSocket.io) {
@@ -279,10 +514,18 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 window.gameSocket.connect();
             }
             initSocketListeners(window.gameSocket);
+            checkServerStatus();
         }
 
+        const pingInterval = setInterval(checkServerStatus, 8000);
+
         return () => {
+            clearInterval(pingInterval);
+            if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
             if (window.gameSocket && window.gameSocket.off) {
+                window.gameSocket.off('connect', handleConnect);
+                window.gameSocket.off('disconnect', handleDisconnect);
+                window.gameSocket.off('connect_error', handleDisconnect);
                 window.gameSocket.off('room_created');
                 window.gameSocket.off('room_joined');
                 window.gameSocket.off('returned_to_lobby');
@@ -292,92 +535,168 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 window.gameSocket.off('game_started');
             }
         };
-    }, [playerName, onStartGame, onClose, T.roomNotFound, T.roomFull, isLocalFile, currentRoomCode, view]); 
-
-    const handleCreateLobby = () => {
-        setErrorMessage("");
-        setIsConnecting(true);
-        
-        if (window.io && window.gameSocket && !isLocalFile) {
-            const clientId = window.getClientId ? window.getClientId() : null;
-            if (window.gameSocket.connected) {
-                window.gameSocket.emit('create_room', { playerName: playerName, clientId });
-            } else {
-                window.gameSocket.connect();
-                let checks = 0;
-                const checkInterval = setInterval(() => {
-                    checks++;
-                    if (window.gameSocket.connected) {
-                        clearInterval(checkInterval);
-                        window.gameSocket.emit('create_room', { playerName: playerName, clientId });
-                    } else if (checks > 20) { 
-                        clearInterval(checkInterval);
-                        setIsConnecting(false);
-                        setErrorMessage("Server offline! Lokale Lobby erstellt.");
-                        setInviteCode("LOKAL");
-                        setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
-                        setView('host');
-                    }
-                }, 150);
-            }
-        } else if (isLocalFile) {
-            setIsConnecting(false);
-            setInviteCode("LOKAL");
-            setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
-            setView('host');
-        } else {
-            let checks = 0;
-            const waitScriptInterval = setInterval(() => {
-                checks++;
-                if (window.io && window.gameSocket) {
-                    clearInterval(waitScriptInterval);
-                    handleCreateLobby();
-                } else if (checks > 30) { 
-                    clearInterval(waitScriptInterval);
-                    setIsConnecting(false);
-                    setInviteCode("LOKAL");
-                    setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
-                    setView('host');
-                }
-            }, 100);
-        }
-    };
+    }, [isLocalFile]);
 
     const handleStartGame = () => {
+        setErrorMessage("");
         if (window.gameSocket && !isLocalFile && window.gameSocket.connected) {
             window.gameSocket.emit('start_game', { roomCode: inviteCode });
         } else {
-            if (onStartGame) onStartGame(lobbyPlayers);
+            if (onStartGame) onStartGame(lobbyPlayers, inviteCode || 'LOKAL');
             else onClose();
         }
-    }
+    };
 
     const handleLeaveLobby = () => {
         if (window.gameSocket && !isLocalFile) {
             window.gameSocket.emit('leave_lobby');
         }
+        setInviteCode("");
+        setJoinCodeInput("");
+        setLobbyPlayers([]);
+        setErrorMessage("");
         setView('select');
     };
 
+    const renderPlayerSlots = () => {
+        const mySocketId = window.gameSocket?.id;
+        const emptyCount = Math.max(0, MAX_PLAYERS - lobbyPlayers.length);
+
+        return (
+            <div className="space-y-2 max-h-52 overflow-y-auto custom-scrollbar pr-1">
+                {lobbyPlayers.map((p, idx) => {
+                    const isMe = p.id === mySocketId || p.id === 'lokal';
+                    const avatarClass = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+                    return (
+                        <div
+                            key={p.id}
+                            className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-all animate-fade-in ${isMe ? 'bg-yellow-500/12 border-yellow-400/40' : 'bg-white/[0.05] border-white/10'}`}
+                        >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${avatarClass} font-black text-xs flex items-center justify-center shrink-0 shadow-sm`}>
+                                    {getPlayerInitials(p.name)}
+                                </div>
+                                <span className="font-bold text-white truncate text-sm">{p.name}</span>
+                                {isMe && (
+                                    <span className="px-1.5 py-0.5 rounded bg-white/12 text-yellow-200 text-[9px] font-black uppercase tracking-wider shrink-0">
+                                        {T.youBadge}
+                                    </span>
+                                )}
+                            </div>
+                            {p.isHost && (
+                                <span className="px-2 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-400/45 text-yellow-300 text-[10px] font-black uppercase tracking-wider shrink-0">
+                                    👑 Host
+                                </span>
+                            )}
+                        </div>
+                    );
+                })}
+
+                {Array.from({ length: emptyCount }).map((_, i) => (
+                    <div key={`empty-${i}`} className="flex items-center gap-2.5 p-2.5 rounded-xl border border-dashed border-white/12 bg-black/20 text-gray-500 text-xs font-medium">
+                        <div className="w-8 h-8 rounded-lg border border-dashed border-white/15 flex items-center justify-center text-gray-600 shrink-0">
+                            +
+                        </div>
+                        <span className="truncate">{T.emptySeat}</span>
+                    </div>
+                ))}
+            </div>
+        );
+    };
+
+    const renderInviteCard = () => (
+        <div className="bg-black/40 border border-yellow-500/30 rounded-2xl p-3.5 sm:p-4 mb-4 shadow-inner">
+            <button
+                type="button"
+                onClick={handleCopyCode}
+                title={T.tapToCopy}
+                className="w-full flex flex-col items-center group cursor-pointer active:scale-[0.98] transition-transform"
+            >
+                <span className="text-gray-400 text-[10px] font-bold uppercase tracking-[0.18em] mb-1">
+                    {copyState === 'code' ? (
+                        <span className="text-emerald-400">✓ {T.codeCopied}</span>
+                    ) : (
+                        `${T.roomCode} · ${T.tapToCopy}`
+                    )}
+                </span>
+                <div className={`text-3xl sm:text-4xl font-black tracking-[0.22em] pl-[0.22em] mb-3 transition-colors ${copyState === 'code' ? 'text-emerald-300' : 'text-white group-hover:text-yellow-200 drop-shadow-[0_0_12px_rgba(250,204,21,0.38)]'}`}>
+                    {currentRoomCode}
+                </div>
+            </button>
+
+            <div className="grid grid-cols-2 gap-2">
+                <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className={`py-2.5 px-2 rounded-xl font-bold text-xs transition-all border flex items-center justify-center gap-1.5 active:scale-95 ${copyState === 'link' ? 'bg-emerald-500 text-black border-emerald-300' : 'bg-white/[0.08] text-yellow-200 border-white/15 hover:bg-white/[0.14] hover:border-yellow-400/50'}`}
+                >
+                    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                    </svg>
+                    <span className="truncate">{copyState === 'link' ? T.linkCopied : T.copyLinkBtn}</span>
+                </button>
+
+                <button
+                    type="button"
+                    onClick={handleShare}
+                    className={`py-2.5 px-2 rounded-xl font-bold text-xs transition-all border flex items-center justify-center gap-1.5 active:scale-95 ${copyState === 'share' ? 'bg-emerald-500 text-black border-emerald-300' : 'bg-white/[0.08] text-white border-white/15 hover:bg-white/[0.14] hover:border-yellow-400/50'}`}
+                >
+                    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                    </svg>
+                    <span className="truncate">{copyState === 'share' ? (lang === 'de' ? 'Geteilt!' : 'Shared!') : T.shareBtn}</span>
+                </button>
+            </div>
+        </div>
+    );
+
+    const statusBadgeConfig = {
+        online: { dot: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]', text: 'text-emerald-300', label: pingMs ? `${T.serverOnline} · ${pingMs}ms` : T.serverOnline },
+        checking: { dot: 'bg-yellow-400 animate-pulse', text: 'text-yellow-300', label: T.serverChecking },
+        offline: { dot: 'bg-red-500', text: 'text-red-300', label: T.serverOffline },
+        local: { dot: 'bg-orange-400', text: 'text-orange-300', label: T.serverLocal }
+    }[serverStatus];
+
+    const missingPlayers = Math.max(0, 2 - lobbyPlayers.length);
+
     return (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[9999] flex items-center justify-center p-4">
-            
-            <div className="bg-gradient-to-b from-[#4a0a14] to-black border-2 border-yellow-500/50 p-6 sm:p-10 rounded-[2rem] shadow-[0_0_50px_rgba(250,204,21,0.2)] max-w-md w-full relative overflow-hidden animate-pop">
-                
-                <button 
+        <div className="fixed inset-0 modal-backdrop-blur z-[9999] flex items-center justify-center p-3 sm:p-4">
+
+            <div className="modal-velvet p-5 sm:p-7 rounded-[1.75rem] max-w-md w-full max-h-[92dvh] overflow-y-auto custom-scrollbar relative animate-pop">
+
+                {/* Schliessen */}
+                <button
                     onClick={() => {
                         if (view === 'host' || view === 'waiting') handleLeaveLobby();
                         onClose();
-                    }} 
-                    className="absolute top-4 right-4 z-[9999] w-8 h-8 flex items-center justify-center bg-black/50 border border-white/20 rounded-full text-gray-400 hover:text-white hover:bg-red-500 hover:border-red-400 hover:scale-110 transition-all shadow-md focus:outline-none"
-                    style={{ padding: 0 }}
+                    }}
+                    aria-label="Schließen"
+                    className="absolute top-4 right-4 z-20 w-8 h-8 flex items-center justify-center bg-white/5 border border-white/15 rounded-full text-gray-300 hover:text-white hover:bg-red-500/80 hover:border-red-400 transition-all active:scale-90"
                 >
-                    <svg className="w-5 h-5 pointer-events-none" style={{ display: 'block', margin: 'auto' }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6L18 18" />
+                    <svg className="w-4 h-4 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l18 18" />
                     </svg>
                 </button>
 
-                <h1 className="text-3xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-600 mb-6 text-center drop-shadow-md uppercase tracking-tight mt-2">
+                {/* Live Server-Status Pill */}
+                <div className="flex items-center justify-center mb-2">
+                    <button
+                        type="button"
+                        onClick={checkServerStatus}
+                        title={serverRooms !== null ? T.roomsActive(serverRooms) : statusBadgeConfig.label}
+                        className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/40 border border-white/10 hover:border-white/25 transition-all text-[11px] font-bold"
+                    >
+                        <span className={`w-2 h-2 rounded-full ${statusBadgeConfig.dot}`}></span>
+                        <span className={statusBadgeConfig.text}>{statusBadgeConfig.label}</span>
+                        {serverStatus === 'online' && serverRooms !== null && serverRooms > 0 && (
+                            <span className="text-gray-400 border-l border-white/15 pl-2 text-[10px]">
+                                {T.roomsActive(serverRooms)}
+                            </span>
+                        )}
+                    </button>
+                </div>
+
+                <h1 className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 to-yellow-500 mb-4 text-center uppercase tracking-tight">
                     {T.title}
                 </h1>
 
@@ -385,31 +704,53 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 {view === 'select' && (
                     <div className="animate-fade-in">
                         {isLocalFile && (
-                            <div className="bg-red-500/20 border border-red-500 p-3 rounded-lg mb-6 text-xs text-red-200 font-bold text-center shadow-[0_0_15px_rgba(220,38,38,0.3)] animate-pulse">
+                            <div className="bg-red-500/15 border border-red-400/50 p-3 rounded-xl mb-4 text-xs text-red-200 font-medium text-center leading-relaxed">
                                 {T.localWarning}
                             </div>
                         )}
-                        <p className="text-center text-yellow-100/80 mb-8 font-medium tracking-wide">{T.descSelect}</p>
-                        
+                        <p className="text-center text-gray-300/85 mb-5 text-sm font-medium">{T.descSelect}</p>
+
                         {errorMessage && (
-                            <div className="bg-red-500/20 border border-red-500/50 text-red-400 p-3 rounded-lg text-sm text-center mb-4 font-bold animate-shake">
+                            <div className="bg-red-500/18 border border-red-400/50 text-red-200 p-3 rounded-xl text-xs sm:text-sm text-center mb-4 font-bold animate-shake">
                                 {errorMessage}
                             </div>
                         )}
 
-                        <div className="flex flex-col gap-4">
-                            <button onClick={handleCreateLobby} disabled={isConnecting} className={`w-full py-5 font-black rounded-xl transition-all text-xl border flex items-center justify-center gap-3 ${isConnecting ? 'bg-yellow-700 text-yellow-900 border-yellow-800 cursor-wait' : 'bg-gradient-to-b from-yellow-500 to-yellow-700 hover:from-yellow-400 hover:to-yellow-600 text-black border-yellow-400 shadow-[0_5px_15px_rgba(250,204,21,0.3)] hover:shadow-[0_0_20px_rgba(250,204,21,0.5)] hover:-translate-y-1 active:translate-y-0 active:scale-95'}`}>
-                                {isConnecting ? (
-                                    <div className="w-6 h-6 border-4 border-black/30 border-t-black rounded-full animate-spin"></div>
-                                ) : (
-                                    <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
-                                )}
-                                {T.hostBtn}
+                        <div className="flex flex-col gap-3">
+                            <button
+                                onClick={handleCreateLobby}
+                                disabled={isConnecting}
+                                className={`w-full p-4 rounded-2xl text-left transition-all flex items-center gap-3.5 ${isConnecting ? 'bg-yellow-700/60 text-yellow-100 cursor-wait border border-yellow-500/30' : 'btn-gold'}`}
+                            >
+                                <div className="w-11 h-11 rounded-xl bg-black/15 flex items-center justify-center shrink-0">
+                                    {isConnecting ? (
+                                        <div className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin"></div>
+                                    ) : (
+                                        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                                        </svg>
+                                    )}
+                                </div>
+                                <div className="flex flex-col min-w-0">
+                                    <span className="font-black text-base sm:text-lg leading-tight uppercase tracking-wide">{T.hostBtn}</span>
+                                    <span className="text-[11px] sm:text-xs font-semibold opacity-75 truncate">{T.hostSub}</span>
+                                </div>
                             </button>
-                            
-                            <button onClick={() => { setErrorMessage(""); setView('join'); }} disabled={isConnecting} className="w-full py-5 font-black rounded-xl transition-all text-xl border bg-black/50 text-yellow-400 border-yellow-500/50 hover:bg-yellow-900/30 hover:border-yellow-400 hover:-translate-y-1 active:translate-y-0 active:scale-95 flex items-center justify-center gap-3">
-                                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" /></svg>
-                                {T.joinBtn}
+
+                            <button
+                                onClick={() => { setErrorMessage(""); setView('join'); }}
+                                disabled={isConnecting}
+                                className="w-full p-4 rounded-2xl text-left transition-all flex items-center gap-3.5 bg-white/[0.06] border border-yellow-400/35 text-white hover:bg-white/[0.11] hover:border-yellow-400/70 active:scale-[0.98]"
+                            >
+                                <div className="w-11 h-11 rounded-xl bg-yellow-400/15 border border-yellow-400/30 text-yellow-300 flex items-center justify-center shrink-0">
+                                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                                    </svg>
+                                </div>
+                                <div className="flex flex-col min-w-0">
+                                    <span className="font-black text-base sm:text-lg leading-tight uppercase tracking-wide text-yellow-200">{T.joinBtn}</span>
+                                    <span className="text-[11px] sm:text-xs text-gray-300/75 truncate">{T.joinSub}</span>
+                                </div>
                             </button>
                         </div>
                     </div>
@@ -418,8 +759,8 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 {/* AUTO-JOIN LOADING SCREEN */}
                 {(view === 'auto-join' || view === 'auto-rejoin') && (
                     <div className="flex flex-col items-center justify-center py-10 animate-pop w-full">
-                        <div className="w-12 h-12 border-4 border-yellow-500/30 border-t-yellow-400 rounded-full animate-spin mb-6 shadow-[0_0_15px_rgba(250,204,21,0.5)]"></div>
-                        <h2 className="text-xl font-black text-yellow-400 text-center uppercase tracking-wide drop-shadow-md">
+                        <div className="w-12 h-12 border-4 border-yellow-500/30 border-t-yellow-400 rounded-full animate-spin mb-5 shadow-[0_0_18px_rgba(250,204,21,0.4)]"></div>
+                        <h2 className="text-lg font-black text-yellow-300 text-center uppercase tracking-wider">
                             {lang === 'de' ? 'Lobby wird betreten...' : 'Joining Lobby...'}
                         </h2>
                     </div>
@@ -428,155 +769,158 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 {/* HOST LOBBY */}
                 {view === 'host' && (
                     <div className="animate-fade-in">
-                        <h2 className="text-xl font-bold text-yellow-300 text-center mb-4 uppercase tracking-wider">{T.hostTitle}</h2>
-                        
-                        <div className="bg-black/40 border border-yellow-500/30 rounded-xl p-4 mb-6 flex flex-col items-center shadow-inner">
-                            <span className="text-gray-400 text-sm font-bold uppercase mb-1">{T.roomCode}</span>
-                            <div className="text-4xl font-black tracking-widest text-white mb-4 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]">{inviteCode}</div>
-                            
-                            <button onClick={handleShare} className={`w-full py-3 rounded-lg font-bold text-sm sm:text-base transition-all border flex items-center justify-center gap-2 ${copied ? 'bg-green-500 text-black border-green-400 shadow-[0_0_10px_rgba(74,222,128,0.5)]' : 'bg-white/10 text-yellow-300 border-white/20 hover:bg-white/20 hover:border-yellow-500/50 shadow-md'}`}>
-                                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
-                                {copied ? T.copied : T.copyLink}
-                            </button>
-                        </div>
+                        <h2 className="text-sm font-black text-yellow-300/85 text-center mb-3 uppercase tracking-[0.18em]">{T.hostTitle}</h2>
 
-                        <div className="mb-6">
-                            <h3 className="text-gray-400 text-sm font-bold uppercase mb-3 flex items-center justify-between">
-                                <span>{T.players} ({lobbyPlayers.length}/{MAX_PLAYERS})</span>
-                                {lobbyPlayers.length === MAX_PLAYERS && <span className="text-green-400 text-xs px-2 py-0.5 bg-green-500/20 rounded border border-green-500/30">{T.full}</span>}
-                            </h3>
-                            <div className="space-y-2 max-h-40 overflow-y-auto custom-scrollbar pr-2">
-                                {lobbyPlayers.map(p => (
-                                    <div key={p.id} className="flex justify-between items-center bg-white/5 border border-white/10 p-3 rounded-lg hover:border-yellow-500/30 transition-colors">
-                                        <span className="font-bold text-white flex items-center gap-2 text-sm sm:text-base">
-                                            {p.isHost && <span className="text-yellow-500 text-sm drop-shadow-[0_0_5px_rgba(250,204,21,0.8)]">(Host)</span>}
-                                            {p.name}
-                                        </span>
-                                    </div>
-                                ))}
+                        {errorMessage && (
+                            <div className="bg-red-500/18 border border-red-400/50 text-red-200 p-2.5 rounded-xl text-xs text-center mb-3 font-bold animate-shake">
+                                {errorMessage}
                             </div>
+                        )}
+
+                        {renderInviteCard()}
+
+                        <div className="mb-4">
+                            <h3 className="text-gray-300/80 text-[11px] font-bold uppercase tracking-widest mb-2 flex items-center justify-between">
+                                <span>{T.players} ({lobbyPlayers.length}/{MAX_PLAYERS})</span>
+                                {lobbyPlayers.length === MAX_PLAYERS && (
+                                    <span className="text-emerald-300 text-[10px] px-2 py-0.5 bg-emerald-500/20 rounded-full border border-emerald-400/40">{T.full}</span>
+                                )}
+                            </h3>
+                            {renderPlayerSlots()}
                         </div>
 
-                        <button onClick={handleStartGame} disabled={lobbyPlayers.length < 2 && inviteCode !== "LOKAL"} className={`w-full py-4 font-black rounded-xl transition-all text-lg sm:text-xl border uppercase tracking-wider ${lobbyPlayers.length >= 2 || inviteCode === "LOKAL" ? 'bg-gradient-to-b from-green-500 to-green-700 hover:from-green-400 hover:to-green-600 text-white border-green-400 shadow-[0_5px_15px_rgba(74,222,128,0.3)] hover:-translate-y-1 active:translate-y-0 active:scale-95' : 'bg-gray-800 text-gray-500 border-gray-700 cursor-not-allowed opacity-70'}`}>
-                            {lobbyPlayers.length >= 2 || inviteCode === "LOKAL" ? T.startBtn : T.startDisabled}
+                        <button
+                            onClick={handleStartGame}
+                            disabled={lobbyPlayers.length < 2 && inviteCode !== "LOKAL"}
+                            className={`w-full py-3.5 sm:py-4 font-black rounded-xl text-base sm:text-lg uppercase tracking-wider transition-all ${lobbyPlayers.length >= 2 || inviteCode === "LOKAL" ? 'btn-emerald' : 'bg-white/[0.06] text-gray-400 border border-white/10 cursor-not-allowed'}`}
+                        >
+                            {lobbyPlayers.length >= 2 || inviteCode === "LOKAL"
+                                ? T.startBtn
+                                : (missingPlayers === 1 ? T.needMoreOne : T.needMoreMany(missingPlayers))}
                         </button>
-                        
-                        <button onClick={handleLeaveLobby} className="btn-back-elegant w-full mt-4 justify-center text-sm">
-                            <span className="text-lg leading-none mb-[2px]">←</span> {T.back}
+
+                        <button onClick={handleLeaveLobby} className="btn-back-elegant w-full mt-3 justify-center text-xs py-2.5">
+                            <span className="text-base leading-none">←</span> {T.back}
                         </button>
                     </div>
                 )}
 
                 {/* LOBBY BEITRETEN */}
                 {view === 'join' && (
-                    <div className="animate-fade-in">
-                        <h2 className="text-xl font-bold text-yellow-300 text-center mb-6 uppercase tracking-wider">{T.joinTitle}</h2>
-                        
+                    <form
+                        onSubmit={(e) => { e.preventDefault(); handleJoinLobby(); }}
+                        className="animate-fade-in"
+                    >
+                        <h2 className="text-sm font-black text-yellow-300/85 text-center mb-4 uppercase tracking-[0.18em]">{T.joinTitle}</h2>
+
                         {errorMessage && (
-                            <div className="bg-red-500/20 border border-red-500/50 text-red-400 p-3 rounded-lg text-sm text-center mb-4 font-bold animate-shake">
+                            <div className="bg-red-500/18 border border-red-400/50 text-red-200 p-3 rounded-xl text-xs sm:text-sm text-center mb-4 font-bold animate-shake">
                                 {errorMessage}
                             </div>
                         )}
 
-                        <div className="mb-8">
-                            <label className="block text-gray-400 text-xs sm:text-sm font-bold mb-2 uppercase">{T.enterCode}</label>
-                            <input 
-                                type="text" 
-                                value={joinCodeInput} 
+                        <div className="mb-5">
+                            <label htmlFor="join-code-input" className="block text-yellow-200/75 text-[11px] font-bold mb-2 uppercase tracking-widest">
+                                {T.enterCode}
+                            </label>
+                            <input
+                                id="join-code-input"
+                                type="text"
+                                autoFocus
+                                autoCapitalize="characters"
+                                autoComplete="off"
+                                enterKeyHint="go"
+                                spellCheck={false}
+                                value={joinCodeInput}
                                 onChange={e => {
-                                    setJoinCodeInput(e.target.value.toUpperCase());
-                                    setErrorMessage(""); 
+                                    setJoinCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6));
+                                    setErrorMessage("");
                                 }}
                                 maxLength={6}
-                                placeholder="XXXXXX"
-                                className="w-full p-4 rounded-xl bg-black/50 border-2 border-yellow-500/30 text-yellow-400 font-black text-center text-3xl tracking-widest focus:outline-none focus:border-yellow-400 focus:shadow-[0_0_15px_rgba(250,204,21,0.2)] transition-all placeholder-gray-700 uppercase"
+                                placeholder="ABC123"
+                                className="w-full py-4 px-3 rounded-2xl bg-black/50 border-2 border-yellow-500/35 text-yellow-300 font-black text-center text-3xl tracking-[0.28em] pl-[0.28em] focus:outline-none focus:border-yellow-400 focus:shadow-[0_0_20px_rgba(250,204,21,0.22)] transition-all placeholder-white/15 uppercase"
                             />
+                            <p className="text-[10px] text-gray-400/80 text-center mt-2">
+                                {lang === 'de' ? 'Mit Enter direkt beitreten' : 'Press Enter to join directly'}
+                            </p>
                         </div>
-                        <button onClick={() => handleJoinLobby()} disabled={joinCodeInput.length < 3 || isConnecting} className={`w-full py-4 font-black rounded-xl transition-all text-xl border uppercase tracking-wider flex items-center justify-center gap-3 ${joinCodeInput.length >= 3 && !isConnecting ? 'bg-gradient-to-b from-yellow-500 to-yellow-700 hover:from-yellow-400 hover:to-yellow-600 text-black border-yellow-400 hover:-translate-y-1 active:translate-y-0 active:scale-95 shadow-[0_5px_15px_rgba(250,204,21,0.3)]' : 'bg-gray-800 text-gray-500 border-gray-700 cursor-not-allowed opacity-70'}`}>
-                            {isConnecting ? <div className="w-5 h-5 border-4 border-gray-500 border-t-gray-300 rounded-full animate-spin"></div> : null}
+
+                        <button
+                            type="submit"
+                            disabled={joinCodeInput.length < 3 || isConnecting}
+                            className={`w-full py-3.5 sm:py-4 font-black rounded-xl text-base sm:text-lg uppercase tracking-wider flex items-center justify-center gap-2.5 ${joinCodeInput.length >= 3 && !isConnecting ? 'btn-gold' : 'bg-white/[0.06] text-gray-500 border border-white/10 cursor-not-allowed'}`}
+                        >
+                            {isConnecting && <div className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin"></div>}
                             {T.joinRoomBtn}
                         </button>
-                        
-                        <button onClick={() => setView('select')} className="btn-back-elegant w-full mt-4 justify-center text-sm">
-                            <span className="text-lg leading-none mb-[2px]">←</span> {T.back}
+
+                        <button type="button" onClick={() => { setErrorMessage(""); setView('select'); }} className="btn-back-elegant w-full mt-3 justify-center text-xs py-2.5">
+                            <span className="text-base leading-none">←</span> {T.back}
                         </button>
-                    </div>
+                    </form>
                 )}
 
                 {/* WARTE AUF HOST */}
                 {view === 'waiting' && (
-                    <div className="flex flex-col items-center justify-center py-4 animate-pop w-full">
-                        <h2 className="text-xl font-black text-yellow-400 text-center mb-1 uppercase tracking-wide drop-shadow-md">{T.waitingTitle}</h2>
-                        <p className="text-yellow-100/50 text-center font-medium text-sm mb-6">{T.waitingDesc}</p>
-                        
-                        <div className="bg-black/40 border border-yellow-500/30 rounded-xl p-4 mb-6 flex flex-col items-center shadow-inner w-full">
-                            <span className="text-gray-400 text-xs font-bold uppercase mb-1">{T.roomCode}</span>
-                            <div className="text-3xl font-black tracking-widest text-white mb-4 drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]">{currentRoomCode}</div>
-                            
-                            <button onClick={handleShare} className={`w-full py-2.5 rounded-lg font-bold text-xs sm:text-sm transition-all border flex items-center justify-center gap-2 ${copied ? 'bg-green-500 text-black border-green-400 shadow-[0_0_10px_rgba(74,222,128,0.5)]' : 'bg-white/10 text-yellow-300 border-white/20 hover:bg-white/20 hover:border-yellow-500/50 shadow-md'}`}>
-                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
-                                {copied ? T.copied : T.copyLink}
-                            </button>
+                    <div className="flex flex-col w-full animate-fade-in">
+                        <div className="flex flex-col items-center text-center mb-4">
+                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-500/12 border border-yellow-400/30 text-yellow-300 text-xs font-bold mb-1.5">
+                                <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse"></span>
+                                {T.waitingTitle}
+                            </div>
+                            <p className="text-gray-300/75 text-xs">{T.waitingDesc}</p>
                         </div>
-                        
-                        <div className="w-full bg-black/40 border border-white/10 rounded-xl p-4 mb-6 shadow-inner text-left">
-                            <h3 className="text-gray-400 text-sm font-bold uppercase mb-3 flex items-center justify-between">
+
+                        {renderInviteCard()}
+
+                        <div className="mb-4">
+                            <h3 className="text-gray-300/80 text-[11px] font-bold uppercase tracking-widest mb-2 flex items-center justify-between">
                                 <span>{T.players} ({lobbyPlayers.length}/{MAX_PLAYERS})</span>
                             </h3>
-                            <div className="space-y-2 max-h-40 overflow-y-auto custom-scrollbar pr-2">
-                                {lobbyPlayers.length > 0 ? lobbyPlayers.map(p => (
-                                    <div key={p.id} className="flex justify-between items-center bg-white/5 border border-white/10 p-2 rounded-lg">
-                                        <span className="font-bold text-white flex items-center gap-2 text-sm">
-                                            {p.isHost && <span className="text-yellow-500 text-xs drop-shadow-[0_0_5px_rgba(250,204,21,0.8)]">(Host)</span>}
-                                            {p.name}
-                                        </span>
-                                    </div>
-                                )) : (
-                                    <div className="text-center text-gray-500 text-sm italic">{T.loadingPlayers}</div>
-                                )}
-                            </div>
+                            {lobbyPlayers.length > 0 ? renderPlayerSlots() : (
+                                <div className="text-center text-gray-400 text-sm italic py-4">{T.loadingPlayers}</div>
+                            )}
                         </div>
-                        
-                        <button onClick={handleLeaveLobby} className="btn-back-elegant w-full justify-center text-sm">
-                            <span className="text-lg leading-none mb-[2px]">←</span> {T.back}
+
+                        <button onClick={handleLeaveLobby} className="btn-back-elegant w-full justify-center text-xs py-2.5">
+                            <span className="text-base leading-none">←</span> {T.back}
                         </button>
                     </div>
                 )}
 
                 {/* GEKICKT ANSICHT */}
                 {view === 'kicked' && (
-                    <div className="flex flex-col items-center justify-center py-6 animate-pop w-full text-center">
-                        <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center mb-4 border border-red-500/50 shadow-[0_0_20px_rgba(239,68,68,0.3)]">
-                            <svg className="w-8 h-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                    <div className="flex flex-col items-center justify-center py-5 animate-pop w-full text-center">
+                        <div className="w-16 h-16 bg-red-500/15 rounded-2xl flex items-center justify-center mb-4 border border-red-400/45 shadow-[0_0_24px_rgba(239,68,68,0.28)]">
+                            <svg className="w-8 h-8 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
                             </svg>
                         </div>
-                        <h2 className="text-2xl font-black text-red-500 mb-2 uppercase tracking-widest drop-shadow-md">{T.kickedTitle}</h2>
-                        <p className="text-red-200/70 font-medium text-sm mb-8">{T.kickedDesc}</p>
-                        
-                        <button onClick={() => setView('select')} className="w-full py-4 font-black rounded-xl transition-all text-sm border bg-black/50 text-red-400 border-red-500/30 hover:bg-red-900/30 hover:border-red-400 hover:-translate-y-1 active:translate-y-0 active:scale-95 uppercase tracking-wider">
-                            {T.back}
+                        <h2 className="text-2xl font-black text-red-400 mb-2 uppercase tracking-wider">{T.kickedTitle}</h2>
+                        <p className="text-gray-300/80 font-medium text-sm mb-6">{T.kickedDesc}</p>
+
+                        <button onClick={() => setView('select')} className="btn-back-elegant w-full justify-center py-3 text-xs">
+                            <span className="text-base leading-none">←</span> {T.back}
                         </button>
                     </div>
                 )}
 
                 {/* LOBBY GESCHLOSSEN */}
                 {view === 'closed' && (
-                    <div className="flex flex-col items-center justify-center py-6 animate-pop w-full text-center">
-                        <div className="w-16 h-16 bg-orange-500/10 rounded-full flex items-center justify-center mb-4 border border-orange-500/50 shadow-[0_0_20px_rgba(249,115,22,0.3)]">
-                            <svg className="w-8 h-8 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                    <div className="flex flex-col items-center justify-center py-5 animate-pop w-full text-center">
+                        <div className="w-16 h-16 bg-orange-500/15 rounded-2xl flex items-center justify-center mb-4 border border-orange-400/45 shadow-[0_0_24px_rgba(249,115,22,0.28)]">
+                            <svg className="w-8 h-8 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                             </svg>
                         </div>
-                        <h2 className="text-2xl font-black text-orange-500 mb-2 uppercase tracking-widest drop-shadow-md">{T.lobbyClosedTitle}</h2>
-                        <p className="text-orange-200/70 font-medium text-sm mb-8">{T.lobbyClosedDesc}</p>
-                        
-                        <button onClick={() => setView('select')} className="w-full py-4 font-black rounded-xl transition-all text-sm border bg-black/50 text-orange-400 border-orange-500/30 hover:bg-orange-900/30 hover:border-orange-400 hover:-translate-y-1 active:translate-y-0 active:scale-95 uppercase tracking-wider">
-                            {T.back}
+                        <h2 className="text-2xl font-black text-orange-400 mb-2 uppercase tracking-wider">{T.lobbyClosedTitle}</h2>
+                        <p className="text-gray-300/80 font-medium text-sm mb-6">{T.lobbyClosedDesc}</p>
+
+                        <button onClick={() => setView('select')} className="btn-back-elegant w-full justify-center py-3 text-xs">
+                            <span className="text-base leading-none">←</span> {T.back}
                         </button>
                     </div>
                 )}
-
             </div>
         </div>
     );

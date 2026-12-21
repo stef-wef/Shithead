@@ -100,7 +100,7 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
             </div>
         </div>
 
-        <div className={`portrait:mt-8 landscape:absolute landscape:left-full landscape:top-1/2 landscape:-translate-y-1/2 landscape:ml-6 w-max flex flex-col items-center gap-1.5 pointer-events-none transition-all duration-300 ${isMyTurn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>
+        <div className={`portrait:mt-11 landscape:absolute landscape:left-full landscape:top-1/2 landscape:-translate-y-1/2 landscape:ml-6 w-max flex flex-col items-center gap-1.5 pointer-events-none transition-all duration-300 ${isMyTurn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>
             <div className="bg-gradient-to-r from-yellow-600/90 via-yellow-500/90 to-yellow-600/90 border border-yellow-300 text-black px-5 sm:px-6 py-1.5 sm:py-2 rounded-full font-black text-xs sm:text-sm tracking-[0.18em] shadow-[0_0_20px_rgba(250,204,21,0.6)] animate-pulse whitespace-nowrap">
                 {lang === 'de' ? 'DEIN ZUG' : 'YOUR TURN'}
             </div>
@@ -150,10 +150,10 @@ const getBotPositionClass = (index, totalBots) => {
         if (index === 1) baseClass = "top-[5%] portrait:top-[8%] landscape:top-[4%] left-1/2 -translate-x-1/2"; 
         if (index === 2) baseClass = "top-[25%] portrait:top-[26%] portrait:right-[-1rem] landscape:top-[38%] right-1 sm:right-[6%] landscape:-translate-y-1/2"; 
     } else if (totalBots === 4) {
-        if (index === 0) baseClass = "top-[28%] portrait:top-[26%] portrait:left-[-0.5rem] landscape:top-[35%] landscape:left-[4%] landscape:-translate-y-1/2"; 
-        if (index === 1) baseClass = "top-[6%] portrait:top-[8%] portrait:left-[1.5rem] landscape:top-[4%] landscape:left-[30%] landscape:-translate-x-1/2"; 
-        if (index === 2) baseClass = "top-[6%] portrait:top-[8%] portrait:right-[1.5rem] landscape:top-[4%] landscape:right-[30%] landscape:translate-x-1/2"; 
-        if (index === 3) baseClass = "top-[28%] portrait:top-[26%] portrait:right-[-0.5rem] landscape:top-[35%] landscape:right-[4%] landscape:-translate-y-1/2"; 
+        if (index === 0) baseClass = "top-[28%] portrait:top-[27%] portrait:left-[-0.5rem] landscape:top-[35%] landscape:left-[4%] landscape:-translate-y-1/2"; 
+        if (index === 1) baseClass = "top-[6%] portrait:top-[9%] portrait:left-[-0.25rem] landscape:top-[4%] landscape:left-[30%] landscape:-translate-x-1/2"; 
+        if (index === 2) baseClass = "top-[6%] portrait:top-[9%] portrait:right-[-0.25rem] landscape:top-[4%] landscape:right-[30%] landscape:translate-x-1/2"; 
+        if (index === 3) baseClass = "top-[28%] portrait:top-[27%] portrait:right-[-0.5rem] landscape:top-[35%] landscape:right-[4%] landscape:-translate-y-1/2"; 
     }
     return `absolute ${baseClass} bot-pos-${index}-${totalBots} bot-container origin-top`; 
 };
