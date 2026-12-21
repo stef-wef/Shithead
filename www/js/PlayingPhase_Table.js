@@ -8,15 +8,15 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
     <div id="player-node-center" className="center-play-area absolute top-[50%] portrait:top-[48%] left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-[300] w-max px-2 pointer-events-none portrait:scale-[0.70]">
         <div className="relative flex flex-row items-center justify-center gap-6 sm:gap-10 w-max pointer-events-none">
             
-            <div id="draw-pile" className="relative w-[4.8rem] h-[6.8rem] sm:w-[6rem] sm:h-[8.5rem] lg:w-[6.5rem] lg:h-[9.5rem] shrink-0 pointer-events-auto">
+            <div id="draw-pile" className="relative w-[4.8rem] h-[6.8rem] sm:w-[6rem] sm:h-[8.5rem] lg:w-[6.7rem] lg:h-[9.6rem] xl:w-[7.2rem] xl:h-[10.4rem] 2xl:w-[8rem] 2xl:h-[11.5rem] shrink-0 pointer-events-auto">
                 {deckLength > 0 ? (
                     <>
                         {Array.from({ length: Math.min(Math.ceil(deckLength / 4), 5) }).map((_, i) => (
                             <Card key={`deckstack-${i}`} hidden className="absolute shadow-[2px_2px_10px_rgba(0,0,0,0.8)]" style={{ top: `-${i*2}px`, left: `-${i*2}px`, zIndex: i }} />
                         ))}
                         <div className="absolute top-0 left-0 w-full h-full flex items-center justify-center" style={{ zIndex: 10, top: `-${Math.min(Math.ceil(deckLength / 4), 5) * 2}px`, left: `-${Math.min(Math.ceil(deckLength / 4), 5) * 2}px` }}>
-                            <div className="bg-black/80 rounded-full w-8 h-8 sm:w-12 sm:h-12 flex items-center justify-center backdrop-blur-sm shadow-[inset_0_0_15px_rgba(255,255,255,0.2)] border border-white/20">
-                                <span className="text-white font-bold text-sm sm:text-xl">{deckLength}</span>
+                            <div className="bg-black/80 rounded-full w-8 h-8 sm:w-12 sm:h-12 xl:w-14 xl:h-14 flex items-center justify-center backdrop-blur-sm shadow-[inset_0_0_15px_rgba(255,255,255,0.2)] border border-white/20">
+                                <span className="text-white font-bold text-sm sm:text-xl xl:text-2xl">{deckLength}</span>
                             </div>
                         </div>
                     </>
@@ -27,7 +27,7 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
 
             <div 
                 id="play-pile"
-                className={`relative w-[4.8rem] h-[6.8rem] sm:w-[6rem] sm:h-[8.5rem] lg:w-[6.5rem] lg:h-[9.5rem] shrink-0 pointer-events-auto transition-all duration-300 ${isMyTurn && selectedCardsLength > 0 && isSelectedValid ? 'cursor-pointer hover:scale-105 drop-shadow-[0_0_25px_rgba(74,222,128,0.5)] z-[150]' : isMyTurn && !validMovesAvailable && playPile.length > 0 ? 'cursor-pointer hover:scale-105 drop-shadow-[0_0_25px_rgba(220,38,38,0.6)] z-[150]' : isMyTurn && validMovesAvailable && !isSelectedValid && selectedCardsLength > 0 ? 'cursor-not-allowed drop-shadow-[0_0_25px_rgba(220,38,38,0.6)] z-[150]' : isMyTurn && validMovesAvailable ? 'cursor-pointer hover:scale-103 drop-shadow-[0_0_15px_rgba(250,204,21,0.3)] z-[140]' : ''}`}
+                className={`relative w-[4.8rem] h-[6.8rem] sm:w-[6rem] sm:h-[8.5rem] lg:w-[6.7rem] lg:h-[9.6rem] xl:w-[7.2rem] xl:h-[10.4rem] 2xl:w-[8rem] 2xl:h-[11.5rem] shrink-0 pointer-events-auto transition-all duration-300 ${isMyTurn && selectedCardsLength > 0 && isSelectedValid ? 'cursor-pointer hover:scale-105 drop-shadow-[0_0_25px_rgba(74,222,128,0.5)] z-[150]' : isMyTurn && !validMovesAvailable && playPile.length > 0 ? 'cursor-pointer hover:scale-105 drop-shadow-[0_0_25px_rgba(220,38,38,0.6)] z-[150]' : isMyTurn && validMovesAvailable && !isSelectedValid && selectedCardsLength > 0 ? 'cursor-not-allowed drop-shadow-[0_0_25px_rgba(220,38,38,0.6)] z-[150]' : isMyTurn && validMovesAvailable ? 'cursor-pointer hover:scale-103 drop-shadow-[0_0_15px_rgba(250,204,21,0.3)] z-[140]' : ''}`}
                 onClick={() => {
                     if (isMyTurn) {
                         if (selectedCardsLength > 0 && isSelectedValid) handlePlayClick(); 
@@ -170,18 +170,18 @@ const BotsArea = ({ bots, currentPlayerId, isTestMode, lang, isOnline, isHost, h
 
             let scaleClass = "";
             if (bots.length === 1) {
-                scaleClass = isBotTurn ? 'scale-[0.74] portrait:scale-[0.78]' : 'scale-[0.66] portrait:scale-[0.7]';
+                scaleClass = isBotTurn ? 'scale-[0.76] lg:scale-[0.94] xl:scale-[1.04] 2xl:scale-[1.12] portrait:scale-[0.78]' : 'scale-[0.68] lg:scale-[0.86] xl:scale-[0.96] 2xl:scale-[1.04] portrait:scale-[0.7]';
             } else if (bots.length >= 4) {
-                scaleClass = isBotTurn ? 'scale-[0.72] portrait:scale-[0.55]' : 'scale-[0.6] portrait:scale-[0.45]';
+                scaleClass = isBotTurn ? 'scale-[0.72] lg:scale-[0.86] xl:scale-[0.96] 2xl:scale-[1.04] portrait:scale-[0.55]' : 'scale-[0.62] lg:scale-[0.78] xl:scale-[0.88] 2xl:scale-[0.96] portrait:scale-[0.45]';
             } else {
-                scaleClass = isBotTurn ? 'scale-[0.74] portrait:scale-[0.55]' : 'scale-[0.65] portrait:scale-[0.45]';
+                scaleClass = isBotTurn ? 'scale-[0.74] lg:scale-[0.9] xl:scale-[1.0] 2xl:scale-[1.08] portrait:scale-[0.55]' : 'scale-[0.65] lg:scale-[0.82] xl:scale-[0.92] 2xl:scale-[1.0] portrait:scale-[0.45]';
             }
 
             return (
                 <div key={`bot-${p.id}`} id={`player-node-${p.id}`} className={`${posClass} flex flex-col items-center p-1 transition-all duration-300 z-10 pointer-events-none ${scaleClass}`}>
                     
                     {!p.finishedRank && p.hand.length > 0 && (
-                        <div className={`relative h-[4.5rem] sm:h-[5.5rem] w-full min-w-[5rem] flex justify-center items-end transition-all duration-300 ${isBotTurn && botHasHand ? 'drop-shadow-[0_0_25px_rgba(250,204,21,0.9)] scale-[1.06]' : ''}`}>
+                        <div className={`relative h-[4.5rem] sm:h-[5.5rem] xl:h-[6.4rem] 2xl:h-[7rem] w-full min-w-[5rem] flex justify-center items-end transition-all duration-300 ${isBotTurn && botHasHand ? 'drop-shadow-[0_0_25px_rgba(250,204,21,0.9)] scale-[1.06]' : ''}`}>
                             {p.hand.map((card, i) => {
                                 const botSpacing = Math.min(12, Math.max(4, 80 / p.hand.length));
                                 const angle = (i - (p.hand.length - 1) / 2) * Math.min(5, 30 / p.hand.length);

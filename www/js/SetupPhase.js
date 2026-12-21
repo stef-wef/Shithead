@@ -139,8 +139,6 @@ const SetupPhase = ({ gameState, setGameState }) => {
         ? (lang === 'de' ? 'Warte auf Mitspieler...' : 'Waiting for players...')
         : (lang === 'de' ? 'Warte...' : 'Waiting...');
 
-    const suitSymbols = { Hearts: '♥', Diamonds: '♦', Clubs: '♣', Spades: '♠', None: '★' };
-
     return (
         <div className="fixed inset-0 flex flex-col items-center justify-center p-3 sm:p-4 modal-backdrop-blur z-50 overflow-hidden">
             {hostLeft && (
@@ -203,7 +201,7 @@ const SetupPhase = ({ gameState, setGameState }) => {
                     </div>
                 ) : (
                     <>
-                        <div className="mb-3 sm:mb-5">
+                        <div className="mb-5 sm:mb-7">
                             <h2 className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 to-yellow-500 uppercase tracking-tight">
                                 {window.TRANSLATIONS[lang].setupTitle}
                             </h2>
@@ -212,31 +210,7 @@ const SetupPhase = ({ gameState, setGameState }) => {
                             </p>
                         </div>
 
-                        {/* 3 Slot-Vorschau für die offene Auslage */}
-                        <div className="flex items-center justify-center gap-2 mb-4 sm:mb-6">
-                            {[0, 1, 2].map(slot => {
-                                const card = selectedCards[slot];
-                                const isRed = card && (card.suit === 'Hearts' || card.suit === 'Diamonds');
-                                return (
-                                    <button
-                                        key={slot}
-                                        type="button"
-                                        onClick={() => card && toggleSelection(card)}
-                                        className={`h-9 min-w-[4.2rem] px-2.5 rounded-xl border-2 text-xs sm:text-sm font-black transition-all flex items-center justify-center gap-1 ${card ? 'bg-white text-slate-900 border-yellow-400 shadow-[0_0_12px_rgba(250,204,21,0.3)] hover:scale-95' : 'bg-black/30 border-dashed border-white/20 text-gray-500 cursor-default'}`}
-                                    >
-                                        {card ? (
-                                            <span className={isRed ? 'text-red-600' : 'text-slate-900'}>
-                                                {card.rank === 'Joker' ? 'Joker' : `${card.rank}${suitSymbols[card.suit]}`}
-                                            </span>
-                                        ) : (
-                                            <span>{slot + 1}</span>
-                                        )}
-                                    </button>
-                                );
-                            })}
-                        </div>
-
-                        <div className="flex flex-row flex-wrap justify-center gap-2 sm:gap-3 mb-5 sm:mb-7 w-full max-w-[360px] sm:max-w-none mx-auto">
+                        <div className="flex flex-row flex-wrap justify-center gap-2 sm:gap-3 mb-6 sm:mb-8 w-full max-w-[360px] sm:max-w-none mx-auto">
                             {sortedHand.map(card => {
                                 const isSelected = !!selectedCards.find(c => c.id === card.id);
                                 return (

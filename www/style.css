@@ -254,6 +254,20 @@ body[data-card-design="green"] .card-back-pattern { background-color: #064e3b; b
     }
 }
 
+@media (min-width: 1280px) {
+    .bot-card-placeholder {
+        width: 4.7rem;
+        height: 6.8rem;
+    }
+}
+
+@media (min-width: 1536px) {
+    .bot-card-placeholder {
+        width: 5.2rem;
+        height: 7.5rem;
+    }
+}
+
 @media (orientation: portrait) {
     .mobile-fan {
         transform: translateY(0) rotate(0deg) !important;
@@ -267,35 +281,38 @@ body[data-card-design="green"] .card-back-pattern { background-color: #064e3b; b
     }
 }
 
-@media screen and (orientation: landscape) {
-    .center-play-area { top: 49% !important; transform: translate(-50%, -50%) scale(0.76) !important; }
+/* Kompakteres Landscape-Layout nur bei flachen Bildschirmen (Handy-Querformat / kleine Laptops), NICHT auf Desktop-Monitoren */
+@media screen and (orientation: landscape) and (max-height: 760px) {
+    .center-play-area { top: 48% !important; transform: translate(-50%, -50%) scale(0.84) !important; }
     .player-hand-area { 
         bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important; 
         padding-bottom: 0 !important; 
-        transform: translateX(-50%) scale(0.74) !important; 
+        transform: translateX(-50%) scale(0.82) !important; 
         transform-origin: bottom center !important; 
     }
     .action-panel-container { 
-        bottom: max(24px, env(safe-area-inset-bottom, 24px)) !important; 
-        left: max(24px, env(safe-area-inset-left, 24px)) !important; 
+        bottom: max(18px, env(safe-area-inset-bottom, 18px)) !important; 
+        left: max(18px, env(safe-area-inset-left, 18px)) !important; 
         top: auto !important; 
-        transform: scale(0.8) !important; 
+        transform: scale(0.88) !important; 
         transform-origin: bottom left !important; 
-        max-width: 320px !important; 
+        max-width: 300px !important; 
     }
     .rules-panel-container { 
-        top: max(24px, env(safe-area-inset-top, 24px)) !important; 
-        right: max(24px, env(safe-area-inset-right, 24px)) !important; 
+        top: max(18px, env(safe-area-inset-top, 18px)) !important; 
+        right: max(18px, env(safe-area-inset-right, 18px)) !important; 
         bottom: auto !important; 
-        transform: scale(0.85) !important; 
+        transform: scale(0.9) !important; 
         transform-origin: top right !important; 
     }
 }
 
-@media screen and (orientation: landscape) and (max-height: 600px) {
+@media screen and (orientation: landscape) and (max-height: 580px) {
     .center-play-area { top: 47% !important; transform: translate(-50%, -50%) scale(0.72) !important; }
     .player-hand-area { 
-        bottom: max(12px, env(safe-area-inset-bottom, 12px)) !important; 
+        bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important; 
         transform: translateX(-50%) scale(0.7) !important; 
     }
+    .action-panel-container { transform: scale(0.78) !important; }
+    .rules-panel-container { transform: scale(0.82) !important; }
 }

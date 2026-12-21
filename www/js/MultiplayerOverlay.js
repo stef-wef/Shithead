@@ -558,22 +558,28 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         setView('select');
     };
 
+    const isTouchOrMobile = typeof navigator !== 'undefined' && (
+        /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+        (navigator.maxTouchPoints > 0 && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
+    );
+    const canNativeShare = Boolean(typeof navigator !== 'undefined' && typeof navigator.share === 'function' && isTouchOrMobile);
+
     const renderPlayerSlots = () => {
         const mySocketId = window.gameSocket?.id;
         const emptyCount = Math.max(0, MAX_PLAYERS - lobbyPlayers.length);
 
         return (
-            <div className="space-y-2 max-h-52 overflow-y-auto custom-scrollbar pr-1">
+            <div className="space-y-1.5">
                 {lobbyPlayers.map((p, idx) => {
                     const isMe = p.id === mySocketId || p.id === 'lokal';
                     const avatarClass = AVATAR_COLORS[idx % AVATAR_COLORS.length];
                     return (
                         <div
                             key={p.id}
-                            className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-all animate-fade-in ${isMe ? 'bg-yellow-500/12 border-yellow-400/40' : 'bg-white/[0.05] border-white/10'}`}
+                            className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition-all animate-fade-in ${isMe ? 'bg-yellow-500/12 border-yellow-400/40' : 'bg-white/[0.05] border-white/10'}`}
                         >
                             <div className="flex items-center gap-2.5 min-w-0">
-                                <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${avatarClass} font-black text-xs flex items-center justify-center shrink-0 shadow-sm`}>
+                                <div className={`w-7 h-7 rounded-lg bg-gradient-to-br ${avatarClass} font-black text-[11px] flex items-center justify-center shrink-0 shadow-sm`}>
                                     {getPlayerInitials(p.name)}
                                 </div>
                                 <span className="font-bold text-white truncate text-sm">{p.name}</span>
@@ -592,43 +598,52 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     );
                 })}
 
-                {Array.from({ length: emptyCount }).map((_, i) => (
-                    <div key={`empty-${i}`} className="flex items-center gap-2.5 p-2.5 rounded-xl border border-dashed border-white/12 bg-black/20 text-gray-500 text-xs font-medium">
-                        <div className="w-8 h-8 rounded-lg border border-dashed border-white/15 flex items-center justify-center text-gray-600 shrink-0">
-                            +
+                {emptyCount > 0 && (
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-dashed border-white/14 bg-black/20 text-gray-400 text-xs">
+                        <span className="font-medium truncate">
+                            {lang === 'de'
+                                ? `${emptyCount} ${emptyCount === 1 ? 'freier Platz' : 'freie Plätze'} – lade Freunde ein`
+                                : `${emptyCount} open ${emptyCount === 1 ? 'seat' : 'seats'} – invite friends`}
+                        </span>
+                        <div className="flex items-center gap-1 shrink-0" aria-hidden="true">
+                            {Array.from({ length: MAX_PLAYERS }).map((_, i) => (
+                                <span
+                                    key={i}
+                                    className={`w-2 h-2 rounded-full transition-colors ${i < lobbyPlayers.length ? 'bg-yellow-400' : 'bg-white/15'}`}
+                                />
+                            ))}
                         </div>
-                        <span className="truncate">{T.emptySeat}</span>
                     </div>
-                ))}
+                )}
             </div>
         );
     };
 
     const renderInviteCard = () => (
-        <div className="bg-black/40 border border-yellow-500/30 rounded-2xl p-3.5 sm:p-4 mb-4 shadow-inner">
+        <div className="bg-black/40 border border-yellow-500/30 rounded-2xl p-3 sm:p-3.5 mb-3.5 shadow-inner">
             <button
                 type="button"
                 onClick={handleCopyCode}
                 title={T.tapToCopy}
                 className="w-full flex flex-col items-center group cursor-pointer active:scale-[0.98] transition-transform"
             >
-                <span className="text-gray-400 text-[10px] font-bold uppercase tracking-[0.18em] mb-1">
+                <span className="text-gray-400 text-[10px] font-bold uppercase tracking-[0.18em] mb-0.5">
                     {copyState === 'code' ? (
                         <span className="text-emerald-400">✓ {T.codeCopied}</span>
                     ) : (
                         `${T.roomCode} · ${T.tapToCopy}`
                     )}
                 </span>
-                <div className={`text-3xl sm:text-4xl font-black tracking-[0.22em] pl-[0.22em] mb-3 transition-colors ${copyState === 'code' ? 'text-emerald-300' : 'text-white group-hover:text-yellow-200 drop-shadow-[0_0_12px_rgba(250,204,21,0.38)]'}`}>
+                <div className={`text-3xl font-black tracking-[0.22em] pl-[0.22em] mb-2.5 transition-colors ${copyState === 'code' ? 'text-emerald-300' : 'text-white group-hover:text-yellow-200 drop-shadow-[0_0_12px_rgba(250,204,21,0.38)]'}`}>
                     {currentRoomCode}
                 </div>
             </button>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className={canNativeShare ? 'grid grid-cols-2 gap-2' : 'flex'}>
                 <button
                     type="button"
                     onClick={handleCopyLink}
-                    className={`py-2.5 px-2 rounded-xl font-bold text-xs transition-all border flex items-center justify-center gap-1.5 active:scale-95 ${copyState === 'link' ? 'bg-emerald-500 text-black border-emerald-300' : 'bg-white/[0.08] text-yellow-200 border-white/15 hover:bg-white/[0.14] hover:border-yellow-400/50'}`}
+                    className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs transition-all border flex items-center justify-center gap-1.5 active:scale-95 ${copyState === 'link' ? 'bg-emerald-500 text-black border-emerald-300' : 'bg-white/[0.08] text-yellow-200 border-white/15 hover:bg-white/[0.14] hover:border-yellow-400/50'}`}
                 >
                     <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
@@ -636,16 +651,18 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     <span className="truncate">{copyState === 'link' ? T.linkCopied : T.copyLinkBtn}</span>
                 </button>
 
-                <button
-                    type="button"
-                    onClick={handleShare}
-                    className={`py-2.5 px-2 rounded-xl font-bold text-xs transition-all border flex items-center justify-center gap-1.5 active:scale-95 ${copyState === 'share' ? 'bg-emerald-500 text-black border-emerald-300' : 'bg-white/[0.08] text-white border-white/15 hover:bg-white/[0.14] hover:border-yellow-400/50'}`}
-                >
-                    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                    </svg>
-                    <span className="truncate">{copyState === 'share' ? (lang === 'de' ? 'Geteilt!' : 'Shared!') : T.shareBtn}</span>
-                </button>
+                {canNativeShare && (
+                    <button
+                        type="button"
+                        onClick={handleShare}
+                        className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs transition-all border flex items-center justify-center gap-1.5 active:scale-95 ${copyState === 'share' ? 'bg-emerald-500 text-black border-emerald-300' : 'bg-white/[0.08] text-white border-white/15 hover:bg-white/[0.14] hover:border-yellow-400/50'}`}
+                    >
+                        <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                        </svg>
+                        <span className="truncate">{copyState === 'share' ? (lang === 'de' ? 'Geteilt!' : 'Shared!') : T.shareBtn}</span>
+                    </button>
+                )}
             </div>
         </div>
     );
@@ -662,7 +679,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
     return (
         <div className="fixed inset-0 modal-backdrop-blur z-[9999] flex items-center justify-center p-3 sm:p-4">
 
-            <div className="modal-velvet p-5 sm:p-7 rounded-[1.75rem] max-w-md w-full max-h-[92dvh] overflow-y-auto custom-scrollbar relative animate-pop">
+            <div className="modal-velvet p-5 sm:p-6 rounded-[1.75rem] max-w-md w-full max-h-[92dvh] overflow-y-auto custom-scrollbar relative animate-pop">
 
                 {/* Schliessen */}
                 <button
@@ -674,7 +691,8 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     className="absolute top-4 right-4 z-20 w-8 h-8 flex items-center justify-center bg-white/5 border border-white/15 rounded-full text-gray-300 hover:text-white hover:bg-red-500/80 hover:border-red-400 transition-all active:scale-90"
                 >
                     <svg className="w-4 h-4 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l18 18" />
+                        <line x1="6" y1="6" x2="18" y2="18" strokeLinecap="round" />
+                        <line x1="18" y1="6" x2="6" y2="18" strokeLinecap="round" />
                     </svg>
                 </button>
 

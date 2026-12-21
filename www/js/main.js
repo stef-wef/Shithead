@@ -495,16 +495,9 @@ const AppContent = () => {
 
                     {/* Header */}
                     <div className="shrink-0 mb-5 sm:mb-6 text-center">
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-yellow-500/15 border border-yellow-500/30 text-yellow-300 text-[10px] font-bold uppercase tracking-[0.2em] mb-2">
-                            <span>♠</span><span>♥</span><span>♣</span><span>♦</span>
-                            <span className="ml-0.5">{window.APP_VERSION || "v2.1.0"}</span>
-                        </div>
                         <h1 className="text-4xl sm:text-5xl font-black text-center text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 via-yellow-300 to-amber-600 drop-shadow-xl tracking-tight leading-none">
                             SHITHEAD
                         </h1>
-                        <p className="text-gray-300/70 mt-1.5 text-xs sm:text-sm font-medium">
-                            {lang === 'de' ? 'Das explosive Karten-Duell' : 'The explosive card duel'}
-                        </p>
                     </div>
 
                     <div className="flex-1 flex flex-col overflow-y-auto overflow-x-hidden custom-scrollbar px-0.5">
@@ -739,6 +732,11 @@ const AppContent = () => {
                             </div>
                         )}
                     </div>
+                </div>
+
+                <div className="absolute text-white/35 text-[11px] font-semibold tracking-wider z-30 pointer-events-none select-none"
+                     style={{ bottom: 'max(12px, env(safe-area-inset-bottom, 12px))', left: 'max(16px, env(safe-area-inset-left, 16px))' }}>
+                    {window.APP_VERSION || "v2.2.0"}
                 </div>
             </div>
         );

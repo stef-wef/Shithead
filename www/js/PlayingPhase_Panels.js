@@ -5,22 +5,22 @@
 const JokerStylePreview = ({ styleId }) => {
     if (styleId === 'balatro') {
         return (
-            <div className="w-8 h-10 sm:w-9 sm:h-11 rounded-md border border-purple-300/70 shadow-inner flex items-center justify-center relative overflow-hidden"
-                 style={{ background: 'linear-gradient(135deg, #ef4444 0%, #facc15 28%, #22c55e 52%, #3b82f6 76%, #a855f7 100%)' }}>
+            <div className="w-8 h-10 sm:w-9 sm:h-11 rounded-md border border-fuchsia-300/75 shadow-inner flex items-center justify-center relative overflow-hidden"
+                 style={{ background: 'linear-gradient(145deg, #312e81 0%, #701a75 50%, #be185d 100%)' }}>
                 <svg viewBox="0 0 100 100" className="w-6 h-6 sm:w-7 sm:h-7" fill="none">
-                    <path d="M 20 50 Q 50 20 80 50 Q 50 80 20 50 Z" fill="#0f172a" stroke="#ffffff" strokeWidth="6" strokeLinejoin="round"/>
-                    <circle cx="50" cy="50" r="12" fill="#facc15" stroke="#ffffff" strokeWidth="3"/>
+                    <polygon points="50,10 86,50 50,90 14,50" fill="rgba(15,23,42,0.55)" stroke="#f0abfc" strokeWidth="5" strokeLinejoin="round"/>
+                    <path d="M50 28 L55 45 L72 50 L55 55 L50 72 L45 55 L28 50 L45 45 Z" fill="#fef08a"/>
                 </svg>
             </div>
         );
     }
     if (styleId === 'cosmic') {
         return (
-            <div className="w-8 h-10 sm:w-9 sm:h-11 rounded-md border border-fuchsia-400/70 shadow-inner flex items-center justify-center relative overflow-hidden"
-                 style={{ background: 'radial-gradient(circle at 50% 50%, #3b0764 0%, #090312 90%)' }}>
+            <div className="w-8 h-10 sm:w-9 sm:h-11 rounded-md border border-amber-400/75 shadow-inner flex items-center justify-center relative overflow-hidden"
+                 style={{ background: 'radial-gradient(circle at 50% 45%, #451a03 0%, #1a0806 60%, #070204 100%)' }}>
                 <svg viewBox="0 0 100 100" className="w-6 h-6 sm:w-7 sm:h-7" fill="none">
-                    <ellipse cx="50" cy="50" rx="44" ry="13" stroke="#d946ef" strokeWidth="6" transform="rotate(20 50 50)"/>
-                    <circle cx="50" cy="50" r="22" fill="#000" stroke="#fde047" strokeWidth="4"/>
+                    <ellipse cx="50" cy="50" rx="42" ry="14" stroke="#fb923c" strokeWidth="5" transform="rotate(-22 50 50)"/>
+                    <circle cx="50" cy="50" r="22" fill="#090407" stroke="#fde047" strokeWidth="5"/>
                 </svg>
             </div>
         );
@@ -127,7 +127,7 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
                         className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 border border-white/15 text-gray-300 hover:text-white flex items-center justify-center transition-all active:scale-90"
                     >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l18 18" />
+                            <line x1="6" y1="6" x2="18" y2="18" strokeLinecap="round" /><line x1="18" y1="6" x2="6" y2="18" strokeLinecap="round" />
                         </svg>
                     </button>
 
@@ -388,7 +388,7 @@ const ActionPanel = ({ me, history, lang, simulationSpeed, setSimulationSpeed, i
                             </div>
                             <button onClick={() => setShowMobileHistory(false)} aria-label={window.TRANSLATIONS[lang].rulesClose} className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-gray-300 flex items-center justify-center transition-colors">
                                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l18 18" />
+                                    <line x1="6" y1="6" x2="18" y2="18" strokeLinecap="round" /><line x1="18" y1="6" x2="6" y2="18" strokeLinecap="round" />
                                 </svg>
                             </button>
                         </div>
@@ -494,7 +494,7 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => (
                 className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 border border-white/15 text-gray-300 hover:text-white flex items-center justify-center transition-all active:scale-90"
             >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l18 18" />
+                    <line x1="6" y1="6" x2="18" y2="18" strokeLinecap="round" /><line x1="18" y1="6" x2="6" y2="18" strokeLinecap="round" />
                 </svg>
             </button>
 
