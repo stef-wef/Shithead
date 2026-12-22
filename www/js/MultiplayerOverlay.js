@@ -36,6 +36,8 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
     const [activeRooms, setActiveRooms] = useState([]);
     const [isLoadingRooms, setIsLoadingRooms] = useState(false);
     const [isPublicLobby, setIsPublicLobby] = useState(true);
+    const [lobbyNameInput, setLobbyNameInput] = useState("");
+    const [activeLobbyName, setActiveLobbyName] = useState("");
     const [privateHintHost, setPrivateHintHost] = useState(null);
     const quickCodeInputRef = useRef(null);
 
@@ -363,6 +365,10 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
 
     const emitCreateRoomSafe = (targetPublic) => {
         const clientId = window.getClientId ? window.getClientId() : null;
+        const defaultLobbyName = lang === 'de'
+            ? `Lobby von ${playerName || 'Host'}`
+            : `Lobby by ${playerName || 'Host'}`;
+        const finalLobbyName = lobbyNameInput.trim().slice(0, 28) || defaultLobbyName;
         clearConnectTimeout();
         connectTimeoutRef.current = setTimeout(() => {
             setIsConnecting(false);
@@ -372,11 +378,12 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             checkServerStatus();
         }, 6500);
 
-        window.gameSocket.emit('create_room', { playerName, clientId, isPublic: targetPublic }, (res) => {
+        window.gameSocket.emit('create_room', { playerName, clientId, isPublic: targetPublic, lobbyName: finalLobbyName }, (res) => {
             clearConnectTimeout();
             if (res && res.ok && res.roomCode) {
                 setInviteCode(res.roomCode);
                 if (typeof res.isPublic === 'boolean') setIsPublicLobby(res.isPublic);
+                setActiveLobbyName(res.lobbyName || finalLobbyName);
                 if (Array.isArray(res.players)) setLobbyPlayers(res.players);
                 setJoinCodeInput("");
                 setErrorMessage("");
@@ -493,6 +500,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 clearConnectTimeout();
                 setInviteCode(data.roomCode);
                 if (typeof data.isPublic === 'boolean') setIsPublicLobby(data.isPublic);
+                if (data && data.lobbyName) setActiveLobbyName(data.lobbyName);
                 if (Array.isArray(data.players)) setLobbyPlayers(data.players);
                 setJoinCodeInput("");
                 setErrorMessage("");
@@ -504,6 +512,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             s.off('room_joined').on('room_joined', (data) => {
                 clearConnectTimeout();
                 if (data && data.roomCode) setInviteCode(data.roomCode);
+                if (data && data.lobbyName) setActiveLobbyName(data.lobbyName);
                 setErrorMessage("");
                 setView('waiting');
                 setIsConnecting(false);
@@ -912,7 +921,10 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                             {/* LINKE SPALTE: Lobby erstellen + Schnell-Join per Code */}
                             <div className="lg:col-span-5 flex flex-col gap-3.5">
                                 {/* Card 1: Neue Lobby erstellen */}
-                                <div className="rounded-2xl bg-gradient-to-b from-white/[0.06] to-black/35 border border-yellow-500/25 p-4 shadow-inner flex flex-col">
+                                <form
+                                    onSubmit={(e) => { e.preventDefault(); if (!isConnecting) handleCreateLobby(isPublicLobby); }}
+                                    className="rounded-2xl bg-gradient-to-b from-white/[0.06] to-black/35 border border-yellow-500/25 p-4 shadow-inner flex flex-col"
+                                >
                                     <div className="flex items-center justify-between gap-2 mb-3">
                                         <span className="text-[11px] font-black uppercase tracking-[0.18em] text-yellow-300/90">
                                             {lang === 'de' ? 'Neue Lobby' : 'New Lobby'}
@@ -928,7 +940,23 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
 
                                     {renderVisibilityToggle(false)}
 
-                                    <p className="text-[11px] text-gray-300/75 leading-relaxed mb-3.5 min-h-[30px]">
+                                    <div className="mb-3">
+                                        <label htmlFor="lobby-name-input" className="block text-[10px] font-bold uppercase tracking-[0.16em] text-gray-400 mb-1">
+                                            {lang === 'de' ? 'Lobby-Name (optional)' : 'Lobby Name (optional)'}
+                                        </label>
+                                        <input
+                                            id="lobby-name-input"
+                                            type="text"
+                                            maxLength={28}
+                                            autoComplete="off"
+                                            value={lobbyNameInput}
+                                            onChange={(e) => setLobbyNameInput(e.target.value)}
+                                            placeholder={lang === 'de' ? `Lobby von ${playerName || 'Host'}` : `Lobby by ${playerName || 'Host'}`}
+                                            className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/15 focus:border-yellow-400/75 text-white text-xs sm:text-sm font-semibold placeholder-white/30 focus:outline-none transition-all"
+                                        />
+                                    </div>
+
+                                    <p className="text-[11px] text-gray-300/75 leading-relaxed mb-3 min-h-[28px]">
                                         {isPublicLobby
                                             ? (lang === 'de'
                                                 ? 'Erscheint offen in der Server-Liste – jeder kann mit 1 Klick beitreten.'
@@ -939,8 +967,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                                     </p>
 
                                     <button
-                                        type="button"
-                                        onClick={() => handleCreateLobby(isPublicLobby)}
+                                        type="submit"
                                         disabled={isConnecting}
                                         className={`w-full py-3.5 px-4 rounded-xl font-black text-sm sm:text-base uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 ${isConnecting ? 'bg-yellow-700/60 text-yellow-100 cursor-wait border border-yellow-500/30' : 'btn-gold'}`}
                                     >
@@ -953,7 +980,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                                         )}
                                         <span>{T.hostBtn}</span>
                                     </button>
-                                </div>
+                                </form>
 
                                 {/* Card 2: Direkt mit Raum-Code beitreten */}
                                 <form
@@ -1164,7 +1191,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 {/* HOST LOBBY */}
                 {view === 'host' && (
                     <div className="animate-fade-in">
-                        <h2 className="text-sm font-black text-yellow-300/85 text-center mb-2.5 lg:mb-4 uppercase tracking-[0.18em]">{T.hostTitle}</h2>
+                        <h2 className="text-sm font-black text-yellow-300/90 text-center mb-2.5 lg:mb-4 uppercase tracking-[0.16em] truncate px-2">{activeLobbyName || T.hostTitle}</h2>
 
                         {errorMessage && (
                             <div className="bg-red-500/18 border border-red-400/50 text-red-200 p-2.5 rounded-xl text-xs text-center mb-3 font-bold animate-shake">
@@ -1268,6 +1295,11 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 {view === 'waiting' && (
                     <div className="flex flex-col w-full animate-fade-in">
                         <div className="flex flex-col items-center text-center mb-4">
+                            {activeLobbyName && (
+                                <h2 className="text-sm font-black text-yellow-300/90 uppercase tracking-[0.16em] mb-1.5 truncate max-w-full px-2">
+                                    {activeLobbyName}
+                                </h2>
+                            )}
                             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-500/12 border border-yellow-400/30 text-yellow-300 text-xs font-bold mb-1.5">
                                 <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse"></span>
                                 {T.waitingTitle}

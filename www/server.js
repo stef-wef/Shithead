@@ -46,7 +46,7 @@ function getPublicRoomList() {
       id: isPublic ? code : `priv_${code.charCodeAt(0)}_${room.createdAt || 0}`,
       roomCode: isPublic ? code : null,
       hostName: host ? host.name : 'Host',
-      lobbyName: room.lobbyName || `${host ? host.name : 'Host'}`,
+      lobbyName: room.lobbyName || `Lobby by ${host ? host.name : 'Host'}`,
       playerCount: lobbyPlayersCount,
       maxPlayers: MAX_PLAYERS,
       isPublic,
@@ -289,7 +289,7 @@ io.on('connection', (socket) => {
     }
 
     const safeName = sanitizePlayerName(playerName, 'Host');
-    const cleanLobbyName = String(lobbyName || '').trim().slice(0, 28) || safeName;
+    const cleanLobbyName = String(lobbyName || '').trim().slice(0, 28) || `Lobby by ${safeName}`;
     const newRoom = {
       hostId: socket.id,
       phase: 'lobby',
@@ -312,9 +312,9 @@ io.on('connection', (socket) => {
     socket.join(roomCode);
 
     const lobbyPlayers = getLobbyPlayers(newRoom);
-    socket.emit('room_created', { roomCode, isPublic: newRoom.isPublic, players: lobbyPlayers });
+    socket.emit('room_created', { roomCode, isPublic: newRoom.isPublic, lobbyName: newRoom.lobbyName, players: lobbyPlayers });
     if (typeof ack === 'function') {
-      ack({ ok: true, roomCode, isPublic: newRoom.isPublic, players: lobbyPlayers });
+      ack({ ok: true, roomCode, isPublic: newRoom.isPublic, lobbyName: newRoom.lobbyName, players: lobbyPlayers });
     }
     emitRoomStateToLobby(roomCode, newRoom);
   });
@@ -351,7 +351,7 @@ io.on('connection', (socket) => {
     });
     socket.join(code);
 
-    socket.emit('room_joined', { roomCode: code });
+    socket.emit('room_joined', { roomCode: code, lobbyName: room.lobbyName });
     emitRoomStateToLobby(code, room);
   });
 
