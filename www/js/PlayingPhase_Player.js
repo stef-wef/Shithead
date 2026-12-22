@@ -34,7 +34,7 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                     }
                     
                     return (
-                    <div key={`td-${i}`} className={`relative w-[4.5rem] h-[6.5rem] sm:w-[5.5rem] sm:h-[8rem] md:w-20 md:h-32 lg:w-[6.2rem] lg:h-[8.9rem] xl:w-[6.8rem] xl:h-[9.8rem] 2xl:w-[7.5rem] 2xl:h-[10.8rem] shrink-0 ${isInvalid ? 'animate-shake' : ''}`}>
+                    <div key={`td-${i}`} className={`relative w-[4.5rem] h-[6.5rem] sm:w-[5.5rem] sm:h-[8rem] md:w-[5.8rem] md:h-[8.4rem] lg:w-[6.2rem] lg:h-[8.9rem] xl:w-[6.8rem] xl:h-[9.8rem] 2xl:w-[7.5rem] 2xl:h-[10.8rem] shrink-0 ${isInvalid ? 'animate-shake' : ''}`}>
                         
                         {card && (
                             <div className={`absolute top-0 left-0 w-full h-full z-20 transition-all duration-300 ease-out origin-bottom ${isFaceDownActive && !selectedCards.some(c => c.id === card.id) ? 'hover:-translate-y-4 sm:hover:-translate-y-8 hover:scale-105 hover:z-50 cursor-pointer drop-shadow-[0_0_20px_rgba(250,204,21,0.8)]' : ''}`}>

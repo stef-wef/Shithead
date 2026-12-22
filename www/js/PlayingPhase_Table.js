@@ -58,7 +58,7 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
                                 const effTop = window.getEffectiveTopCard(playPile);
                                 const isRed = effTop && (effTop.suit === 'Hearts' || effTop.suit === 'Diamonds');
                                 underCardIndicator = (
-                                    <div className="absolute top-1 right-1 bg-black/95 border border-yellow-500/80 rounded-full px-2 py-1 flex items-center justify-center shadow-[0_0_15px_rgba(250,204,21,0.6)] z-30 backdrop-blur-sm animate-pop">
+                                    <div className="absolute bottom-1 left-1 bg-black/95 border border-yellow-500/80 rounded-full px-2 py-1 flex items-center justify-center shadow-[0_0_15px_rgba(250,204,21,0.6)] z-30 backdrop-blur-sm animate-pop">
                                         {effTop ? <span className={`text-sm sm:text-base font-black leading-none drop-shadow-md ${isRed ? 'text-red-500' : 'text-gray-100'}`}>{effTop.rank === 'Joker' ? effTop.jokerValue : effTop.rank}</span> : <span className="text-sm sm:text-base font-black text-green-400 leading-none">Ø</span>}
                                     </div>
                                 );
@@ -100,7 +100,7 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
             </div>
         </div>
 
-        <div className={`portrait:mt-11 landscape:absolute landscape:left-full landscape:top-1/2 landscape:-translate-y-1/2 landscape:ml-6 w-max flex flex-col items-center gap-1.5 pointer-events-none transition-all duration-300 ${isMyTurn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>
+        <div className={`mt-10 xl:mt-0 xl:absolute xl:left-full xl:top-1/2 xl:-translate-y-1/2 xl:ml-6 w-max flex flex-col items-center gap-1.5 pointer-events-none transition-all duration-300 ${isMyTurn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>
             <div className="bg-gradient-to-r from-yellow-600/90 via-yellow-500/90 to-yellow-600/90 border border-yellow-300 text-black px-5 sm:px-6 py-1.5 sm:py-2 rounded-full font-black text-xs sm:text-sm tracking-[0.18em] shadow-[0_0_20px_rgba(250,204,21,0.6)] animate-pulse whitespace-nowrap">
                 {lang === 'de' ? 'DEIN ZUG' : 'YOUR TURN'}
             </div>

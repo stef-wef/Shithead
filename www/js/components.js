@@ -17,43 +17,50 @@ const useJokerStyle = () => {
 
 const JOKER_ARTWORK_STYLES = ['balatro', 'cosmic', 'neon'];
 
-const JokerFaceSVG = ({ className, variant }) => {
+const JokerFaceSVG = ({ className = "w-full h-full", variant }) => {
   const jokerStyle = useJokerStyle();
   const safeVariant = [0, 1, 2].includes(variant) ? variant : 0;
+  const [imgFailed, setImgFailed] = React.useState(false);
+  const uid = React.useId().replace(/:/g, '');
+
+  React.useEffect(() => {
+    setImgFailed(false);
+  }, [jokerStyle, safeVariant]);
 
   if (USE_PNG_JOKERS) {
     return <img src={`joker_${safeVariant}.png`} alt={`Joker ${safeVariant}`} className={`${className} object-contain drop-shadow-2xl`} />;
   }
 
-  if (JOKER_ARTWORK_STYLES.includes(jokerStyle)) {
+  if (JOKER_ARTWORK_STYLES.includes(jokerStyle) && !imgFailed) {
     return (
       <img
         src={`images/joker_${jokerStyle}_${safeVariant}.jpg`}
         alt={`Joker ${jokerStyle} ${safeVariant}`}
-        className="w-full h-full object-cover pointer-events-none select-none"
+        className={`${className} object-cover pointer-events-none select-none`}
+        style={jokerStyle === 'balatro' ? { imageRendering: 'pixelated' } : undefined}
+        onError={() => setImgFailed(true)}
         draggable={false}
       />
     );
   }
 
-  // Origami (unverändert)
-
+  // Origami (unverändert, mit eindeutigen Gradient-IDs für Safari/WebKit)
   if (safeVariant === 0) {
         return (
           <svg viewBox="0 0 100 100" fill="none" className={className} style={{ filter: 'drop-shadow(2px 5px 4px rgba(0,0,0,0.3))' }}>
             <defs>
-                <linearGradient id="cr1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#ffffff"/><stop offset="100%" stopColor="#cbd5e1"/></linearGradient>
-                <linearGradient id="cr2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#f8fafc"/><stop offset="100%" stopColor="#94a3b8"/></linearGradient>
-                <linearGradient id="cr3" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#e2e8f0"/><stop offset="100%" stopColor="#64748b"/></linearGradient>
-                <linearGradient id="crGold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#fef08a"/><stop offset="100%" stopColor="#b45309"/></linearGradient>
+                <linearGradient id={`cr1_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#ffffff"/><stop offset="100%" stopColor="#cbd5e1"/></linearGradient>
+                <linearGradient id={`cr2_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#f8fafc"/><stop offset="100%" stopColor="#94a3b8"/></linearGradient>
+                <linearGradient id={`cr3_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#e2e8f0"/><stop offset="100%" stopColor="#64748b"/></linearGradient>
+                <linearGradient id={`crG_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#fef08a"/><stop offset="100%" stopColor="#b45309"/></linearGradient>
             </defs>
-            <polygon points="45,45 85,25 60,50" fill="url(#cr3)" stroke="#475569" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="50,55 15,75 40,60" fill="url(#cr2)" stroke="#475569" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="40,60 50,55 65,65 50,75" fill="url(#cr1)" stroke="#475569" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="50,55 10,20 40,60" fill="url(#cr1)" stroke="#475569" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="50,55 40,60 50,85" fill="url(#cr3)" stroke="#475569" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="60,50 80,15 65,65" fill="url(#cr2)" stroke="#475569" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="80,15 95,20 75,25" fill="url(#crGold)" stroke="#475569" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="45,45 85,25 60,50" fill={`url(#cr3_${uid})`} stroke="#475569" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,55 15,75 40,60" fill={`url(#cr2_${uid})`} stroke="#475569" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="40,60 50,55 65,65 50,75" fill={`url(#cr1_${uid})`} stroke="#475569" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,55 10,20 40,60" fill={`url(#cr1_${uid})`} stroke="#475569" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,55 40,60 50,85" fill={`url(#cr3_${uid})`} stroke="#475569" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="60,50 80,15 65,65" fill={`url(#cr2_${uid})`} stroke="#475569" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="80,15 95,20 75,25" fill={`url(#crG_${uid})`} stroke="#475569" strokeWidth="0.5" strokeLinejoin="round"/>
           </svg>
         );
       }
@@ -61,18 +68,18 @@ const JokerFaceSVG = ({ className, variant }) => {
         return (
           <svg viewBox="0 0 100 100" fill="none" className={className} style={{ filter: 'drop-shadow(2px 5px 4px rgba(0,0,0,0.3))' }}>
             <defs>
-                <linearGradient id="fx1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#f97316"/><stop offset="100%" stopColor="#9a3412"/></linearGradient>
-                <linearGradient id="fx2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#fb923c"/><stop offset="100%" stopColor="#c2410c"/></linearGradient>
-                <linearGradient id="fx3" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#fffedd"/><stop offset="100%" stopColor="#d1d5db"/></linearGradient>
-                <linearGradient id="fx4" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#fdba74"/><stop offset="100%" stopColor="#ea580c"/></linearGradient>
+                <linearGradient id={`fx1_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#f97316"/><stop offset="100%" stopColor="#9a3412"/></linearGradient>
+                <linearGradient id={`fx2_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#fb923c"/><stop offset="100%" stopColor="#c2410c"/></linearGradient>
+                <linearGradient id={`fx3_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#fffedd"/><stop offset="100%" stopColor="#d1d5db"/></linearGradient>
+                <linearGradient id={`fx4_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#fdba74"/><stop offset="100%" stopColor="#ea580c"/></linearGradient>
             </defs>
-            <polygon points="50,50 20,10 35,40" fill="url(#fx1)" stroke="#431407" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="35,40 20,10 40,25" fill="url(#fx3)" stroke="#431407" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="50,50 80,10 65,40" fill="url(#fx2)" stroke="#431407" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="65,40 80,10 60,25" fill="url(#fx3)" stroke="#431407" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="50,50 35,40 65,40" fill="url(#fx4)" stroke="#431407" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="50,50 35,40 10,55 50,90" fill="url(#fx3)" stroke="#431407" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="50,50 65,40 90,55 50,90" fill="url(#fx1)" stroke="#431407" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,50 20,10 35,40" fill={`url(#fx1_${uid})`} stroke="#431407" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="35,40 20,10 40,25" fill={`url(#fx3_${uid})`} stroke="#431407" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,50 80,10 65,40" fill={`url(#fx2_${uid})`} stroke="#431407" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="65,40 80,10 60,25" fill={`url(#fx3_${uid})`} stroke="#431407" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,50 35,40 65,40" fill={`url(#fx4_${uid})`} stroke="#431407" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,50 35,40 10,55 50,90" fill={`url(#fx3_${uid})`} stroke="#431407" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,50 65,40 90,55 50,90" fill={`url(#fx1_${uid})`} stroke="#431407" strokeWidth="0.5" strokeLinejoin="round"/>
             <polygon points="50,90 43,78 57,78" fill="#1c1917" stroke="#000" strokeWidth="0.5" strokeLinejoin="round"/>
           </svg>
         );
@@ -80,19 +87,19 @@ const JokerFaceSVG = ({ className, variant }) => {
     return (
         <svg viewBox="0 0 100 100" fill="none" className={className} style={{ filter: 'drop-shadow(2px 5px 4px rgba(0,0,0,0.3))' }}>
             <defs>
-                <linearGradient id="lt1" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stopColor="#fbcfe8"/><stop offset="100%" stopColor="#be185d"/></linearGradient>
-                <linearGradient id="lt2" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stopColor="#f472b6"/><stop offset="100%" stopColor="#9d174d"/></linearGradient>
-                <linearGradient id="lt3" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stopColor="#fdf2f8"/><stop offset="100%" stopColor="#db2777"/></linearGradient>
-                <linearGradient id="ltGold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#fef08a"/><stop offset="100%" stopColor="#ca8a04"/></linearGradient>
+                <linearGradient id={`lt1_${uid}`} x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stopColor="#fbcfe8"/><stop offset="100%" stopColor="#be185d"/></linearGradient>
+                <linearGradient id={`lt2_${uid}`} x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stopColor="#f472b6"/><stop offset="100%" stopColor="#9d174d"/></linearGradient>
+                <linearGradient id={`lt3_${uid}`} x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stopColor="#fdf2f8"/><stop offset="100%" stopColor="#db2777"/></linearGradient>
+                <linearGradient id={`ltG_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#fef08a"/><stop offset="100%" stopColor="#ca8a04"/></linearGradient>
             </defs>
-            <polygon points="50,65 15,30 35,65" fill="url(#lt2)" stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="50,65 85,30 65,65" fill="url(#lt1)" stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="50,75 5,55 40,75" fill="url(#lt1)" stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="50,75 95,55 60,75" fill="url(#lt3)" stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="50,85 35,15 50,70" fill="url(#lt3)" stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="50,85 65,15 50,70" fill="url(#lt2)" stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="50,85 40,75 50,95" fill="url(#ltGold)" stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
-            <polygon points="50,85 60,75 50,95" fill="url(#ltGold)" stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,65 15,30 35,65" fill={`url(#lt2_${uid})`} stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,65 85,30 65,65" fill={`url(#lt1_${uid})`} stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,75 5,55 40,75" fill={`url(#lt1_${uid})`} stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,75 95,55 60,75" fill={`url(#lt3_${uid})`} stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,85 35,15 50,70" fill={`url(#lt3_${uid})`} stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,85 65,15 50,70" fill={`url(#lt2_${uid})`} stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,85 40,75 50,95" fill={`url(#ltG_${uid})`} stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
+            <polygon points="50,85 60,75 50,95" fill={`url(#ltG_${uid})`} stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
         </svg>
     );
 };
@@ -111,7 +118,7 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
     ? (isTen ? 'text-[0.95rem] sm:text-[1.25rem] xl:text-[1.45rem]' : 'text-[1.1rem] sm:text-2xl xl:text-[1.7rem]')
     : (isTen ? 'text-[1.3rem] sm:text-[1.95rem] lg:text-[2.2rem] xl:text-[2.45rem] 2xl:text-[2.7rem]' : 'text-2xl sm:text-4xl lg:text-[2.65rem] xl:text-[2.95rem] 2xl:text-[3.25rem]');
   const suitText = small ? 'text-sm sm:text-xl xl:text-2xl' : 'text-xl sm:text-3xl lg:text-4xl 2xl:text-[2.6rem]';
-  const jokerRankText = small ? 'text-sm sm:text-xl xl:text-2xl' : 'text-xl sm:text-3xl lg:text-4xl';
+  const jokerRankText = small ? 'text-xs sm:text-lg xl:text-xl' : 'text-lg sm:text-2xl lg:text-3xl';
   const watermarkText = small ? 'text-[1.75rem] sm:text-[2.25rem] xl:text-[2.8rem]' : 'text-[3rem] sm:text-[4.5rem] lg:text-[5.5rem] 2xl:text-[6.5rem]';
 
   const handleClick = (e) => {
@@ -176,20 +183,23 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
 
   if (isJoker) {
       if (jokerStyle === 'balatro') {
-          textColClass = "text-white";
-          jFontClass = "font-black tracking-tight drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]";
-          jFontStyle = { fontFamily: "'Inter', sans-serif" };
-          bgClass = "bg-slate-950 border-amber-300/75 shadow-[inset_0_0_20px_rgba(250,204,21,0.25)]";
+          const isDarkBalatro = card.variant === 1;
+          textColClass = isDarkBalatro ? "text-amber-300" : "text-slate-900";
+          jFontClass = "font-black tracking-tight px-1 rounded bg-black/0";
+          jFontStyle = isDarkBalatro
+              ? { fontFamily: "'Inter', sans-serif", textShadow: '0 1px 4px rgba(0,0,0,0.9)' }
+              : { fontFamily: "'Inter', sans-serif", textShadow: '0 1px 2px rgba(255,250,240,0.95)' };
+          bgClass = isDarkBalatro ? "bg-[#1a3a45] border-amber-300/80" : "bg-[#f6efe2] border-amber-700/50";
       } else if (jokerStyle === 'cosmic') {
-          textColClass = "text-yellow-100";
-          jFontClass = "font-black drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]";
-          jFontStyle = { fontFamily: "'Inter', sans-serif", textShadow: '0 0 10px rgba(254,240,138,0.85)' };
-          bgClass = "bg-slate-950 border-amber-400/75 shadow-[inset_0_0_20px_rgba(249,115,22,0.25)]";
+          textColClass = "text-[#efe3c6]";
+          jFontClass = "font-black tracking-tight";
+          jFontStyle = { fontFamily: "'Georgia', serif", textShadow: '0 1px 6px rgba(0,0,0,0.95)' };
+          bgClass = "bg-[#182236] border-[#d5b26e]/75";
       } else if (jokerStyle === 'neon') {
-          textColClass = "text-cyan-200";
-          jFontClass = "font-black drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]";
-          jFontStyle = { fontFamily: "'Inter', sans-serif", textShadow: '0 0 10px rgba(34,211,238,0.9)' };
-          bgClass = "bg-slate-950 border-cyan-400/80 shadow-[inset_0_0_20px_rgba(34,211,238,0.28)]";
+          textColClass = "text-cyan-300";
+          jFontClass = "font-black tracking-tight";
+          jFontStyle = { fontFamily: "'Inter', sans-serif", textShadow: '0 1px 6px rgba(0,0,0,0.95)' };
+          bgClass = "bg-[#0e1117] border-cyan-400/75";
       } else {
           bgClass = "bg-origami-joker text-gray-800";
       }
@@ -201,13 +211,8 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
       </div>
   );
 
-  // Dezenter innerer Rahmen für digitale Joker-Sets
-  const jokerInnerFrame = isArtworkJoker && (
-      <>
-          <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45 pointer-events-none z-[5]"></div>
-          <div className={`absolute inset-1 sm:inset-1.5 rounded-lg border pointer-events-none z-[6] ${jokerStyle === 'neon' ? 'border-cyan-300/35' : 'border-yellow-200/30'}`}></div>
-      </>
-  );
+  // Unsere neuen Balatro/Kosmos/Neon-Artworks haben bereits feine Designer-Rahmen -> kein dunkler Schleier nötig
+  const jokerInnerFrame = null;
 
   const cornerWidthClass = small
     ? (isTen ? 'w-6 sm:w-8' : 'w-5 sm:w-6')

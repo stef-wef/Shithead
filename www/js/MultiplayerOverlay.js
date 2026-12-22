@@ -537,10 +537,19 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         };
     }, [isLocalFile]);
 
+    const [isStarting, setIsStarting] = useState(false);
+
+    useEffect(() => {
+        if (view !== 'host') setIsStarting(false);
+    }, [view]);
+
     const handleStartGame = () => {
+        if (isStarting) return;
+        setIsStarting(true);
         setErrorMessage("");
         if (window.gameSocket && !isLocalFile && window.gameSocket.connected) {
             window.gameSocket.emit('start_game', { roomCode: inviteCode });
+            setTimeout(() => setIsStarting(false), 3000);
         } else {
             if (onStartGame) onStartGame(lobbyPlayers, inviteCode || 'LOKAL');
             else onClose();
@@ -548,6 +557,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
     };
 
     const handleLeaveLobby = () => {
+        setIsStarting(false);
         if (window.gameSocket && !isLocalFile) {
             window.gameSocket.emit('leave_lobby');
         }
@@ -557,6 +567,17 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         setErrorMessage("");
         setView('select');
     };
+
+    const handleCloseOverlay = () => {
+        if (view === 'host' || view === 'waiting') handleLeaveLobby();
+        onClose();
+    };
+
+    useEffect(() => {
+        const onKey = (e) => { if (e.key === 'Escape') handleCloseOverlay(); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [view]);
 
     const isTouchOrMobile = typeof navigator !== 'undefined' && (
         /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
@@ -677,18 +698,15 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
     const missingPlayers = Math.max(0, 2 - lobbyPlayers.length);
 
     return (
-        <div className="fixed inset-0 modal-backdrop-blur z-[9999] flex items-center justify-center p-3 sm:p-4">
+        <div className="fixed inset-0 modal-backdrop-blur z-[9999] flex items-center justify-center p-2.5 sm:p-4" onClick={handleCloseOverlay}>
 
-            <div className="modal-velvet p-5 sm:p-6 rounded-[1.75rem] max-w-md w-full max-h-[92dvh] overflow-y-auto custom-scrollbar relative animate-pop">
+            <div className="modal-velvet p-4 sm:p-6 rounded-[1.5rem] sm:rounded-[1.75rem] max-w-md w-full max-h-[92dvh] flex flex-col overflow-hidden relative animate-pop" onClick={e => e.stopPropagation()}>
 
-                {/* Schliessen */}
+                {/* Schliessen (immer oben rechts fixiert) */}
                 <button
-                    onClick={() => {
-                        if (view === 'host' || view === 'waiting') handleLeaveLobby();
-                        onClose();
-                    }}
-                    aria-label="Schließen"
-                    className="absolute top-4 right-4 z-20 w-8 h-8 flex items-center justify-center bg-white/5 border border-white/15 rounded-full text-gray-300 hover:text-white hover:bg-red-500/80 hover:border-red-400 transition-all active:scale-90"
+                    onClick={handleCloseOverlay}
+                    aria-label={lang === 'en' ? 'Close' : 'Schließen'}
+                    className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 w-8 h-8 flex items-center justify-center bg-white/5 border border-white/15 rounded-full text-gray-300 hover:text-white hover:bg-red-500/80 hover:border-red-400 transition-all active:scale-90"
                 >
                     <svg className="w-4 h-4 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                         <line x1="6" y1="6" x2="18" y2="18" strokeLinecap="round" />
@@ -696,27 +714,32 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     </svg>
                 </button>
 
-                {/* Live Server-Status Pill */}
-                <div className="flex items-center justify-center mb-2">
-                    <button
-                        type="button"
-                        onClick={checkServerStatus}
-                        title={serverRooms !== null ? T.roomsActive(serverRooms) : statusBadgeConfig.label}
-                        className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/40 border border-white/10 hover:border-white/25 transition-all text-[11px] font-bold"
-                    >
-                        <span className={`w-2 h-2 rounded-full ${statusBadgeConfig.dot}`}></span>
-                        <span className={statusBadgeConfig.text}>{statusBadgeConfig.label}</span>
-                        {serverStatus === 'online' && serverRooms !== null && serverRooms > 0 && (
-                            <span className="text-gray-400 border-l border-white/15 pl-2 text-[10px]">
-                                {T.roomsActive(serverRooms)}
-                            </span>
-                        )}
-                    </button>
+                {/* Fixierter Header: Live Server-Status Pill + Titel */}
+                <div className="shrink-0">
+                    <div className="flex items-center justify-center mb-1.5">
+                        <button
+                            type="button"
+                            onClick={checkServerStatus}
+                            title={serverRooms !== null ? T.roomsActive(serverRooms) : statusBadgeConfig.label}
+                            className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/40 border border-white/10 hover:border-white/25 transition-all text-[11px] font-bold"
+                        >
+                            <span className={`w-2 h-2 rounded-full ${statusBadgeConfig.dot}`}></span>
+                            <span className={statusBadgeConfig.text}>{statusBadgeConfig.label}</span>
+                            {serverStatus === 'online' && serverRooms !== null && serverRooms > 0 && (
+                                <span className="text-gray-400 border-l border-white/15 pl-2 text-[10px]">
+                                    {T.roomsActive(serverRooms)}
+                                </span>
+                            )}
+                        </button>
+                    </div>
+
+                    <h1 className="text-xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 to-yellow-500 mb-3 sm:mb-4 text-center uppercase tracking-tight">
+                        {T.title}
+                    </h1>
                 </div>
 
-                <h1 className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 to-yellow-500 mb-4 text-center uppercase tracking-tight">
-                    {T.title}
-                </h1>
+                {/* Scrollbarer Mittelbereich */}
+                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-0.5">
 
                 {/* MODUS WÄHLEN */}
                 {view === 'select' && (
@@ -787,7 +810,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 {/* HOST LOBBY */}
                 {view === 'host' && (
                     <div className="animate-fade-in">
-                        <h2 className="text-sm font-black text-yellow-300/85 text-center mb-3 uppercase tracking-[0.18em]">{T.hostTitle}</h2>
+                        <h2 className="text-sm font-black text-yellow-300/85 text-center mb-2.5 uppercase tracking-[0.18em]">{T.hostTitle}</h2>
 
                         {errorMessage && (
                             <div className="bg-red-500/18 border border-red-400/50 text-red-200 p-2.5 rounded-xl text-xs text-center mb-3 font-bold animate-shake">
@@ -797,7 +820,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
 
                         {renderInviteCard()}
 
-                        <div className="mb-4">
+                        <div className="mb-3">
                             <h3 className="text-gray-300/80 text-[11px] font-bold uppercase tracking-widest mb-2 flex items-center justify-between">
                                 <span>{T.players} ({lobbyPlayers.length}/{MAX_PLAYERS})</span>
                                 {lobbyPlayers.length === MAX_PLAYERS && (
@@ -809,15 +832,17 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
 
                         <button
                             onClick={handleStartGame}
-                            disabled={lobbyPlayers.length < 2 && inviteCode !== "LOKAL"}
-                            className={`w-full py-3.5 sm:py-4 font-black rounded-xl text-base sm:text-lg uppercase tracking-wider transition-all ${lobbyPlayers.length >= 2 || inviteCode === "LOKAL" ? 'btn-emerald' : 'bg-white/[0.06] text-gray-400 border border-white/10 cursor-not-allowed'}`}
+                            disabled={isStarting || (lobbyPlayers.length < 2 && inviteCode !== "LOKAL")}
+                            className={`w-full py-3 sm:py-3.5 font-black rounded-xl text-sm sm:text-base uppercase tracking-wider transition-all ${!isStarting && (lobbyPlayers.length >= 2 || inviteCode === "LOKAL") ? 'btn-emerald' : 'bg-white/[0.06] text-gray-400 border border-white/10 cursor-not-allowed'}`}
                         >
-                            {lobbyPlayers.length >= 2 || inviteCode === "LOKAL"
-                                ? T.startBtn
-                                : (missingPlayers === 1 ? T.needMoreOne : T.needMoreMany(missingPlayers))}
+                            {isStarting
+                                ? (lang === 'de' ? 'Startet...' : 'Starting...')
+                                : (lobbyPlayers.length >= 2 || inviteCode === "LOKAL"
+                                    ? T.startBtn
+                                    : (missingPlayers === 1 ? T.needMoreOne : T.needMoreMany(missingPlayers)))}
                         </button>
 
-                        <button onClick={handleLeaveLobby} className="btn-back-elegant w-full mt-3 justify-center text-xs py-2.5">
+                        <button onClick={handleLeaveLobby} className="btn-back-elegant w-full mt-2.5 justify-center text-xs py-2">
                             <span className="text-base leading-none">←</span> {T.back}
                         </button>
                     </div>
@@ -939,6 +964,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                         </button>
                     </div>
                 )}
+                </div>
             </div>
         </div>
     );

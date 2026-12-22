@@ -266,6 +266,19 @@ const AppContent = () => {
         }
     }, [gameState.isOnline, lang]);
 
+    const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1024);
+    useEffect(() => {
+        const mq = window.matchMedia('(min-width: 1024px)');
+        const onChange = (e) => setIsDesktop(e.matches);
+        setIsDesktop(mq.matches);
+        if (mq.addEventListener) mq.addEventListener('change', onChange);
+        else mq.addListener(onChange);
+        return () => {
+            if (mq.removeEventListener) mq.removeEventListener('change', onChange);
+            else mq.removeListener(onChange);
+        };
+    }, []);
+
     const handleNameSubmit = (e) => {
         if (e && e.preventDefault) e.preventDefault();
         const trimmed = playerName.trim();
@@ -407,8 +420,8 @@ const AppContent = () => {
         currentView = (
             <div className="bg-game flex flex-col items-center justify-center h-[100dvh] w-full p-4 z-50 relative overflow-hidden">
                 <div className="modal-velvet rounded-[2rem] px-10 py-10 sm:px-14 sm:py-12 flex flex-col items-center text-center animate-pop max-w-sm w-full">
-                    <div className="mb-5 animate-gentle-bob">
-                        <JokerFaceSVG className="w-20 h-20 sm:w-24 sm:h-24" variant={0} />
+                    <div className="mb-5 animate-gentle-bob w-16 h-24 sm:w-20 sm:h-28 rounded-xl overflow-hidden shadow-xl flex items-center justify-center">
+                        <JokerFaceSVG className="w-full h-full object-cover rounded-xl" variant={0} />
                     </div>
                     <h2 className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-500 tracking-[0.18em] uppercase">
                         {window.TRANSLATIONS[lang].loading}
@@ -650,7 +663,8 @@ const AppContent = () => {
                 {showRulesModal && <window.RulesModalBox setShowRulesModal={setShowRulesModal} lang={lang} />}
 
                 {/* ================= DESKTOP TITLE SCREEN ================= */}
-                <div className="hidden lg:flex w-full h-full relative z-20 title-spotlight">
+                {isDesktop ? (
+                <div className="flex w-full h-full relative z-20 title-spotlight">
                     {/* Dezente Tiefen-Karten ganz am rechten Rand */}
                     <div className="absolute -right-8 top-[12%] opacity-[0.16] rotate-[-22deg] pointer-events-none select-none scale-90">
                         <Card card={{ id: 'amb_1' }} hidden={true} disabled={true} />
@@ -777,7 +791,7 @@ const AppContent = () => {
                                     )}
                                 </div>
                             ) : (
-                                <div className="modal-velvet rounded-[1.75rem] p-6 animate-pop">
+                                <div className="modal-velvet rounded-[1.75rem] p-5 xl:p-6 max-h-[88dvh] overflow-y-auto custom-scrollbar animate-pop">
                                     {renderOfflineConfig(false)}
                                 </div>
                             )}
@@ -839,12 +853,12 @@ const AppContent = () => {
                     {/* Version unten rechts (wie in Skizze) */}
                     <div className="absolute text-white/35 text-xs font-semibold tracking-wider z-30 pointer-events-none select-none"
                          style={{ bottom: 'max(20px, env(safe-area-inset-bottom, 20px))', right: 'max(24px, env(safe-area-inset-right, 24px))' }}>
-                        {window.APP_VERSION || "v2.4.0"}
+                        {window.APP_VERSION || "v2.5.0"}
                     </div>
                 </div>
-
-                {/* ================= MOBILE PORTRAIT / COMPACT MENU (< lg) ================= */}
-                <div className="flex lg:hidden flex-col items-center justify-center w-full h-full p-3 sm:p-4 relative">
+                ) : (
+                /* ================= MOBILE PORTRAIT / COMPACT MENU (< lg) ================= */
+                <div className="flex flex-col items-center justify-center w-full h-full p-3 sm:p-4 relative">
                     <div className="absolute z-[999] pointer-events-auto flex items-center gap-2" style={{ top: 'max(14px, env(safe-area-inset-top, 14px))', right: 'max(14px, env(safe-area-inset-right, 14px))' }}>
                         <button
                             onClick={() => setShowRulesModal(true)}
@@ -937,27 +951,30 @@ const AppContent = () => {
 
                     <div className="absolute text-white/35 text-[11px] font-semibold tracking-wider z-30 pointer-events-none select-none"
                          style={{ bottom: 'max(12px, env(safe-area-inset-bottom, 12px))', left: 'max(16px, env(safe-area-inset-left, 16px))' }}>
-                        {window.APP_VERSION || "v2.3.0"}
+                        {window.APP_VERSION || "v2.5.0"}
                     </div>
                 </div>
+                )}
             </div>
         );
     } else if (gameState.phase === 'finished') {
         const sortedPlayers = [...gameState.players].sort((a, b) => (a.finishedRank || 99) - (b.finishedRank || 99));
 
         currentView = (
-            <div className="bg-finished flex flex-col items-center justify-center h-[100dvh] w-full p-4 z-10 font-sans overflow-hidden">
-                <div className="modal-velvet p-6 sm:p-10 rounded-[2rem] max-w-md w-full text-center relative overflow-hidden animate-pop max-h-[92dvh] overflow-y-auto custom-scrollbar">
+            <div className="bg-finished flex flex-col items-center justify-center h-[100dvh] w-full p-3 sm:p-4 z-10 font-sans overflow-hidden">
+                <div className="modal-velvet p-5 sm:p-8 rounded-[1.75rem] max-w-md w-full text-center relative animate-pop max-h-[92dvh] flex flex-col overflow-hidden">
 
-                    <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-yellow-500/15 border border-yellow-400/40 mb-3 shadow-[0_0_26px_rgba(250,204,21,0.28)]">
-                        <span className="text-3xl leading-none">🏆</span>
+                    <div className="shrink-0">
+                        <div className="inline-flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-yellow-500/15 border border-yellow-400/40 mb-2.5 shadow-[0_0_26px_rgba(250,204,21,0.28)]">
+                            <span className="text-2xl sm:text-3xl leading-none">🏆</span>
+                        </div>
+
+                        <h2 className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 to-yellow-500 mb-4 sm:mb-5 drop-shadow-md uppercase tracking-tight">
+                            {window.TRANSLATIONS[lang].finishedTitle}
+                        </h2>
                     </div>
 
-                    <h2 className="text-3xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 to-yellow-500 mb-6 drop-shadow-md uppercase tracking-tight">
-                        {window.TRANSLATIONS[lang].finishedTitle}
-                    </h2>
-
-                    <div className="space-y-2.5 mb-7 text-sm sm:text-base relative z-10">
+                    <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-2 mb-4 text-sm sm:text-base relative z-10 pr-0.5">
                         {sortedPlayers.map((p, index) => {
                             const isShithead = !p.finishedRank;
                             const isFirst = index === 0 && !isShithead;
@@ -1005,7 +1022,7 @@ const AppContent = () => {
                         })}
                     </div>
 
-                    <div className="flex flex-col gap-3">
+                    <div className="flex flex-col gap-2.5 pt-2.5 border-t border-white/10 shrink-0">
                         <button onClick={() => {
                             if (gameState.isOnline && gameState.roomCode) {
                                 setRejoinRoomCode(gameState.roomCode);
@@ -1014,7 +1031,7 @@ const AppContent = () => {
                             } else {
                                 startOfflineGame();
                             }
-                        }} className="btn-gold px-6 py-4 font-black rounded-xl text-base sm:text-lg w-full uppercase tracking-wider">
+                        }} className="btn-gold px-6 py-3 sm:py-3.5 font-black rounded-xl text-sm sm:text-base w-full uppercase tracking-wider">
                             {gameState.isOnline
                                 ? (lang === 'de' ? 'Nochmal spielen (Lobby)' : 'Play Again (Lobby)')
                                 : window.TRANSLATIONS[lang].newGame}
@@ -1025,7 +1042,7 @@ const AppContent = () => {
                             setRejoinRoomCode(null);
                             setShowMultiplayer(false);
                             setGameState(prev => ({ ...prev, phase: 'menu', isOnline: false, roomCode: null }));
-                        }} className="btn-back-elegant w-full justify-center py-3 text-xs sm:text-sm">
+                        }} className="btn-back-elegant w-full justify-center py-2.5 text-xs sm:text-sm">
                             {gameState.isOnline
                                 ? (lang === 'de' ? 'Lobby verlassen' : 'Leave Lobby')
                                 : window.TRANSLATIONS[lang].backToMenu}

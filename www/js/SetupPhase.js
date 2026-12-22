@@ -91,7 +91,7 @@ const SetupPhase = ({ gameState, setGameState }) => {
         return (
             <div className="bg-game flex flex-col items-center justify-center h-[100dvh] w-full text-white p-4">
                 <div className="modal-velvet rounded-[2rem] px-10 py-10 flex flex-col items-center text-center animate-pop">
-                    <div className="mb-4 animate-gentle-bob"><JokerFaceSVG className="w-16 h-16" variant={0} /></div>
+                    <div className="mb-4 animate-gentle-bob w-16 h-24 rounded-xl overflow-hidden flex items-center justify-center"><JokerFaceSVG className="w-full h-full object-cover rounded-xl" variant={0} /></div>
                     <p className="text-yellow-300 font-black uppercase tracking-widest text-sm">{window.TRANSLATIONS[lang].loading}...</p>
                 </div>
             </div>
@@ -143,7 +143,7 @@ const SetupPhase = ({ gameState, setGameState }) => {
         <div className="fixed inset-0 flex flex-col items-center justify-center p-3 sm:p-4 modal-backdrop-blur z-50 overflow-hidden">
             {hostLeft && (
                 <div className="absolute inset-0 z-[99999] modal-backdrop-blur flex items-center justify-center p-4 animate-fade-in">
-                    <div className="modal-velvet border-orange-500/50 p-7 sm:p-8 rounded-[2rem] max-w-sm w-full text-center animate-pop">
+                    <div className="modal-velvet border-orange-500/50 p-7 sm:p-8 rounded-[2rem] max-w-sm w-full max-h-[92dvh] overflow-y-auto text-center animate-pop">
                         <div className="w-16 h-16 mx-auto bg-orange-500/15 rounded-2xl flex items-center justify-center mb-4 border border-orange-400/45">
                             <svg className="w-8 h-8 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
@@ -156,7 +156,10 @@ const SetupPhase = ({ gameState, setGameState }) => {
                             {lang === 'de' ? 'Zu wenige Spieler übrig. Die Runde wurde beendet.' : 'Not enough players left. The round has ended.'}
                         </p>
                         <button
-                            onClick={() => setGameState(prev => ({ ...prev, phase: 'menu', isOnline: false, roomCode: null, isWaitingForOthers: false }))}
+                            onClick={() => {
+                                if (gameState.isOnline && window.gameSocket) window.gameSocket.emit("leave_lobby");
+                                setGameState(prev => ({ ...prev, phase: 'menu', isOnline: false, roomCode: null, isWaitingForOthers: false }));
+                            }}
                             className="btn-back-elegant w-full justify-center py-3 text-xs"
                         >
                             {window.TRANSLATIONS[lang].backToMenu}

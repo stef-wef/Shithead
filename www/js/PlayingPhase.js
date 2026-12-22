@@ -135,8 +135,11 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         }
     }
 
+    const timeoutFiredKeyRef = useRef(null);
+
     // Timer Reset & Countdown
     useEffect(() => {
+        timeoutFiredKeyRef.current = null;
         setTurnTimeLeft(gameState.isBlitz ? 15 : 60);
         setShowFaceUpPickupModal(false);
         clearProcessingLock();
@@ -149,18 +152,21 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         if ((!gameState.isOnline && !gameState.isBlitz) || gameState.phase !== 'playing') return;
 
         const interval = setInterval(() => {
-            setTurnTimeLeft(prev => {
-                if (prev <= 1) {
-                    clearInterval(interval);
-                    handleTurnTimeout();
-                    return 0;
-                }
-                return prev - 1;
-            });
+            setTurnTimeLeft(prev => (prev <= 1 ? 0 : prev - 1));
         }, 1000);
 
         return () => clearInterval(interval);
     }, [gameState.isOnline, gameState.isBlitz, gameState.phase, gameState.currentPlayerIndex, gameState.turnCounter, gameState.players.length, isMyTurn]);
+
+    // Sauber außerhalb des State-Updaters feuern, wenn Timer 0 erreicht
+    useEffect(() => {
+        if ((!gameState.isOnline && !gameState.isBlitz) || gameState.phase !== 'playing') return;
+        if (turnTimeLeft !== 0) return;
+        const turnKey = `${gameState.currentPlayerIndex}_${gameState.turnCounter}`;
+        if (timeoutFiredKeyRef.current === turnKey) return;
+        timeoutFiredKeyRef.current = turnKey;
+        handleTurnTimeout();
+    }, [turnTimeLeft, gameState.isOnline, gameState.isBlitz, gameState.phase, gameState.currentPlayerIndex, gameState.turnCounter]);
 
     // HIER GEFIXT: Wenn Zeit abläuft wird ein Inaktivitäts-Kick für sich selbst ausgelöst (Online).
     const handleTurnTimeout = () => {
@@ -176,30 +182,42 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             return;
         }
         if (!isMyTurn) return;
-        if (true) {
-            // Im Offline-Modus wird weiterhin nur auto-played oder gezogen
-            if (validMovesAvailable) {
-                let activeCards = me.hand.length > 0 ? me.hand : (me.faceUp.filter(c => c !== null).length > 0 ? me.faceUp.filter(c => c !== null) : null);
-                if (activeCards) {
-                    const validCards = activeCards.filter(c => localCanPlayCard(c, effectiveTop, gameState.forcedUnder7, 1) && !isBlockedBy7(c.rank, gameState.forcedUnder7));
-                    if (validCards.length > 0) {
-                        validCards.sort((a, b) => RANK_VALUES[a.rank] - RANK_VALUES[b.rank]);
-                        const source = me.hand.length > 0 ? 'hand' : 'faceUp';
-                        attemptPlay([validCards[0]], source);
-                        return;
+        const faceUpCards = (me.faceUp || []).filter(c => c !== null);
+        const faceDownCards = (me.faceDown || []).filter(c => c !== null);
+
+        if (me.hand.length === 0 && faceUpCards.length === 0 && faceDownCards.length > 0) {
+            attemptPlay([faceDownCards[0]], 'faceDown');
+            return;
+        }
+
+        if (validMovesAvailable) {
+            const activeCards = me.hand.length > 0 ? me.hand : (faceUpCards.length > 0 ? faceUpCards : null);
+            if (activeCards) {
+                const validCards = activeCards.filter(c => localCanPlayCard(c, effectiveTop, gameState.forcedUnder7, 1) && !isBlockedBy7(c.rank, gameState.forcedUnder7));
+                if (validCards.length > 0) {
+                    validCards.sort((a, b) => (RANK_VALUES[a.rank] || 99) - (RANK_VALUES[b.rank] || 99));
+                    const chosen = validCards[0];
+                    const source = me.hand.length > 0 ? 'hand' : 'faceUp';
+                    if (chosen.rank === 'Joker') {
+                        const topR = effectiveTop ? (effectiveTop.rank === 'Joker' ? effectiveTop.jokerValue : effectiveTop.rank) : null;
+                        const autoVal = gameState.forcedUnder7 ? '7' : (!topR || topR === '10' ? 'A' : topR);
+                        executePlay('player', [{ ...chosen, jokerValue: autoVal }], source);
+                    } else {
+                        attemptPlay([chosen], source);
                     }
+                    return;
                 }
             }
-            if (gameState.playPile.length > 0) {
-                executeTakePile('player');
-            } else {
-                setGameState(prev => {
-                    let next = {...prev};
-                    next.currentPlayerIndex = getNextPlayerIndex(next, 1);
-                    next.turnCounter = (next.turnCounter || 0) + 1;
-                    return next;
-                });
-            }
+        }
+        if (gameState.playPile.length > 0) {
+            executeTakePile('player');
+        } else {
+            setGameState(prev => {
+                let next = {...prev};
+                next.currentPlayerIndex = getNextPlayerIndex(next, 1);
+                next.turnCounter = (next.turnCounter || 0) + 1;
+                return next;
+            });
         }
     };
 
@@ -262,10 +280,15 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     const next = { ...prev };
                     next.history = [...next.history];
                     
+                    const fallbackName = lang === 'en' ? 'A player' : 'Ein Spieler';
                     if (data.reason === 'timeout') {
-                        next.history.unshift(`💤 ${data.name || 'Ein Spieler'} wurde wegen Inaktivität entfernt.`);
+                        next.history.unshift(lang === 'en'
+                            ? `💤 ${data.name || fallbackName} was removed for inactivity.`
+                            : `💤 ${data.name || fallbackName} wurde wegen Inaktivität entfernt.`);
                     } else {
-                        next.history.unshift(`🏃 ${data.name || 'Ein Spieler'} hat das Spiel verlassen.`);
+                        next.history.unshift(lang === 'en'
+                            ? `🏃 ${data.name || fallbackName} left the game.`
+                            : `🏃 ${data.name || fallbackName} hat das Spiel verlassen.`);
                     }
 
                     const removedPlayer = prev.players[leftIndex];
@@ -309,7 +332,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 window.gameSocket.off('player_left_game', onPlayerLeftGame);
             };
         }
-    }, [gameState.isOnline, setGameState, me?.isHost]);
+    }, [gameState.isOnline, setGameState, me?.isHost, lang]);
 
     useEffect(() => {
         if (me?.finishedRank !== null && me?.finishedRank !== undefined && simulationSpeed === 1) {
@@ -1262,8 +1285,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             <AnimationsLayer animatingCards={animatingCards} animatingDraws={animatingDraws} burningPile={gameState.burningPile} ANIMATION_DURATION={ANIMATION_DURATION} />
 
             {showFaceUpPickupModal && !hostLeft && (
-                <div className="fixed inset-0 z-[9999] modal-backdrop-blur flex items-center justify-center p-4 pointer-events-auto" onClick={() => setShowFaceUpPickupModal(false)}>
-                    <div className="modal-velvet rounded-[1.75rem] p-6 sm:p-7 max-w-md w-full text-center animate-pop" onClick={e => e.stopPropagation()}>
+                <div className="fixed inset-0 z-[9999] modal-backdrop-blur flex items-center justify-center p-3 sm:p-4 pointer-events-auto" onClick={() => setShowFaceUpPickupModal(false)}>
+                    <div className="modal-velvet rounded-[1.5rem] sm:rounded-[1.75rem] p-5 sm:p-7 max-w-md w-full max-h-[92dvh] overflow-y-auto custom-scrollbar text-center animate-pop" onClick={e => e.stopPropagation()}>
                         <h2 className="text-xl sm:text-2xl font-black text-yellow-400 uppercase tracking-wider mb-2">
                             {lang === 'de' ? 'Karte mitnehmen' : 'Pick a Table Card'}
                         </h2>

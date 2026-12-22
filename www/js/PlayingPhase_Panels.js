@@ -38,9 +38,15 @@ const ExitConfirmModal = ({ lang, isOnline, onCancel, onConfirm }) => {
             ? 'Dein aktueller Fortschritt in dieser Runde geht verloren.'
             : 'Your progress in the current round will be lost.');
 
+    React.useEffect(() => {
+        const onKey = (e) => { if (e.key === 'Escape' && onCancel) onCancel(); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onCancel]);
+
     return (
         <div className="fixed inset-0 z-[100001] flex items-center justify-center p-4 modal-backdrop-blur pointer-events-auto" onClick={onCancel}>
-            <div className="modal-velvet rounded-2xl p-6 max-w-sm w-full animate-pop text-center relative" onClick={e => e.stopPropagation()}>
+            <div className="modal-velvet rounded-2xl p-6 max-w-sm w-full max-h-[92dvh] overflow-y-auto custom-scrollbar animate-pop text-center relative" onClick={e => e.stopPropagation()}>
                 <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-red-500/15 border border-red-400/40 flex items-center justify-center shadow-[0_0_24px_rgba(239,68,68,0.22)]">
                     <svg className="w-7 h-7 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -78,6 +84,12 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
     const [tableBg, setTableBg] = React.useState(() => localStorage.getItem('shithead_table_bg') || 'red');
     const [soundOn, setSoundOn] = React.useState(() => localStorage.getItem('shithead_sound') !== 'off');
     const [showExitConfirm, setShowExitConfirm] = React.useState(false);
+
+    React.useEffect(() => {
+        const onKey = (e) => { if (e.key === 'Escape' && !showExitConfirm && onClose) onClose(); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onClose, showExitConfirm]);
 
     React.useEffect(() => {
         let duration = '0.45s';
@@ -494,13 +506,13 @@ const ActionPanel = ({ me, history, lang, simulationSpeed, setSimulationSpeed, i
     );
 };
 
-const RulesButton = ({ setShowSettings }) => {
+const RulesButton = ({ setShowSettings, lang = 'de' }) => {
     return (
         <div className="rules-panel-container absolute z-[200] pointer-events-auto flex flex-row gap-2 sm:gap-3"
              style={{ top: 'max(16px, env(safe-area-inset-top, 16px))', right: 'max(16px, env(safe-area-inset-right, 16px))' }}>
             <button
                 onClick={() => setShowSettings(true)}
-                aria-label="Einstellungen"
+                aria-label={lang === 'en' ? 'Settings' : 'Einstellungen'}
                 className="bg-black/75 p-2.5 sm:px-3.5 sm:py-2.5 rounded-xl backdrop-blur-md border border-yellow-500/30 shadow-md text-yellow-400 hover:bg-black/90 hover:border-yellow-400 hover:scale-105 active:scale-95 transition-all flex items-center justify-center group"
             >
                 <svg className="w-5 h-5 sm:w-6 sm:h-6 group-hover:rotate-45 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -512,59 +524,69 @@ const RulesButton = ({ setShowSettings }) => {
     );
 };
 
-const RulesModalBox = ({ setShowRulesModal, lang }) => (
-    <div className="fixed inset-0 flex items-center justify-center z-[99999] p-3 sm:p-4 modal-backdrop-blur pointer-events-auto" onClick={() => setShowRulesModal(false)}>
-        <div
-            className="modal-velvet rounded-[1.5rem] p-5 sm:p-6 max-w-2xl w-full max-h-[90dvh] overflow-y-auto custom-scrollbar animate-pop flex flex-col relative"
-            onClick={e => e.stopPropagation()}
-        >
-            <button
-                onClick={() => setShowRulesModal(false)}
-                aria-label={window.TRANSLATIONS[lang].rulesClose}
-                className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 border border-white/15 text-gray-300 hover:text-white flex items-center justify-center transition-all active:scale-90"
+const RulesModalBox = ({ setShowRulesModal, lang }) => {
+    React.useEffect(() => {
+        const onKey = (e) => { if (e.key === 'Escape') setShowRulesModal(false); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [setShowRulesModal]);
+
+    return (
+        <div className="fixed inset-0 flex items-center justify-center z-[99999] p-2.5 sm:p-4 modal-backdrop-blur pointer-events-auto" onClick={() => setShowRulesModal(false)}>
+            <div
+                className="modal-velvet rounded-[1.4rem] p-4 sm:p-6 max-w-2xl w-full max-h-[92dvh] overflow-hidden animate-pop flex flex-col relative"
+                onClick={e => e.stopPropagation()}
             >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                    <line x1="6" y1="6" x2="18" y2="18" strokeLinecap="round" /><line x1="18" y1="6" x2="6" y2="18" strokeLinecap="round" />
-                </svg>
-            </button>
+                <button
+                    onClick={() => setShowRulesModal(false)}
+                    aria-label={window.TRANSLATIONS[lang].rulesClose}
+                    className="absolute top-3 right-3 sm:top-4 sm:right-4 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/5 hover:bg-white/15 border border-white/15 text-gray-300 hover:text-white flex items-center justify-center transition-all active:scale-90 z-10"
+                >
+                    <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                        <line x1="6" y1="6" x2="18" y2="18" strokeLinecap="round" /><line x1="18" y1="6" x2="6" y2="18" strokeLinecap="round" />
+                    </svg>
+                </button>
 
-            <h2 className="text-xl sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-500 mb-3 border-b border-white/10 pb-2.5 text-center uppercase tracking-wider">
-                {window.TRANSLATIONS[lang].rulesTitle}
-            </h2>
+                <h2 className="text-lg sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-500 mb-2.5 border-b border-white/10 pb-2 text-center uppercase tracking-wider shrink-0">
+                    {window.TRANSLATIONS[lang].rulesTitle}
+                </h2>
 
-            <div className="text-gray-200 text-xs sm:text-sm">
-                <p className="mb-4 leading-relaxed text-center px-2 text-gray-300">
-                    {lang === 'en'
-                        ? "Be the first to play all your cards. Your card must be equal to or higher than the top card. Pick up the pile if you can't play."
-                        : "Werde als Erster alle Karten los. Lege eine Karte, die mindestens so hoch ist wie die auf dem Tisch. Kannst du nicht, nimmst du den ganzen Stapel auf."}
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-5">
-                    {[
-                        { badge: '2', badgeClass: 'bg-yellow-400 text-black', title: 'Reset:', desc: lang === 'en' ? 'Play on anything.' : 'Auf alles spielbar. Startet neu.' },
-                        { badge: '5', badgeClass: 'bg-gray-300 text-black', title: lang === 'en' ? 'Invisible:' : 'Unsichtbar:', desc: lang === 'en' ? 'Next player beats card below.' : 'Nächster überbietet Karte darunter.' },
-                        { badge: '7', badgeClass: 'bg-blue-500 text-white', title: lang === 'en' ? 'Lower:' : 'Runter:', desc: lang === 'en' ? 'Next card MUST be ≤ 7.' : 'Nächste Karte MUSS ≤ 7 sein.' },
-                        { badge: '8', badgeClass: 'bg-purple-500 text-white', title: lang === 'en' ? 'Skip:' : 'Aussetzen:', desc: lang === 'en' ? 'Skips next player.' : 'Nächster wird übersprungen.' },
-                        { badge: '10', badgeClass: 'bg-red-500 text-white', title: 'Burn:', desc: lang === 'en' ? 'Burns pile, play again.' : 'Stapel kommt weg, du bist nochmal dran.' },
-                        { badge: '4×', badgeClass: 'bg-gradient-to-br from-yellow-300 to-orange-600 text-black', title: lang === 'en' ? '4-of-a-Kind:' : 'Vierling:', desc: lang === 'en' ? 'Also burns the pile!' : 'Verbrennt den Stapel ebenfalls.' }
-                    ].map(rule => (
-                        <div key={rule.badge} className="flex gap-3 items-center bg-white/[0.04] p-3 rounded-xl border border-white/10">
-                            <span className={`${rule.badgeClass} font-black w-8 h-8 flex items-center justify-center rounded-lg shrink-0 shadow-md text-xs sm:text-sm`}>
-                                {rule.badge}
-                            </span>
-                            <span className="leading-snug text-xs sm:text-[13px]">
-                                <b className="text-white">{rule.title}</b> <span className="text-gray-300">{rule.desc}</span>
-                            </span>
-                        </div>
-                    ))}
+                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar text-gray-200 text-xs sm:text-sm pr-0.5">
+                    <p className="mb-3 leading-relaxed text-center px-1 text-gray-300">
+                        {lang === 'en'
+                            ? "Be the first to play all your cards. Your card must be equal to or higher than the top card. Pick up the pile if you can't play."
+                            : "Werde als Erster alle Karten los. Lege eine Karte, die mindestens so hoch ist wie die auf dem Tisch. Kannst du nicht, nimmst du den ganzen Stapel auf."}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {[
+                            { badge: '2', badgeClass: 'bg-yellow-400 text-black', title: 'Reset:', desc: lang === 'en' ? 'Play on anything.' : 'Auf alles spielbar. Startet neu.' },
+                            { badge: '5', badgeClass: 'bg-gray-300 text-black', title: lang === 'en' ? 'Invisible:' : 'Unsichtbar:', desc: lang === 'en' ? 'Next player beats card below.' : 'Nächster überbietet Karte darunter.' },
+                            { badge: '7', badgeClass: 'bg-blue-500 text-white', title: lang === 'en' ? 'Lower:' : 'Runter:', desc: lang === 'en' ? 'Next card MUST be ≤ 7.' : 'Nächste Karte MUSS ≤ 7 sein.' },
+                            { badge: '8', badgeClass: 'bg-purple-500 text-white', title: lang === 'en' ? 'Skip:' : 'Aussetzen:', desc: lang === 'en' ? 'Skips next player.' : 'Nächster wird übersprungen.' },
+                            { badge: '10', badgeClass: 'bg-red-500 text-white', title: 'Burn:', desc: lang === 'en' ? 'Burns pile, play again.' : 'Stapel kommt weg, du bist nochmal dran.' },
+                            { badge: '4×', badgeClass: 'bg-gradient-to-br from-yellow-300 to-orange-600 text-black', title: lang === 'en' ? '4-of-a-Kind:' : 'Vierling:', desc: lang === 'en' ? 'Also burns the pile!' : 'Verbrennt den Stapel ebenfalls.' }
+                        ].map(rule => (
+                            <div key={rule.badge} className="flex gap-2.5 items-center bg-white/[0.04] p-2.5 rounded-xl border border-white/10">
+                                <span className={`${rule.badgeClass} font-black w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg shrink-0 shadow-md text-xs sm:text-sm`}>
+                                    {rule.badge}
+                                </span>
+                                <span className="leading-snug text-xs sm:text-[13px]">
+                                    <b className="text-white">{rule.title}</b> <span className="text-gray-300">{rule.desc}</span>
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                <div className="mt-3 pt-2.5 border-t border-white/10 shrink-0">
+                    <button onClick={() => setShowRulesModal(false)} className="btn-gold w-full py-2.5 rounded-xl font-black uppercase tracking-wider text-xs sm:text-sm">
+                        {window.TRANSLATIONS[lang].rulesClose}
+                    </button>
                 </div>
             </div>
-
-            <button onClick={() => setShowRulesModal(false)} className="btn-gold w-full py-3 rounded-xl font-black uppercase tracking-wider text-xs sm:text-sm">
-                {window.TRANSLATIONS[lang].rulesClose}
-            </button>
         </div>
-    </div>
-);
+    );
+};
 
 window.TopOverlays = TopOverlays;
 window.ActionPanel = ActionPanel;

@@ -178,6 +178,8 @@ function removePlayerFromRooms(socketId, reason = 'left') {
 
     const removedPlayer = room.players.splice(playerIndex, 1)[0];
     clearPlayerTimer(removedPlayer);
+    const activeSock = io.sockets.sockets.get(socketId);
+    if (activeSock) activeSock.leave(roomCode);
 
     removePlayerFromGameState(room, socketId);
     reassignHostIfNeeded(room);

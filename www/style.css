@@ -363,7 +363,7 @@ body[data-card-design="black"] .card-back-pattern { background-color: #111827; b
     }
 }
 
-@media (orientation: portrait) {
+@media (orientation: portrait) and (max-width: 700px) {
     .mobile-fan {
         transform: translateY(0) rotate(0deg) !important;
     }
