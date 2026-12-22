@@ -23,9 +23,50 @@ app.get('/api/status', (_req, res) => {
   });
 });
 
-// Raum-Speicher: roomCode -> { hostId, phase, lastTurnCounter, gameState, players: [...] }
+// Live-Serverliste für das Multiplayer-Overlay (Private Codes werden NIEMALS preisgegeben)
+app.get('/api/rooms', (_req, res) => {
+  res.json({
+    ok: true,
+    rooms: getPublicRoomList()
+  });
+});
+
+// Raum-Speicher: roomCode -> { hostId, phase, isPublic, lobbyName, createdAt, lastTurnCounter, gameState, players: [...] }
 const rooms = new Map();
 const MAX_PLAYERS = 5;
+
+function getPublicRoomList() {
+  const list = [];
+  for (const [code, room] of rooms.entries()) {
+    if (!room || !Array.isArray(room.players) || room.players.length === 0) continue;
+    const host = room.players.find(p => p.isHost) || room.players[0];
+    const isPublic = room.isPublic !== false;
+    const lobbyPlayersCount = room.phase === 'lobby' ? getLobbyPlayers(room).length : room.players.length;
+    list.push({
+      id: isPublic ? code : `priv_${code.charCodeAt(0)}_${room.createdAt || 0}`,
+      roomCode: isPublic ? code : null,
+      hostName: host ? host.name : 'Host',
+      lobbyName: room.lobbyName || `${host ? host.name : 'Host'}`,
+      playerCount: lobbyPlayersCount,
+      maxPlayers: MAX_PLAYERS,
+      isPublic,
+      phase: room.phase || 'lobby',
+      createdAt: room.createdAt || 0
+    });
+  }
+  // Sortierung: Offene öffentliche Lobbys zuerst, dann offene private, dann laufende Spiele
+  list.sort((a, b) => {
+    const score = (r) => (r.phase === 'lobby' ? (r.isPublic ? 0 : 1) : 2);
+    const diff = score(a) - score(b);
+    if (diff !== 0) return diff;
+    return (b.createdAt || 0) - (a.createdAt || 0);
+  });
+  return list;
+}
+
+function broadcastRoomList() {
+  io.emit('rooms_updated', getPublicRoomList());
+}
 
 function normalizeRoomCode(raw) {
   return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
@@ -186,6 +227,7 @@ function removePlayerFromRooms(socketId, reason = 'left') {
 
     if (room.players.length === 0) {
       rooms.delete(roomCode);
+      broadcastRoomList();
       continue;
     }
 
@@ -197,11 +239,13 @@ function removePlayerFromRooms(socketId, reason = 'left') {
     });
 
     finalizeSetupIfAllReady(roomCode, room);
+    broadcastRoomList();
   }
 }
 
 function emitRoomStateToLobby(code, room) {
   io.to(code).emit('update_players', getLobbyPlayers(room));
+  broadcastRoomList();
 }
 
 io.on('connection', (socket) => {
@@ -216,7 +260,27 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('create_room', ({ playerName, clientId } = {}) => {
+  // Live-Serverliste abfragen
+  socket.on('get_rooms', (_payload, callback) => {
+    const list = getPublicRoomList();
+    if (typeof callback === 'function') {
+      callback({ ok: true, rooms: list });
+    } else {
+      socket.emit('rooms_updated', list);
+    }
+  });
+
+  // Host kann Sichtbarkeit (Öffentlich / Privat) live in der Lobby umschalten
+  socket.on('set_room_visibility', ({ roomCode, isPublic } = {}) => {
+    const code = normalizeRoomCode(roomCode);
+    const room = rooms.get(code);
+    if (!room || room.hostId !== socket.id) return;
+    room.isPublic = !!isPublic;
+    io.to(code).emit('room_visibility_updated', { roomCode: code, isPublic: room.isPublic });
+    broadcastRoomList();
+  });
+
+  socket.on('create_room', ({ playerName, clientId, isPublic = true, lobbyName } = {}) => {
     removePlayerFromRooms(socket.id);
 
     let roomCode = generateRoomCode();
@@ -225,9 +289,13 @@ io.on('connection', (socket) => {
     }
 
     const safeName = sanitizePlayerName(playerName, 'Host');
+    const cleanLobbyName = String(lobbyName || '').trim().slice(0, 28) || safeName;
     const newRoom = {
       hostId: socket.id,
       phase: 'lobby',
+      isPublic: isPublic !== false,
+      lobbyName: cleanLobbyName,
+      createdAt: Date.now(),
       lastTurnCounter: -1,
       gameState: null,
       players: [{
@@ -243,7 +311,7 @@ io.on('connection', (socket) => {
     rooms.set(roomCode, newRoom);
     socket.join(roomCode);
 
-    socket.emit('room_created', { roomCode });
+    socket.emit('room_created', { roomCode, isPublic: newRoom.isPublic });
     emitRoomStateToLobby(roomCode, newRoom);
   });
 
@@ -473,6 +541,7 @@ io.on('connection', (socket) => {
       roomCode: code,
       players: cleanPlayers
     });
+    broadcastRoomList();
   });
 
   socket.on('setup_ready', ({ roomCode, faceUpCards, handCards } = {}) => {

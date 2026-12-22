@@ -29,10 +29,15 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
     const [errorMessage, setErrorMessage] = useState("");
     const [isConnecting, setIsConnecting] = useState(false);
 
-    // Server-Status & Live-Ping
+    // Server-Status, Live-Ping & Server-Liste
     const [serverStatus, setServerStatus] = useState('checking'); // 'online' | 'checking' | 'offline' | 'local'
     const [pingMs, setPingMs] = useState(null);
     const [serverRooms, setServerRooms] = useState(null);
+    const [activeRooms, setActiveRooms] = useState([]);
+    const [isLoadingRooms, setIsLoadingRooms] = useState(false);
+    const [isPublicLobby, setIsPublicLobby] = useState(true);
+    const [privateHintHost, setPrivateHintHost] = useState(null);
+    const quickCodeInputRef = useRef(null);
 
     const isLocalFile = window.location.protocol === 'file:';
     const MAX_PLAYERS = 5;
@@ -260,6 +265,41 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             });
     };
 
+    const fetchRooms = () => {
+        if (isLocalFile) {
+            setActiveRooms([]);
+            return;
+        }
+        setIsLoadingRooms(true);
+        if (window.gameSocket && window.gameSocket.connected) {
+            window.gameSocket.emit('get_rooms', null, (res) => {
+                setIsLoadingRooms(false);
+                if (res && Array.isArray(res.rooms)) {
+                    setActiveRooms(res.rooms);
+                    setServerRooms(res.rooms.length);
+                }
+            });
+            return;
+        }
+        fetch(`${SERVER_URL}/api/rooms`, { cache: 'no-store' })
+            .then(r => (r.ok ? r.json() : null))
+            .then(data => {
+                setIsLoadingRooms(false);
+                if (data && Array.isArray(data.rooms)) {
+                    setActiveRooms(data.rooms);
+                    setServerRooms(data.rooms.length);
+                }
+            })
+            .catch(() => setIsLoadingRooms(false));
+    };
+
+    const handleToggleVisibility = (nextPublic) => {
+        setIsPublicLobby(nextPublic);
+        if (view === 'host' && inviteCode && inviteCode !== 'LOKAL' && window.gameSocket && window.gameSocket.connected) {
+            window.gameSocket.emit('set_room_visibility', { roomCode: inviteCode, isPublic: nextPublic });
+        }
+    };
+
     const handleJoinLobby = (codeToJoin = joinCodeInput) => {
         const cleaned = String(codeToJoin || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
         setJoinCodeInput(cleaned);
@@ -268,6 +308,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             return;
         }
         setErrorMessage("");
+        setPrivateHintHost(null);
         setIsConnecting(true);
 
         if (window.io && window.gameSocket && !isLocalFile) {
@@ -287,14 +328,14 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                         setIsConnecting(false);
                         setServerStatus('offline');
                         setErrorMessage(lang === 'de' ? "Verbindung zum Server fehlgeschlagen." : "Could not connect to server.");
-                        setView('join');
+                        setView('select');
                     }
                 }, 150);
             }
         } else if (isLocalFile) {
             setIsConnecting(false);
             setErrorMessage(lang === 'de' ? "Keine Serververbindung möglich (lokale Datei)." : "Server unavailable (local file).");
-            setView('join');
+            setView('select');
         } else {
             let checks = 0;
             const waitScriptInterval = setInterval(() => {
@@ -306,20 +347,22 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     clearInterval(waitScriptInterval);
                     setIsConnecting(false);
                     setErrorMessage(lang === 'de' ? "Keine Serververbindung möglich." : "No server connection available.");
-                    setView('join');
+                    setView('select');
                 }
             }, 100);
         }
     };
 
-    const handleCreateLobby = () => {
+    const handleCreateLobby = (overridePublic) => {
+        const targetPublic = typeof overridePublic === 'boolean' ? overridePublic : isPublicLobby;
         setErrorMessage("");
+        setPrivateHintHost(null);
         setIsConnecting(true);
 
         if (window.io && window.gameSocket && !isLocalFile) {
             const clientId = window.getClientId ? window.getClientId() : null;
             if (window.gameSocket.connected) {
-                window.gameSocket.emit('create_room', { playerName, clientId });
+                window.gameSocket.emit('create_room', { playerName, clientId, isPublic: targetPublic });
             } else {
                 window.gameSocket.connect();
                 let checks = 0;
@@ -327,7 +370,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     checks++;
                     if (window.gameSocket.connected) {
                         clearInterval(checkInterval);
-                        window.gameSocket.emit('create_room', { playerName, clientId });
+                        window.gameSocket.emit('create_room', { playerName, clientId, isPublic: targetPublic });
                     } else if (checks > 20) {
                         clearInterval(checkInterval);
                         setIsConnecting(false);
@@ -350,7 +393,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 checks++;
                 if (window.io && window.gameSocket) {
                     clearInterval(waitScriptInterval);
-                    handleCreateLobby();
+                    handleCreateLobby(targetPublic);
                 } else if (checks > 30) {
                     clearInterval(waitScriptInterval);
                     setIsConnecting(false);
@@ -405,8 +448,22 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             s.off('disconnect', handleDisconnect).on('disconnect', handleDisconnect);
             s.off('connect_error', handleDisconnect).on('connect_error', handleDisconnect);
 
+            s.off('rooms_updated').on('rooms_updated', (roomsList) => {
+                if (Array.isArray(roomsList)) {
+                    setActiveRooms(roomsList);
+                    setServerRooms(roomsList.length);
+                }
+            });
+
+            s.off('room_visibility_updated').on('room_visibility_updated', (data) => {
+                if (data && typeof data.isPublic === 'boolean') {
+                    setIsPublicLobby(data.isPublic);
+                }
+            });
+
             s.off('room_created').on('room_created', (data) => {
                 setInviteCode(data.roomCode);
+                if (typeof data.isPublic === 'boolean') setIsPublicLobby(data.isPublic);
                 setJoinCodeInput("");
                 setErrorMessage("");
                 setView('host');
@@ -448,13 +505,11 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 const t = TRef.current;
                 if (data.message === "room_not_found") {
                     setErrorMessage(t.roomNotFound);
-                    setView(prev => prev === 'auto-rejoin' ? 'select' : 'join');
+                    setView(prev => (prev === 'auto-rejoin' || prev === 'auto-join') ? 'select' : prev);
                 } else if (data.message === "room_full") {
                     setErrorMessage(t.roomFull);
-                    setView('join');
                 } else if (data.message === "game_in_progress") {
                     setErrorMessage(t.gameInProgress);
-                    setView('join');
                 } else if (data.message === "not_enough_players") {
                     setErrorMessage(t.notEnoughPlayers);
                 }
@@ -473,6 +528,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
 
         const handleConnect = () => {
             checkServerStatus();
+            fetchRooms();
         };
         const handleDisconnect = () => {
             if (!isLocalFile) {
@@ -496,6 +552,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 });
                 initSocketListeners(window.gameSocket);
                 checkServerStatus();
+                fetchRooms();
             };
             script.onerror = () => {
                 setServerStatus('offline');
@@ -515,9 +572,13 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             }
             initSocketListeners(window.gameSocket);
             checkServerStatus();
+            fetchRooms();
         }
 
-        const pingInterval = setInterval(checkServerStatus, 8000);
+        const pingInterval = setInterval(() => {
+            checkServerStatus();
+            if (viewRef.current === 'select') fetchRooms();
+        }, 8000);
 
         return () => {
             clearInterval(pingInterval);
@@ -526,6 +587,8 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 window.gameSocket.off('connect', handleConnect);
                 window.gameSocket.off('disconnect', handleDisconnect);
                 window.gameSocket.off('connect_error', handleDisconnect);
+                window.gameSocket.off('rooms_updated');
+                window.gameSocket.off('room_visibility_updated');
                 window.gameSocket.off('room_created');
                 window.gameSocket.off('room_joined');
                 window.gameSocket.off('returned_to_lobby');
@@ -698,11 +761,49 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
     const missingPlayers = Math.max(0, 2 - lobbyPlayers.length);
 
     const isLobbyView = view === 'host' || view === 'waiting';
+    const isHubView = view === 'select';
+
+    const handleSelectPrivateRoom = (room) => {
+        setPrivateHintHost(room.hostName || room.lobbyName || 'Host');
+        setJoinCodeInput('');
+        setErrorMessage('');
+        setTimeout(() => {
+            if (quickCodeInputRef.current) {
+                quickCodeInputRef.current.focus();
+                quickCodeInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }, 40);
+    };
+
+    const renderVisibilityToggle = (compact = false) => (
+        <div className={`grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/50 border border-white/10 ${compact ? 'mb-3' : 'mb-2.5'}`}>
+            <button
+                type="button"
+                onClick={() => handleToggleVisibility(true)}
+                className={`py-2 px-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 border ${isPublicLobby
+                    ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+                    : 'bg-transparent text-gray-400 border-transparent hover:text-gray-200 hover:bg-white/[0.04]'}`}
+            >
+                <span aria-hidden="true">🌐</span>
+                <span>{lang === 'de' ? 'Öffentlich' : 'Public'}</span>
+            </button>
+            <button
+                type="button"
+                onClick={() => handleToggleVisibility(false)}
+                className={`py-2 px-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 border ${!isPublicLobby
+                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/50 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
+                    : 'bg-transparent text-gray-400 border-transparent hover:text-gray-200 hover:bg-white/[0.04]'}`}
+            >
+                <span aria-hidden="true">🔒</span>
+                <span>{lang === 'de' ? 'Privat' : 'Private'}</span>
+            </button>
+        </div>
+    );
 
     return (
         <div className="fixed inset-0 modal-backdrop-blur z-[9999] flex items-center justify-center p-2.5 sm:p-4 lg:p-6" onClick={handleCloseOverlay}>
 
-            <div className={`modal-velvet p-4 sm:p-6 lg:p-7 rounded-[1.5rem] sm:rounded-[1.75rem] ${isLobbyView ? 'max-w-md lg:max-w-2xl' : 'max-w-md lg:max-w-lg'} w-full max-h-[92dvh] flex flex-col overflow-hidden relative animate-pop transition-all`} onClick={e => e.stopPropagation()}>
+            <div className={`modal-velvet p-4 sm:p-6 lg:p-7 rounded-[1.5rem] sm:rounded-[1.75rem] ${isHubView ? 'max-w-md lg:max-w-4xl' : (isLobbyView ? 'max-w-md lg:max-w-2xl' : 'max-w-md lg:max-w-lg')} w-full max-h-[92dvh] flex flex-col overflow-hidden relative animate-pop transition-all`} onClick={e => e.stopPropagation()}>
 
                 {/* Schliessen (immer oben rechts fixiert) */}
                 <button
@@ -721,13 +822,13 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     <div className="flex items-center justify-center mb-1.5 lg:mb-2">
                         <button
                             type="button"
-                            onClick={checkServerStatus}
+                            onClick={() => { checkServerStatus(); fetchRooms(); }}
                             title={serverRooms !== null ? T.roomsActive(serverRooms) : statusBadgeConfig.label}
                             className="inline-flex items-center gap-2 px-3 py-1 lg:px-3.5 lg:py-1.5 rounded-full bg-black/40 border border-white/10 hover:border-white/25 transition-all text-[11px] lg:text-xs font-bold"
                         >
                             <span className={`w-2 h-2 rounded-full ${statusBadgeConfig.dot}`}></span>
                             <span className={statusBadgeConfig.text}>{statusBadgeConfig.label}</span>
-                            {serverStatus === 'online' && serverRooms !== null && serverRooms > 0 && (
+                            {serverStatus === 'online' && serverRooms !== null && (
                                 <span className="text-gray-400 border-l border-white/15 pl-2 text-[10px] lg:text-[11px]">
                                     {T.roomsActive(serverRooms)}
                                 </span>
@@ -743,7 +844,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 {/* Scrollbarer Mittelbereich */}
                 <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-0.5">
 
-                {/* MODUS WÄHLEN */}
+                {/* MULTIPLAYER HUB (ERSTELLEN + CODE + LIVE SERVER-LISTE) */}
                 {view === 'select' && (
                     <div className="animate-fade-in">
                         {isLocalFile && (
@@ -751,7 +852,6 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                                 {T.localWarning}
                             </div>
                         )}
-                        <p className="text-center text-gray-300/85 mb-5 text-sm lg:text-base font-medium">{T.descSelect}</p>
 
                         {errorMessage && (
                             <div className="bg-red-500/18 border border-red-400/50 text-red-200 p-3 rounded-xl text-xs sm:text-sm text-center mb-4 font-bold animate-shake">
@@ -759,42 +859,244 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                             </div>
                         )}
 
-                        <div className="flex flex-col gap-3 lg:gap-3.5">
-                            <button
-                                onClick={handleCreateLobby}
-                                disabled={isConnecting}
-                                className={`w-full p-4 lg:p-5 rounded-2xl text-left transition-all flex items-center gap-3.5 lg:gap-4 ${isConnecting ? 'bg-yellow-700/60 text-yellow-100 cursor-wait border border-yellow-500/30' : 'btn-gold'}`}
-                            >
-                                <div className="w-11 h-11 lg:w-12 lg:h-12 rounded-xl bg-black/15 flex items-center justify-center shrink-0">
-                                    {isConnecting ? (
-                                        <div className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin"></div>
-                                    ) : (
-                                        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
+                            {/* LINKE SPALTE: Lobby erstellen + Schnell-Join per Code */}
+                            <div className="lg:col-span-5 flex flex-col gap-3.5">
+                                {/* Card 1: Neue Lobby erstellen */}
+                                <div className="rounded-2xl bg-gradient-to-b from-white/[0.06] to-black/35 border border-yellow-500/25 p-4 shadow-inner flex flex-col">
+                                    <div className="flex items-center justify-between gap-2 mb-3">
+                                        <span className="text-[11px] font-black uppercase tracking-[0.18em] text-yellow-300/90">
+                                            {lang === 'de' ? 'Neue Lobby' : 'New Lobby'}
+                                        </span>
+                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${isPublicLobby
+                                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
+                                            : 'bg-amber-500/15 text-amber-300 border-amber-400/35'}`}>
+                                            {isPublicLobby
+                                                ? (lang === 'de' ? 'Offen für alle' : 'Open to all')
+                                                : (lang === 'de' ? 'Nur mit Code' : 'Code required')}
+                                        </span>
+                                    </div>
+
+                                    {renderVisibilityToggle(false)}
+
+                                    <p className="text-[11px] text-gray-300/75 leading-relaxed mb-3.5 min-h-[30px]">
+                                        {isPublicLobby
+                                            ? (lang === 'de'
+                                                ? 'Erscheint offen in der Server-Liste – jeder kann mit 1 Klick beitreten.'
+                                                : 'Listed openly in the server browser – anyone can join in 1 click.')
+                                            : (lang === 'de'
+                                                ? 'Erscheint als gesperrt – Beitritt nur per 6-stelligem Raum-Code oder Link.'
+                                                : 'Listed as locked – join only with the 6-character room code or link.')}
+                                    </p>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => handleCreateLobby(isPublicLobby)}
+                                        disabled={isConnecting}
+                                        className={`w-full py-3.5 px-4 rounded-xl font-black text-sm sm:text-base uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 ${isConnecting ? 'bg-yellow-700/60 text-yellow-100 cursor-wait border border-yellow-500/30' : 'btn-gold'}`}
+                                    >
+                                        {isConnecting ? (
+                                            <div className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin"></div>
+                                        ) : (
+                                            <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.6">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                                            </svg>
+                                        )}
+                                        <span>{T.hostBtn}</span>
+                                    </button>
+                                </div>
+
+                                {/* Card 2: Direkt mit Raum-Code beitreten */}
+                                <form
+                                    onSubmit={(e) => { e.preventDefault(); handleJoinLobby(); }}
+                                    className="rounded-2xl bg-black/35 border border-white/12 p-4 flex flex-col"
+                                >
+                                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                                        <label htmlFor="quick-join-code-input" className="text-[11px] font-black uppercase tracking-[0.18em] text-gray-300/90">
+                                            {lang === 'de' ? 'Mit Raum-Code beitreten' : 'Join with Room Code'}
+                                        </label>
+                                        <span className="text-[10px] font-bold text-gray-400">Enter ↵</span>
+                                    </div>
+
+                                    {privateHintHost && (
+                                        <div className="mb-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[11px] font-bold flex items-center justify-between gap-2 animate-fade-in">
+                                            <span className="truncate">
+                                                🔒 {lang === 'de' ? `Code für ${privateHintHost}s Lobby eingeben` : `Enter code for ${privateHintHost}'s lobby`}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setPrivateHintHost(null)}
+                                                className="text-amber-300/80 hover:text-white shrink-0 px-1"
+                                                aria-label="Clear"
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                    )}
+
+                                    <div className="flex items-stretch gap-2">
+                                        <input
+                                            ref={quickCodeInputRef}
+                                            id="quick-join-code-input"
+                                            type="text"
+                                            autoCapitalize="characters"
+                                            autoComplete="off"
+                                            enterKeyHint="go"
+                                            spellCheck={false}
+                                            value={joinCodeInput}
+                                            onChange={e => {
+                                                setJoinCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6));
+                                                setErrorMessage("");
+                                            }}
+                                            maxLength={6}
+                                            placeholder="ABC123"
+                                            className={`flex-1 min-w-0 py-2.5 px-3 rounded-xl bg-black/55 border text-yellow-300 font-black text-center text-lg tracking-[0.22em] pl-[0.22em] focus:outline-none transition-all placeholder-white/20 uppercase ${privateHintHost ? 'border-amber-400/70 shadow-[0_0_16px_rgba(245,158,11,0.22)]' : 'border-yellow-500/30 focus:border-yellow-400 focus:shadow-[0_0_14px_rgba(250,204,21,0.2)]'}`}
+                                        />
+                                        <button
+                                            type="submit"
+                                            disabled={joinCodeInput.length < 3 || isConnecting}
+                                            className={`px-4 rounded-xl font-black text-xs sm:text-sm uppercase tracking-wider shrink-0 transition-all ${joinCodeInput.length >= 3 && !isConnecting ? 'btn-emerald' : 'bg-white/[0.06] text-gray-500 border border-white/10 cursor-not-allowed'}`}
+                                        >
+                                            {T.joinRoomBtn}
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+
+                            {/* RECHTE SPALTE: Live Server-Liste */}
+                            <div className="lg:col-span-7 rounded-2xl bg-black/40 border border-white/12 p-4 flex flex-col min-h-[240px] lg:min-h-[360px]">
+                                <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10 shrink-0">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <span className={`w-2 h-2 rounded-full shrink-0 ${serverStatus === 'online' ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse' : 'bg-gray-500'}`}></span>
+                                        <h2 className="text-xs sm:text-sm font-black uppercase tracking-[0.16em] text-white truncate">
+                                            {lang === 'de' ? 'Live Server-Liste' : 'Live Server List'}
+                                        </h2>
+                                        <span className="px-2 py-0.5 rounded-full bg-white/[0.08] border border-white/12 text-[11px] font-black text-yellow-300 shrink-0">
+                                            {activeRooms.length}
+                                        </span>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={fetchRooms}
+                                        disabled={isLoadingRooms}
+                                        title={lang === 'de' ? 'Aktualisieren' : 'Refresh'}
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-[11px] font-bold text-gray-200 transition-all active:scale-95 shrink-0"
+                                    >
+                                        <svg className={`w-3.5 h-3.5 ${isLoadingRooms ? 'animate-spin text-yellow-300' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                                         </svg>
+                                        <span className="hidden sm:inline">{lang === 'de' ? 'Aktualisieren' : 'Refresh'}</span>
+                                    </button>
+                                </div>
+
+                                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-2 pr-0.5 max-h-[260px] lg:max-h-[310px]">
+                                    {activeRooms.length === 0 ? (
+                                        <div className="h-full min-h-[175px] flex flex-col items-center justify-center text-center px-4 py-6 rounded-xl border border-dashed border-white/12 bg-white/[0.02]">
+                                            <div className="w-11 h-11 rounded-2xl bg-yellow-400/10 border border-yellow-400/25 flex items-center justify-center text-yellow-300/80 mb-3">
+                                                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+                                                </svg>
+                                            </div>
+                                            <p className="text-sm font-bold text-gray-200 mb-1">
+                                                {lang === 'de' ? 'Aktuell keine Lobbys offen' : 'No active lobbies right now'}
+                                            </p>
+                                            <p className="text-xs text-gray-400 max-w-xs leading-relaxed">
+                                                {lang === 'de'
+                                                    ? 'Erstelle links eine öffentliche Lobby für alle oder eine private Lobby mit Raum-Code.'
+                                                    : 'Create a public lobby for anyone or a private lobby with a room code on the left.'}
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        activeRooms.map((room, idx) => {
+                                            const isInGame = room.phase !== 'lobby';
+                                            const isFull = room.playerCount >= (room.maxPlayers || MAX_PLAYERS);
+                                            const canDirectJoin = !isInGame && !isFull && room.isPublic && room.roomCode;
+                                            const isLockedOpen = !isInGame && !isFull && !room.isPublic;
+                                            const avatarStyle = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+
+                                            return (
+                                                <div
+                                                    key={room.id || `${room.hostName}-${idx}`}
+                                                    className={`rounded-xl p-3 border transition-all flex items-center justify-between gap-3 ${canDirectJoin
+                                                        ? 'bg-white/[0.05] hover:bg-white/[0.09] border-emerald-400/25 hover:border-emerald-400/50'
+                                                        : (isLockedOpen
+                                                            ? 'bg-white/[0.04] hover:bg-white/[0.08] border-amber-400/25 hover:border-amber-400/50'
+                                                            : 'bg-black/25 border-white/10 opacity-70')}`}
+                                                >
+                                                    <div className="flex items-center gap-3 min-w-0">
+                                                        <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${avatarStyle} flex items-center justify-center text-xs font-black shrink-0 shadow-md relative`}>
+                                                            {getPlayerInitials(room.hostName)}
+                                                            <span className="absolute -bottom-1 -right-1 text-[10px] leading-none bg-black/85 rounded-full p-0.5 border border-white/20">
+                                                                {room.isPublic ? '🌐' : '🔒'}
+                                                            </span>
+                                                        </div>
+
+                                                        <div className="min-w-0">
+                                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                                <span className="font-black text-sm text-white truncate max-w-[140px] sm:max-w-[190px]">
+                                                                    {room.lobbyName || room.hostName}
+                                                                </span>
+                                                                <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full border shrink-0 ${room.isPublic
+                                                                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
+                                                                    : 'bg-amber-500/15 text-amber-300 border-amber-400/35'}`}>
+                                                                    {room.isPublic
+                                                                        ? (lang === 'de' ? 'Öffentlich' : 'Public')
+                                                                        : (lang === 'de' ? 'Privat' : 'Private')}
+                                                                </span>
+                                                            </div>
+
+                                                            <div className="flex items-center gap-2 mt-1">
+                                                                <span className="text-[11px] font-bold text-gray-300">
+                                                                    {room.playerCount}/{room.maxPlayers || MAX_PLAYERS} {T.players}
+                                                                </span>
+                                                                <div className="flex items-center gap-1" aria-hidden="true">
+                                                                    {Array.from({ length: room.maxPlayers || MAX_PLAYERS }).map((_, dotIdx) => (
+                                                                        <span
+                                                                            key={dotIdx}
+                                                                            className={`w-1.5 h-1.5 rounded-full ${dotIdx < room.playerCount ? 'bg-yellow-400' : 'bg-white/15'}`}
+                                                                        />
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="shrink-0">
+                                                        {isInGame ? (
+                                                            <span className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/10 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                                                                {lang === 'de' ? 'Im Spiel' : 'In Game'}
+                                                            </span>
+                                                        ) : isFull ? (
+                                                            <span className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-400/30 text-[11px] font-bold text-red-300 uppercase tracking-wider">
+                                                                {T.full}
+                                                            </span>
+                                                        ) : canDirectJoin ? (
+                                                            <button
+                                                                type="button"
+                                                                disabled={isConnecting}
+                                                                onClick={() => handleJoinLobby(room.roomCode)}
+                                                                className="px-3.5 py-2 rounded-xl btn-emerald text-xs font-black uppercase tracking-wider active:scale-95 transition-transform"
+                                                            >
+                                                                {T.joinRoomBtn}
+                                                            </button>
+                                                        ) : (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleSelectPrivateRoom(room)}
+                                                                className="px-3 py-2 rounded-xl bg-amber-500/18 hover:bg-amber-500/28 border border-amber-400/45 text-amber-200 text-xs font-black uppercase tracking-wider active:scale-95 transition-all flex items-center gap-1"
+                                                            >
+                                                                <span aria-hidden="true">🔒</span>
+                                                                <span>Code</span>
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })
                                     )}
                                 </div>
-                                <div className="flex flex-col min-w-0">
-                                    <span className="font-black text-base sm:text-lg lg:text-xl leading-tight uppercase tracking-wide">{T.hostBtn}</span>
-                                    <span className="text-[11px] sm:text-xs lg:text-sm font-semibold opacity-75 truncate">{T.hostSub}</span>
-                                </div>
-                            </button>
-
-                            <button
-                                onClick={() => { setErrorMessage(""); setView('join'); }}
-                                disabled={isConnecting}
-                                className="w-full p-4 lg:p-5 rounded-2xl text-left transition-all flex items-center gap-3.5 lg:gap-4 bg-white/[0.06] border border-yellow-400/35 text-white hover:bg-white/[0.11] hover:border-yellow-400/70 active:scale-[0.98]"
-                            >
-                                <div className="w-11 h-11 lg:w-12 lg:h-12 rounded-xl bg-yellow-400/15 border border-yellow-400/30 text-yellow-300 flex items-center justify-center shrink-0">
-                                    <svg className="w-5 h-5 lg:w-6 lg:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4">
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-                                    </svg>
-                                </div>
-                                <div className="flex flex-col min-w-0">
-                                    <span className="font-black text-base sm:text-lg lg:text-xl leading-tight uppercase tracking-wide text-yellow-200">{T.joinBtn}</span>
-                                    <span className="text-[11px] sm:text-xs lg:text-sm text-gray-300/75 truncate">{T.joinSub}</span>
-                                </div>
-                            </button>
+                            </div>
                         </div>
                     </div>
                 )}
@@ -821,7 +1123,10 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                         )}
 
                         <div className="lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start">
-                            <div>{renderInviteCard()}</div>
+                            <div>
+                                {renderVisibilityToggle(true)}
+                                {renderInviteCard()}
+                            </div>
 
                             <div className="mb-3 lg:mb-0">
                                 <h3 className="text-gray-300/80 text-[11px] lg:text-xs font-bold uppercase tracking-widest mb-2 flex items-center justify-between">
