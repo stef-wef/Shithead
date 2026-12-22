@@ -93,8 +93,31 @@ const AppContent = () => {
         if (prevPhaseRef.current !== 'menu' && gameState.phase === 'menu') {
             setMenuScreen('home');
         }
+        if (prevPhaseRef.current !== 'finished' && gameState.phase === 'finished' && window.ShitheadSFX && window.ShitheadSFX.win) {
+            window.ShitheadSFX.win();
+        }
         prevPhaseRef.current = gameState.phase;
     }, [gameState.phase]);
+
+    React.useEffect(() => {
+        if (window.ShitheadSFX && window.ShitheadSFX.setLobbyMusicActive) {
+            window.ShitheadSFX.setLobbyMusicActive(gameState.phase === 'menu' || gameState.phase === 'finished');
+        }
+    }, [gameState.phase]);
+
+    React.useEffect(() => {
+        const unlockAudio = () => {
+            if (window.ShitheadSFX && window.ShitheadSFX.unlock) {
+                window.ShitheadSFX.unlock();
+            }
+        };
+        window.addEventListener('pointerdown', unlockAudio, { once: true });
+        window.addEventListener('keydown', unlockAudio, { once: true });
+        return () => {
+            window.removeEventListener('pointerdown', unlockAudio);
+            window.removeEventListener('keydown', unlockAudio);
+        };
+    }, []);
 
     const lang = gameState.language || 'de';
     const normalizedName = playerName.trim().toLowerCase();

@@ -84,6 +84,9 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
     const [jokerDesign, setJokerDesign] = React.useState(() => localStorage.getItem('shithead_joker_design') || 'origami');
     const [tableBg, setTableBg] = React.useState(() => localStorage.getItem('shithead_table_bg') || 'red');
     const [soundOn, setSoundOn] = React.useState(() => localStorage.getItem('shithead_sound') !== 'off');
+    const [sfxVolume, setSfxVolume] = React.useState(() => Math.round((window.ShitheadSFX ? window.ShitheadSFX.getSfxVolume() : 0.75) * 100));
+    const [musicOn, setMusicOn] = React.useState(() => localStorage.getItem('shithead_music') !== 'off');
+    const [musicVolume, setMusicVolume] = React.useState(() => Math.round((window.ShitheadSFX ? window.ShitheadSFX.getMusicVolume() : 0.45) * 100));
     const [showExitConfirm, setShowExitConfirm] = React.useState(false);
 
     React.useEffect(() => {
@@ -117,8 +120,32 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
     }, [tableBg]);
 
     React.useEffect(() => {
-        localStorage.setItem('shithead_sound', soundOn ? 'on' : 'off');
+        if (window.ShitheadSFX && window.ShitheadSFX.setSfxEnabled) {
+            window.ShitheadSFX.setSfxEnabled(soundOn);
+        } else {
+            localStorage.setItem('shithead_sound', soundOn ? 'on' : 'off');
+        }
     }, [soundOn]);
+
+    React.useEffect(() => {
+        if (window.ShitheadSFX && window.ShitheadSFX.setSfxVolume) {
+            window.ShitheadSFX.setSfxVolume(sfxVolume / 100);
+        }
+    }, [sfxVolume]);
+
+    React.useEffect(() => {
+        if (window.ShitheadSFX && window.ShitheadSFX.setMusicEnabled) {
+            window.ShitheadSFX.setMusicEnabled(musicOn);
+        } else {
+            localStorage.setItem('shithead_music', musicOn ? 'on' : 'off');
+        }
+    }, [musicOn]);
+
+    React.useEffect(() => {
+        if (window.ShitheadSFX && window.ShitheadSFX.setMusicVolume) {
+            window.ShitheadSFX.setMusicVolume(musicVolume / 100);
+        }
+    }, [musicVolume]);
 
     const T = window.TRANSLATIONS[lang] || window.TRANSLATIONS['en'];
 
@@ -240,8 +267,99 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
                             </div>
                         </div>
 
-                        {/* Animationen + Sound + Sprache (auf PC sauber in einer kompakten 2-Spalten-Zeile) */}
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 lg:gap-4">
+                        {/* Audio: Soundeffekte & Lobby-Musik mit Lautstärke-Reglern */}
+                        <div className="grid grid-cols-2 gap-2 lg:gap-4">
+                            {/* Soundeffekte Slider */}
+                            <div className="rounded-xl bg-black/35 border border-white/10 px-2.5 py-2 lg:px-3.5 lg:py-2.5 flex flex-col gap-1.5">
+                                <div className="flex items-center justify-between gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const next = !soundOn;
+                                            setSoundOn(next);
+                                            if (next && window.ShitheadSFX) {
+                                                setTimeout(() => window.ShitheadSFX.playCard(), 20);
+                                            }
+                                        }}
+                                        aria-label={T.soundLabel}
+                                        className="flex items-center gap-1.5 min-w-0 group"
+                                    >
+                                        <svg className={`w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0 transition-colors ${soundOn && sfxVolume > 0 ? 'text-yellow-300' : 'text-gray-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                                            {soundOn && sfxVolume > 0 ? (
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M11 5L6 9H2v6h4l5 4V5zm4.54 3.46a5 5 0 010 7.07m2.83-9.9a9 9 0 010 12.73" />
+                                            ) : (
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M11 5L6 9H2v6h4l5 4V5zm10 4l-6 6m0-6l6 6" />
+                                            )}
+                                        </svg>
+                                        <span className="text-[10px] lg:text-xs font-bold uppercase tracking-wider text-yellow-200/80 group-hover:text-white truncate">
+                                            {lang === 'de' ? 'Effekte' : 'SFX'}
+                                        </span>
+                                    </button>
+                                    <span className="text-[10px] lg:text-xs font-black tabular-nums text-yellow-300/90 shrink-0">
+                                        {soundOn ? `${sfxVolume}%` : (lang === 'de' ? 'Aus' : 'Off')}
+                                    </span>
+                                </div>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="100"
+                                    step="1"
+                                    aria-label={T.soundLabel}
+                                    value={soundOn ? sfxVolume : 0}
+                                    onChange={(e) => {
+                                        const val = Number(e.target.value);
+                                        setSfxVolume(val);
+                                        if (val > 0 && !soundOn) setSoundOn(true);
+                                        if (val === 0 && soundOn) setSoundOn(false);
+                                    }}
+                                    onMouseUp={() => { if (soundOn && sfxVolume > 0 && window.ShitheadSFX) window.ShitheadSFX.playCard(); }}
+                                    onTouchEnd={() => { if (soundOn && sfxVolume > 0 && window.ShitheadSFX) window.ShitheadSFX.playCard(); }}
+                                    className="audio-slider w-full"
+                                    style={{ background: `linear-gradient(to right, #facc15 0%, #facc15 ${soundOn ? sfxVolume : 0}%, rgba(255,255,255,0.16) ${soundOn ? sfxVolume : 0}%, rgba(255,255,255,0.16) 100%)` }}
+                                />
+                            </div>
+
+                            {/* Lobby-Musik Slider */}
+                            <div className="rounded-xl bg-black/35 border border-white/10 px-2.5 py-2 lg:px-3.5 lg:py-2.5 flex flex-col gap-1.5">
+                                <div className="flex items-center justify-between gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => setMusicOn(!musicOn)}
+                                        aria-label={lang === 'de' ? 'Lobby-Musik' : 'Lobby Music'}
+                                        className="flex items-center gap-1.5 min-w-0 group"
+                                    >
+                                        <svg className={`w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0 transition-colors ${musicOn && musicVolume > 0 ? 'text-yellow-300' : 'text-gray-500'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 19V6l12-2v13M9 19a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zm12-2a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
+                                        </svg>
+                                        <span className="text-[10px] lg:text-xs font-bold uppercase tracking-wider text-yellow-200/80 group-hover:text-white truncate">
+                                            {lang === 'de' ? 'Musik' : 'Music'}
+                                        </span>
+                                    </button>
+                                    <span className="text-[10px] lg:text-xs font-black tabular-nums text-yellow-300/90 shrink-0">
+                                        {musicOn ? `${musicVolume}%` : (lang === 'de' ? 'Aus' : 'Off')}
+                                    </span>
+                                </div>
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="100"
+                                    step="1"
+                                    aria-label={lang === 'de' ? 'Lobby-Musik' : 'Lobby Music'}
+                                    value={musicOn ? musicVolume : 0}
+                                    onChange={(e) => {
+                                        const val = Number(e.target.value);
+                                        setMusicVolume(val);
+                                        if (val > 0 && !musicOn) setMusicOn(true);
+                                        if (val === 0 && musicOn) setMusicOn(false);
+                                    }}
+                                    className="audio-slider w-full"
+                                    style={{ background: `linear-gradient(to right, #facc15 0%, #facc15 ${musicOn ? musicVolume : 0}%, rgba(255,255,255,0.16) ${musicOn ? musicVolume : 0}%, rgba(255,255,255,0.16) 100%)` }}
+                                />
+                            </div>
+                        </div>
+
+                        {/* Animationen + Sprache */}
+                        <div className={`grid ${onChangeLanguage ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'} gap-2 lg:gap-4`}>
                             <div>
                                 <label className="block text-yellow-200/70 text-[10px] lg:text-xs font-bold mb-1 lg:mb-1.5 uppercase tracking-widest">{T.speedLabel}</label>
                                 <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-black/35 border border-white/10">
@@ -261,46 +379,24 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
                                 </div>
                             </div>
 
-                            <div className={`grid ${onChangeLanguage ? 'grid-cols-2' : 'grid-cols-1'} gap-2 lg:gap-3`}>
+                            {onChangeLanguage && (
                                 <div>
                                     <label className="block text-yellow-200/70 text-[10px] lg:text-xs font-bold mb-1 lg:mb-1.5 uppercase tracking-widest">
-                                        {T.soundLabel}
+                                        {lang === 'de' ? 'Sprache' : 'Language'}
                                     </label>
                                     <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black/35 border border-white/10">
-                                        {[
-                                            { id: true, label: T.soundOn },
-                                            { id: false, label: T.soundOff }
-                                        ].map(item => (
+                                        {[{ id: 'de', label: 'DE' }, { id: 'en', label: 'EN' }].map(item => (
                                             <button
-                                                key={String(item.id)}
-                                                onClick={() => setSoundOn(item.id)}
-                                                className={`py-1 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-all ${soundOn === item.id ? 'bg-gradient-to-b from-yellow-300 to-yellow-500 text-black' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
+                                                key={item.id}
+                                                onClick={() => onChangeLanguage(item.id)}
+                                                className={`py-1 sm:py-1.5 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-all ${lang === item.id ? 'bg-gradient-to-b from-yellow-300 to-yellow-500 text-black' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
                                             >
                                                 {item.label}
                                             </button>
                                         ))}
                                     </div>
                                 </div>
-
-                                {onChangeLanguage && (
-                                    <div>
-                                        <label className="block text-yellow-200/70 text-[10px] lg:text-xs font-bold mb-1 lg:mb-1.5 uppercase tracking-widest">
-                                            {lang === 'de' ? 'Sprache' : 'Language'}
-                                        </label>
-                                        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black/35 border border-white/10">
-                                            {[{ id: 'de', label: 'DE' }, { id: 'en', label: 'EN' }].map(item => (
-                                                <button
-                                                    key={item.id}
-                                                    onClick={() => onChangeLanguage(item.id)}
-                                                    className={`py-1 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-all ${lang === item.id ? 'bg-gradient-to-b from-yellow-300 to-yellow-500 text-black' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
-                                                >
-                                                    {item.label}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
+                            )}
                         </div>
                     </div>
 

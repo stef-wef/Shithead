@@ -886,7 +886,9 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     nextState.forcedUnder7 = false;
                     if (window.ShitheadSFX) window.ShitheadSFX.burn();
                 } else if (window.ShitheadSFX) {
-                    window.ShitheadSFX.playCard();
+                    if (jokerCount > 0 && window.ShitheadSFX.joker) window.ShitheadSFX.joker();
+                    else if (rankToPlay === '8' && window.ShitheadSFX.skip) window.ShitheadSFX.skip();
+                    else window.ShitheadSFX.playCard();
                 }
                 if (rankToPlay === '8') {
                     nextState.history.unshift(`${pName} ${window.TRANSLATIONS[lang].logSkip} ${cardsToPlay.length}x!`);
@@ -933,7 +935,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                         nextState.burningPile = [...nextState.playPile];
                         nextState.playPile = [];
                         skipCount = 0;
-                        nextState.forcedUnder7 = false; 
+                        nextState.forcedUnder7 = false;
+                        if (window.ShitheadSFX) window.ShitheadSFX.burn();
                     }
                 }
 

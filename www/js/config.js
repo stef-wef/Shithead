@@ -291,38 +291,431 @@ window.getClientId = getClientId;
 
 window.ShitheadSFX = (() => {
   let ctx = null;
-  const isEnabled = () => {
+  let sfxMaster = null;
+  let musicMaster = null;
+  let reverbNode = null;
+  let noiseBuffer = null;
+
+  let musicTimer = null;
+  let musicBar = 0;
+  let musicShouldPlay = false;
+  let musicIsRunning = false;
+
+  const clamp01 = (v, fallback) => {
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : fallback;
+  };
+
+  const getSfxEnabled = () => {
     try { return localStorage.getItem('shithead_sound') !== 'off'; } catch (e) { return true; }
   };
-  const getCtx = () => {
-    if (!isEnabled()) return null;
+  const getSfxVolume = () => {
+    try { return clamp01(localStorage.getItem('shithead_sfx_volume'), 0.75); } catch (e) { return 0.75; }
+  };
+  const getMusicEnabled = () => {
+    try { return localStorage.getItem('shithead_music') !== 'off'; } catch (e) { return true; }
+  };
+  const getMusicVolume = () => {
+    try { return clamp01(localStorage.getItem('shithead_music_volume'), 0.45); } catch (e) { return 0.45; }
+  };
+
+  const buildReverbIR = (c) => {
+    const length = Math.floor(c.sampleRate * 1.9);
+    const ir = c.createBuffer(2, length, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = ir.getChannelData(ch);
+      let lp = 0;
+      for (let i = 0; i < length; i++) {
+        const decay = Math.pow(1 - i / length, 2.7);
+        const white = (Math.random() * 2 - 1) * decay;
+        lp = lp * 0.72 + white * 0.28;
+        data[i] = lp * 0.45;
+      }
+    }
+    return ir;
+  };
+
+  const buildNoiseBuffer = (c) => {
+    const length = Math.floor(c.sampleRate * 1.0);
+    const buf = c.createBuffer(1, length, c.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    return buf;
+  };
+
+  const ensureCtx = () => {
     if (!ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) ctx = new AudioCtx();
+      if (!AudioCtx) return null;
+      ctx = new AudioCtx();
+
+      sfxMaster = ctx.createGain();
+      sfxMaster.gain.value = getSfxEnabled() ? getSfxVolume() : 0;
+      sfxMaster.connect(ctx.destination);
+
+      musicMaster = ctx.createGain();
+      musicMaster.gain.value = 0.0001;
+      musicMaster.connect(ctx.destination);
+
+      reverbNode = ctx.createConvolver();
+      reverbNode.buffer = buildReverbIR(ctx);
+      const reverbWet = ctx.createGain();
+      reverbWet.gain.value = 0.34;
+      reverbNode.connect(reverbWet);
+      reverbWet.connect(musicMaster);
+
+      noiseBuffer = buildNoiseBuffer(ctx);
     }
-    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
     return ctx;
   };
-  const playTone = (freq, dur, type = 'sine', vol = 0.05, delay = 0) => {
-    const c = getCtx();
+
+  const getSfxCtx = () => {
+    if (!getSfxEnabled() || getSfxVolume() <= 0.001) return null;
+    const c = ensureCtx();
+    if (!c) return null;
+    sfxMaster.gain.setTargetAtTime(getSfxVolume(), c.currentTime, 0.02);
+    return c;
+  };
+
+  // --- Cozy Lo-Fi Rhodes & Warm Lounge Lobby Music (72 BPM, F Major / D Minor) ---
+  const CHORDS = [
+    { bass: 174.61, notes: [261.63, 329.63, 392.00, 440.00], melody: [523.25, 659.25, 587.33] }, // Fmaj9
+    { bass: 164.81, notes: [246.94, 293.66, 392.00, 440.00], melody: [523.25, 493.88, 392.00] }, // Em7
+    { bass: 146.83, notes: [261.63, 329.63, 349.23, 440.00], melody: [523.25, 587.33, 659.25] }, // Dm9
+    { bass: 130.81, notes: [246.94, 293.66, 329.63, 392.00], melody: [440.00, 392.00, 329.63] }, // Cmaj9
+    { bass: 116.54, notes: [220.00, 261.63, 293.66, 349.23], melody: [523.25, 440.00, 392.00] }, // Bbmaj7
+    { bass: 110.00, notes: [196.00, 246.94, 261.63, 329.63], melody: [440.00, 523.25, 493.88] }, // Am7
+    { bass: 196.00, notes: [233.08, 293.66, 349.23, 440.00], melody: [587.33, 523.25, 440.00] }, // Gm9
+    { bass: 130.81, notes: [233.08, 293.66, 329.63, 392.00], melody: [440.00, 392.00, 349.23] }  // C9
+  ];
+
+  const playRhodesNote = (c, freq, startTime, duration, vol = 0.075) => {
+    const osc1 = c.createOscillator();
+    const osc2 = c.createOscillator();
+    const filter = c.createBiquadFilter();
+    const env = c.createGain();
+
+    osc1.type = 'sine';
+    osc2.type = 'triangle';
+    osc1.frequency.setValueAtTime(freq, startTime);
+    osc2.frequency.setValueAtTime(freq * 2, startTime);
+
+    const osc2Gain = c.createGain();
+    osc2Gain.gain.setValueAtTime(0.14, startTime);
+    osc2Gain.gain.exponentialRampToValueAtTime(0.015, startTime + Math.min(0.6, duration));
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(2100, startTime);
+    filter.frequency.exponentialRampToValueAtTime(750, startTime + duration);
+
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(vol, startTime + 0.028);
+    env.gain.exponentialRampToValueAtTime(vol * 0.45, startTime + duration * 0.45);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    osc1.connect(filter);
+    osc2.connect(osc2Gain);
+    osc2Gain.connect(filter);
+    filter.connect(env);
+    env.connect(musicMaster);
+    if (reverbNode) env.connect(reverbNode);
+
+    osc1.start(startTime);
+    osc2.start(startTime);
+    osc1.stop(startTime + duration + 0.05);
+    osc2.stop(startTime + duration + 0.05);
+  };
+
+  const playWarmBass = (c, freq, startTime, duration, vol = 0.14) => {
+    const osc = c.createOscillator();
+    const filter = c.createBiquadFilter();
+    const env = c.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq * 0.5, startTime);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(340, startTime);
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(vol, startTime + 0.04);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    osc.connect(filter);
+    filter.connect(env);
+    env.connect(musicMaster);
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.05);
+  };
+
+  const playSoftBrush = (c, startTime, vol = 0.018) => {
+    if (!noiseBuffer) return;
+    const src = c.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filter = c.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(3600, startTime);
+    filter.Q.setValueAtTime(1.4, startTime);
+    const env = c.createGain();
+    env.gain.setValueAtTime(0.0001, startTime);
+    env.gain.linearRampToValueAtTime(vol, startTime + 0.012);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.11);
+    src.connect(filter);
+    filter.connect(env);
+    env.connect(musicMaster);
+    src.start(startTime);
+    src.stop(startTime + 0.13);
+  };
+
+  const scheduleCozyBar = () => {
+    if (!musicIsRunning || !ctx || ctx.state !== 'running') return;
+    const c = ctx;
+    const beat = 60 / 72; // 0.8333s per beat (~3.33s per bar)
+    const barDur = beat * 4;
+    const now = c.currentTime + 0.06;
+    const chord = CHORDS[musicBar % CHORDS.length];
+
+    // Gently rolled Rhodes chord on beat 1
+    chord.notes.forEach((f, idx) => {
+      playRhodesNote(c, f, now + idx * 0.032, barDur * 0.98, 0.062);
+    });
+
+    // Soft re-voicing echo on beat 3.5 for cozy movement
+    if (musicBar % 2 === 0) {
+      playRhodesNote(c, chord.notes[1], now + beat * 2.5, beat * 1.5, 0.036);
+      playRhodesNote(c, chord.notes[3], now + beat * 2.53, beat * 1.5, 0.032);
+    }
+
+    // Warm upright bass on beat 1 & beat 3
+    playWarmBass(c, chord.bass, now, beat * 2.2, 0.15);
+    playWarmBass(c, chord.bass * 1.5, now + beat * 2.5, beat * 1.4, 0.085);
+
+    // Delicate felt-piano melody notes with breathing room
+    const m = chord.melody;
+    if (musicBar % 4 !== 3) {
+      playRhodesNote(c, m[0], now + beat * 1.0, beat * 1.4, 0.042);
+      playRhodesNote(c, m[1], now + beat * 2.0, beat * 1.1, 0.038);
+      if (musicBar % 2 === 1) {
+        playRhodesNote(c, m[2], now + beat * 3.0, beat * 1.3, 0.034);
+      }
+    } else {
+      playRhodesNote(c, m[0], now + beat * 1.5, beat * 2.1, 0.04);
+    }
+
+    // Subtle jazz brush pulse on beats 2 & 4
+    playSoftBrush(c, now + beat * 1.0, 0.014);
+    playSoftBrush(c, now + beat * 3.0, 0.012);
+
+    musicBar = (musicBar + 1) % CHORDS.length;
+    musicTimer = setTimeout(scheduleCozyBar, Math.round(barDur * 1000) - 40);
+  };
+
+  const applyMusicGain = (fadeSec = 0.6) => {
+    if (!ctx || !musicMaster) return;
+    const target = (musicShouldPlay && getMusicEnabled()) ? Math.max(0.0001, getMusicVolume() * 0.65) : 0.0001;
+    try {
+      musicMaster.gain.cancelScheduledValues(ctx.currentTime);
+      musicMaster.gain.setTargetAtTime(target, ctx.currentTime, fadeSec * 0.35);
+    } catch (e) {}
+  };
+
+  const startMusicLoop = () => {
+    if (!musicShouldPlay || !getMusicEnabled() || getMusicVolume() <= 0.001) return;
+    const c = ensureCtx();
     if (!c) return;
+    const kick = () => {
+      if (!musicShouldPlay || !getMusicEnabled()) return;
+      applyMusicGain(1.0);
+      if (!musicIsRunning) {
+        musicIsRunning = true;
+        scheduleCozyBar();
+      }
+    };
+    if (c.state === 'running') {
+      kick();
+    } else {
+      c.resume().then(kick).catch(() => {});
+    }
+  };
+
+  const stopMusicLoop = (fadeSec = 0.7) => {
+    applyMusicGain(fadeSec);
+    if (musicTimer) {
+      clearTimeout(musicTimer);
+      musicTimer = null;
+    }
+    musicIsRunning = false;
+  };
+
+  // --- Upgraded Tactile Sound Effects ---
+  const playFilteredNoise = (c, { dur = 0.06, freq = 2000, q = 1.2, type = 'bandpass', vol = 0.25, delay = 0, endFreq = null }) => {
+    if (!noiseBuffer) return;
+    const t = c.currentTime + delay;
+    const src = c.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filter = c.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.setValueAtTime(freq, t);
+    if (endFreq) filter.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+    filter.Q.setValueAtTime(q, t);
+
+    const env = c.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(vol, t + Math.min(0.008, dur * 0.2));
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    src.connect(filter);
+    filter.connect(env);
+    env.connect(sfxMaster);
+    src.start(t);
+    src.stop(t + dur + 0.02);
+  };
+
+  const playSfxTone = (c, { freq = 440, endFreq = null, dur = 0.14, type = 'sine', vol = 0.14, delay = 0, attack = 0.006 }) => {
     const t = c.currentTime + delay;
     const osc = c.createOscillator();
-    const gain = c.createGain();
+    const env = c.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, t);
-    gain.gain.setValueAtTime(vol, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(gain);
-    gain.connect(c.destination);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(vol, t + attack);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+    osc.connect(env);
+    env.connect(sfxMaster);
     osc.start(t);
-    osc.stop(t + dur + 0.01);
+    osc.stop(t + dur + 0.02);
   };
+
   return {
-    playCard: () => { playTone(320, 0.07, 'triangle', 0.055); playTone(520, 0.06, 'sine', 0.035, 0.02); },
-    burn: () => { playTone(220, 0.14, 'sawtooth', 0.04); playTone(440, 0.18, 'triangle', 0.05, 0.05); playTone(660, 0.22, 'sine', 0.045, 0.1); },
-    take: () => { playTone(240, 0.1, 'sine', 0.045); playTone(170, 0.16, 'sine', 0.045, 0.07); },
-    yourTurn: () => { playTone(587.33, 0.12, 'sine', 0.04); playTone(880, 0.18, 'sine', 0.035, 0.08); },
-    win: () => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.25, 'triangle', 0.05, i * 0.07)); }
+    unlock: () => {
+      const c = ensureCtx();
+      if (c && musicShouldPlay && getMusicEnabled()) {
+        startMusicLoop();
+      }
+    },
+    setLobbyMusicActive: (active) => {
+      musicShouldPlay = !!active;
+      if (musicShouldPlay && getMusicEnabled() && getMusicVolume() > 0.001) {
+        startMusicLoop();
+      } else {
+        stopMusicLoop(0.75);
+      }
+    },
+    setSfxEnabled: (enabled) => {
+      try { localStorage.setItem('shithead_sound', enabled ? 'on' : 'off'); } catch (e) {}
+      if (ctx && sfxMaster) {
+        sfxMaster.gain.setTargetAtTime(enabled ? getSfxVolume() : 0, ctx.currentTime, 0.02);
+      }
+    },
+    setSfxVolume: (vol) => {
+      const v = clamp01(vol, 0.75);
+      try { localStorage.setItem('shithead_sfx_volume', String(v)); } catch (e) {}
+      if (ctx && sfxMaster) {
+        sfxMaster.gain.setTargetAtTime(getSfxEnabled() ? v : 0, ctx.currentTime, 0.02);
+      }
+    },
+    setMusicEnabled: (enabled) => {
+      try { localStorage.setItem('shithead_music', enabled ? 'on' : 'off'); } catch (e) {}
+      if (enabled && musicShouldPlay && getMusicVolume() > 0.001) {
+        startMusicLoop();
+      } else {
+        stopMusicLoop(0.45);
+      }
+    },
+    setMusicVolume: (vol) => {
+      const v = clamp01(vol, 0.45);
+      try { localStorage.setItem('shithead_music_volume', String(v)); } catch (e) {}
+      if (v > 0.001 && musicShouldPlay && getMusicEnabled() && !musicIsRunning) {
+        startMusicLoop();
+      } else {
+        applyMusicGain(0.15);
+      }
+    },
+    getSfxVolume,
+    getMusicVolume,
+    getSfxEnabled,
+    getMusicEnabled,
+
+    // Crisp tactile card snap + soft velvet table thud
+    playCard: () => {
+      const c = getSfxCtx();
+      if (!c) return;
+      playFilteredNoise(c, { dur: 0.055, freq: 2600, endFreq: 900, q: 1.4, vol: 0.34 });
+      playSfxTone(c, { freq: 145, endFreq: 58, dur: 0.075, type: 'triangle', vol: 0.22, attack: 0.003 });
+      playFilteredNoise(c, { dur: 0.035, freq: 4400, q: 2.0, vol: 0.14, delay: 0.012 });
+    },
+
+    // Subtle crisp paper flick when selecting a card in hand
+    cardSelect: () => {
+      const c = getSfxCtx();
+      if (!c) return;
+      playFilteredNoise(c, { dur: 0.032, freq: 3400, endFreq: 1800, q: 2.2, vol: 0.16 });
+      playSfxTone(c, { freq: 520, endFreq: 680, dur: 0.04, type: 'sine', vol: 0.06, attack: 0.002 });
+    },
+
+    // Magical shimmering harp/bell arpeggio for Joker plays
+    joker: () => {
+      const c = getSfxCtx();
+      if (!c) return;
+      playFilteredNoise(c, { dur: 0.06, freq: 3000, endFreq: 1200, q: 1.5, vol: 0.2 });
+      [523.25, 659.25, 783.99, 987.77, 1318.51].forEach((f, i) => {
+        playSfxTone(c, { freq: f, dur: 0.36, type: 'triangle', vol: 0.11 - i * 0.01, delay: i * 0.045, attack: 0.008 });
+      });
+    },
+
+    // Layered fire-whoosh + deep sub-bass boom + ember crackles on Burn (10 / 4-of-a-Kind)
+    burn: () => {
+      const c = getSfxCtx();
+      if (!c) return;
+      playFilteredNoise(c, { dur: 0.52, freq: 220, endFreq: 1650, q: 0.9, type: 'bandpass', vol: 0.36 });
+      playFilteredNoise(c, { dur: 0.42, freq: 1200, endFreq: 260, q: 1.1, type: 'lowpass', vol: 0.28, delay: 0.16 });
+      playSfxTone(c, { freq: 115, endFreq: 36, dur: 0.38, type: 'sine', vol: 0.34, attack: 0.008 });
+      // Crisp ember crackle sparks
+      [0.08, 0.17, 0.26, 0.35].forEach((d, i) => {
+        playFilteredNoise(c, { dur: 0.025, freq: 4200 + i * 650, q: 3.5, vol: 0.16, delay: d });
+      });
+      // Subtle triumphant brass/bell accent
+      playSfxTone(c, { freq: 349.23, dur: 0.26, type: 'triangle', vol: 0.09, delay: 0.05 });
+      playSfxTone(c, { freq: 523.25, dur: 0.32, type: 'triangle', vol: 0.09, delay: 0.11 });
+    },
+
+    // Crisp double-whoosh for Skip (8)
+    skip: () => {
+      const c = getSfxCtx();
+      if (!c) return;
+      playFilteredNoise(c, { dur: 0.12, freq: 1400, endFreq: 3600, q: 1.8, vol: 0.22 });
+      playSfxTone(c, { freq: 440, endFreq: 660, dur: 0.09, type: 'triangle', vol: 0.12 });
+      playSfxTone(c, { freq: 587.33, endFreq: 880, dur: 0.11, type: 'triangle', vol: 0.12, delay: 0.08 });
+    },
+
+    // Card-scoop sweep + gentle descending sigh on Take Pile
+    take: () => {
+      const c = getSfxCtx();
+      if (!c) return;
+      [0, 0.055, 0.11].forEach((d, i) => {
+        playFilteredNoise(c, { dur: 0.07, freq: 1900 - i * 280, endFreq: 750, q: 1.4, vol: 0.22, delay: d });
+      });
+      playSfxTone(c, { freq: 293.66, endFreq: 220, dur: 0.14, type: 'sine', vol: 0.14, delay: 0.04 });
+      playSfxTone(c, { freq: 220, endFreq: 164.81, dur: 0.22, type: 'sine', vol: 0.14, delay: 0.14 });
+    },
+
+    // Polite warm two-note marimba chime when it's your turn
+    yourTurn: () => {
+      const c = getSfxCtx();
+      if (!c) return;
+      playSfxTone(c, { freq: 587.33, dur: 0.16, type: 'sine', vol: 0.12, attack: 0.005 });
+      playSfxTone(c, { freq: 880.0, dur: 0.24, type: 'sine', vol: 0.11, delay: 0.085, attack: 0.005 });
+    },
+
+    // Warm celebratory major-9 fanfare on match finish
+    win: () => {
+      const c = getSfxCtx();
+      if (!c) return;
+      [349.23, 440.0, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        playSfxTone(c, { freq: f, dur: 0.45, type: 'triangle', vol: 0.12, delay: i * 0.075, attack: 0.01 });
+      });
+    }
   };
 })();
