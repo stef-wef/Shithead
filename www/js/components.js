@@ -34,7 +34,7 @@ const JokerFaceSVG = ({ className = "w-full h-full", variant }) => {
   if (JOKER_ARTWORK_STYLES.includes(jokerStyle) && !imgFailed) {
     return (
       <img
-        src={`images/joker_${jokerStyle}_${safeVariant}.jpg`}
+        src={`images/joker_${jokerStyle}_${safeVariant}.jpg?v=2.16.0`}
         alt={`Joker ${jokerStyle} ${safeVariant}`}
         className={`${className} object-fill pointer-events-none select-none`}
         style={jokerStyle === 'balatro' ? { imageRendering: 'pixelated' } : undefined}

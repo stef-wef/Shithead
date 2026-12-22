@@ -275,25 +275,29 @@ const BotsArea = ({ bots, currentPlayerId, isTestMode, lang, isOnline, isHost, h
 
             let scaleClass = "";
             if (bots.length === 1) {
-                scaleClass = isBotTurn ? 'scale-[0.76] lg:scale-[0.94] xl:scale-[1.04] 2xl:scale-[1.12] portrait:scale-[0.78]' : 'scale-[0.68] lg:scale-[0.86] xl:scale-[0.96] 2xl:scale-[1.04] portrait:scale-[0.7]';
+                scaleClass = 'scale-[0.72] lg:scale-[0.9] xl:scale-[1.0] 2xl:scale-[1.08] portrait:scale-[0.74]';
             } else if (bots.length >= 4) {
-                scaleClass = isBotTurn ? 'scale-[0.72] lg:scale-[0.86] xl:scale-[0.96] 2xl:scale-[1.04] portrait:scale-[0.55]' : 'scale-[0.62] lg:scale-[0.78] xl:scale-[0.88] 2xl:scale-[0.96] portrait:scale-[0.45]';
+                scaleClass = 'scale-[0.66] lg:scale-[0.82] xl:scale-[0.92] 2xl:scale-[1.0] portrait:scale-[0.5]';
             } else {
-                scaleClass = isBotTurn ? 'scale-[0.74] lg:scale-[0.9] xl:scale-[1.0] 2xl:scale-[1.08] portrait:scale-[0.55]' : 'scale-[0.65] lg:scale-[0.82] xl:scale-[0.92] 2xl:scale-[1.0] portrait:scale-[0.45]';
+                scaleClass = 'scale-[0.68] lg:scale-[0.86] xl:scale-[0.96] 2xl:scale-[1.04] portrait:scale-[0.5]';
             }
+
+            const highlightHand = isBotTurn && botHasHand;
+            const highlightTableFaceUp = isBotTurn && !botHasHand && botHasFaceUp;
+            const highlightTableFaceDown = isBotTurn && !botHasHand && !botHasFaceUp && botHasFaceDown;
 
             return (
                 <div key={`bot-${p.id}`} id={`player-node-${p.id}`} className={`${posClass} flex flex-col items-center p-1 transition-all duration-300 z-10 pointer-events-none ${scaleClass}`}>
                     
                     {!p.finishedRank && (
-                        <div className={`relative z-20 h-[4.5rem] sm:h-[5.5rem] xl:h-[6.4rem] 2xl:h-[7rem] w-full min-w-[5rem] flex justify-center items-end transition-all duration-300 ${isBotTurn && botHasHand ? 'drop-shadow-[0_0_22px_rgba(250,204,21,0.95)] scale-[1.07]' : ''}`}>
+                        <div className={`relative z-20 h-[4.5rem] sm:h-[5.5rem] xl:h-[6.4rem] 2xl:h-[7rem] w-full min-w-[5rem] flex justify-center items-end transition-all duration-300 ${highlightHand ? 'drop-shadow-[0_0_24px_rgba(250,204,21,0.98)] scale-[1.1] -translate-y-1' : ''}`}>
                             {p.hand.map((card, i) => {
                                 const botSpacing = Math.min(12, Math.max(4, 80 / p.hand.length));
                                 const angle = (i - (p.hand.length - 1) / 2) * Math.min(5, 30 / p.hand.length);
                                 const yOffset = Math.abs(angle) * 0.35; 
                                 return (
                                     <div key={i} className="absolute bottom-0 origin-bottom" style={{ transform: `translateX(-50%) rotate(${angle}deg) translateY(${yOffset}px)`, left: `calc(50% + ${(i - (p.hand.length - 1) / 2) * botSpacing}px)` }}>
-                                        <window.Card card={card} hidden={!isTestMode} small={true} className="shadow-lg border-white/40" />
+                                        <window.Card card={card} hidden={!isTestMode} small={true} className={`shadow-lg transition-all duration-300 ${highlightHand ? 'border-yellow-300 ring-1 ring-yellow-400/70' : 'border-white/40'}`} />
                                     </div>
                                 );
                             })}
@@ -301,17 +305,17 @@ const BotsArea = ({ bots, currentPlayerId, isTestMode, lang, isOnline, isHost, h
                     )}
 
                     {!p.finishedRank && (
-                        <div className={`flex justify-center gap-1.5 mt-2 sm:mt-2.5 mb-0.5 relative z-10 min-w-max transition-all duration-300 ${isBotTurn && !botHasHand && (botHasFaceUp || botHasFaceDown) ? 'scale-[1.06]' : ''}`}>
+                        <div className={`flex justify-center gap-1.5 mt-2 sm:mt-2.5 mb-0.5 relative z-10 min-w-max transition-all duration-300 ${(highlightTableFaceUp || highlightTableFaceDown) ? 'scale-[1.08]' : ''}`}>
                             {[0, 1, 2].map(i => {
                                 const fd = p.faceDown[i];
                                 const fu = p.faceUp[i];
                                 if (!fd && !fu) return <div key={i} className="bot-card-placeholder border-2 border-dashed border-white/10 bg-black/20 rounded-xl shrink-0"></div>;
-                                const highlightFaceUp = isBotTurn && !botHasHand && botHasFaceUp && !!fu;
-                                const highlightFaceDown = isBotTurn && !botHasHand && !botHasFaceUp && botHasFaceDown && !!fd;
+                                const highlightFaceUp = highlightTableFaceUp && !!fu;
+                                const highlightFaceDown = highlightTableFaceDown && !!fd;
                                 return (
                                     <div key={i} className="relative bot-card-placeholder shrink-0">
-                                        {fd && <window.Card card={fd} hidden={!isTestMode} small={true} className={`absolute top-0 left-0 shadow-none w-full h-full ${highlightFaceDown ? 'border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.95)]' : 'border-white/50'}`} />}
-                                        {fu && <window.Card card={fu} small={true} className={`absolute top-1 left-1 shadow-[2px_2px_8px_rgba(0,0,0,0.8)] z-10 w-full h-full ${highlightFaceUp ? 'border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.95)]' : ''}`} />}
+                                        {fd && <window.Card card={fd} hidden={!isTestMode} small={true} className={`absolute top-0 left-0 shadow-none w-full h-full transition-all duration-300 ${highlightFaceDown ? 'border-yellow-400 ring-2 ring-yellow-400/70 shadow-[0_0_22px_rgba(250,204,21,0.95)]' : 'border-white/50'}`} />}
+                                        {fu && <window.Card card={fu} small={true} className={`absolute top-1 left-1 shadow-[2px_2px_8px_rgba(0,0,0,0.8)] z-10 w-full h-full transition-all duration-300 ${highlightFaceUp ? 'border-yellow-400 ring-2 ring-yellow-400/70 shadow-[0_0_22px_rgba(250,204,21,0.95)]' : ''}`} />}
                                     </div>
                                 );
                             })}

@@ -335,11 +335,23 @@ window.ShitheadSFX = (() => {
     return ir;
   };
 
+  // True Paul-Kellet Pink Noise (-3dB/oct) for warm, realistic acoustic card paper & felt foley
   const buildNoiseBuffer = (c) => {
-    const length = Math.floor(c.sampleRate * 1.0);
+    const length = Math.floor(c.sampleRate * 1.5);
     const buf = c.createBuffer(1, length, c.sampleRate);
     const data = buf.getChannelData(0);
-    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+      b6 = white * 0.115926;
+    }
     return buf;
   };
 
@@ -360,7 +372,7 @@ window.ShitheadSFX = (() => {
       reverbNode = ctx.createConvolver();
       reverbNode.buffer = buildReverbIR(ctx);
       const reverbWet = ctx.createGain();
-      reverbWet.gain.value = 0.34;
+      reverbWet.gain.value = 0.32;
       reverbNode.connect(reverbWet);
       reverbWet.connect(musicMaster);
 
@@ -380,40 +392,40 @@ window.ShitheadSFX = (() => {
     return c;
   };
 
-  // --- Cozy Lo-Fi Rhodes & Warm Lounge Lobby Music (72 BPM, F Major / D Minor) ---
+  // --- Sunny, Happy & Cozy Café-Bossa Lounge Music (92 BPM, Bright C Major / G Major) ---
   const CHORDS = [
-    { bass: 174.61, notes: [261.63, 329.63, 392.00, 440.00], melody: [523.25, 659.25, 587.33] }, // Fmaj9
-    { bass: 164.81, notes: [246.94, 293.66, 392.00, 440.00], melody: [523.25, 493.88, 392.00] }, // Em7
-    { bass: 146.83, notes: [261.63, 329.63, 349.23, 440.00], melody: [523.25, 587.33, 659.25] }, // Dm9
-    { bass: 130.81, notes: [246.94, 293.66, 329.63, 392.00], melody: [440.00, 392.00, 329.63] }, // Cmaj9
-    { bass: 116.54, notes: [220.00, 261.63, 293.66, 349.23], melody: [523.25, 440.00, 392.00] }, // Bbmaj7
-    { bass: 110.00, notes: [196.00, 246.94, 261.63, 329.63], melody: [440.00, 523.25, 493.88] }, // Am7
-    { bass: 196.00, notes: [233.08, 293.66, 349.23, 440.00], melody: [587.33, 523.25, 440.00] }, // Gm9
-    { bass: 130.81, notes: [233.08, 293.66, 329.63, 392.00], melody: [440.00, 392.00, 349.23] }  // C9
+    { bass: 130.81, notes: [261.63, 329.63, 392.00, 493.88], melody: [523.25, 587.33, 659.25] }, // Cmaj7
+    { bass: 196.00, notes: [246.94, 293.66, 392.00, 440.00], melody: [659.25, 783.99, 659.25] }, // G6
+    { bass: 174.61, notes: [261.63, 329.63, 349.23, 440.00], melody: [587.33, 659.25, 523.25] }, // Fmaj7
+    { bass: 196.00, notes: [246.94, 293.66, 349.23, 440.00], melody: [587.33, 523.25, 493.88] }, // G9
+    { bass: 130.81, notes: [261.63, 329.63, 392.00, 440.00], melody: [659.25, 783.99, 880.00] }, // C6/9
+    { bass: 146.83, notes: [261.63, 293.66, 349.23, 440.00], melody: [783.99, 659.25, 587.33] }, // Dm7 (bright lift)
+    { bass: 174.61, notes: [261.63, 329.63, 349.23, 440.00], melody: [523.25, 587.33, 659.25] }, // Fmaj7
+    { bass: 196.00, notes: [246.94, 293.66, 392.00, 493.88], melody: [587.33, 659.25, 523.25] }  // Gmaj7/6
   ];
 
-  const playRhodesNote = (c, freq, startTime, duration, vol = 0.075) => {
+  const playRhodesNote = (c, freq, startTime, duration, vol = 0.068) => {
     const osc1 = c.createOscillator();
     const osc2 = c.createOscillator();
     const filter = c.createBiquadFilter();
     const env = c.createGain();
 
     osc1.type = 'sine';
-    osc2.type = 'triangle';
+    osc2.type = 'sine';
     osc1.frequency.setValueAtTime(freq, startTime);
     osc2.frequency.setValueAtTime(freq * 2, startTime);
 
     const osc2Gain = c.createGain();
-    osc2Gain.gain.setValueAtTime(0.14, startTime);
-    osc2Gain.gain.exponentialRampToValueAtTime(0.015, startTime + Math.min(0.6, duration));
+    osc2Gain.gain.setValueAtTime(0.11, startTime);
+    osc2Gain.gain.exponentialRampToValueAtTime(0.01, startTime + Math.min(0.45, duration));
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(2100, startTime);
-    filter.frequency.exponentialRampToValueAtTime(750, startTime + duration);
+    filter.frequency.setValueAtTime(2400, startTime);
+    filter.frequency.exponentialRampToValueAtTime(950, startTime + duration);
 
     env.gain.setValueAtTime(0.0001, startTime);
-    env.gain.linearRampToValueAtTime(vol, startTime + 0.028);
-    env.gain.exponentialRampToValueAtTime(vol * 0.45, startTime + duration * 0.45);
+    env.gain.linearRampToValueAtTime(vol, startTime + 0.018);
+    env.gain.exponentialRampToValueAtTime(vol * 0.42, startTime + duration * 0.45);
     env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
     osc1.connect(filter);
@@ -429,16 +441,16 @@ window.ShitheadSFX = (() => {
     osc2.stop(startTime + duration + 0.05);
   };
 
-  const playWarmBass = (c, freq, startTime, duration, vol = 0.14) => {
+  const playWarmBass = (c, freq, startTime, duration, vol = 0.13) => {
     const osc = c.createOscillator();
     const filter = c.createBiquadFilter();
     const env = c.createGain();
-    osc.type = 'triangle';
+    osc.type = 'sine';
     osc.frequency.setValueAtTime(freq * 0.5, startTime);
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(340, startTime);
+    filter.frequency.setValueAtTime(320, startTime);
     env.gain.setValueAtTime(0.0001, startTime);
-    env.gain.linearRampToValueAtTime(vol, startTime + 0.04);
+    env.gain.linearRampToValueAtTime(vol, startTime + 0.03);
     env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
     osc.connect(filter);
     filter.connect(env);
@@ -447,61 +459,62 @@ window.ShitheadSFX = (() => {
     osc.stop(startTime + duration + 0.05);
   };
 
-  const playSoftBrush = (c, startTime, vol = 0.018) => {
+  const playSoftBrush = (c, startTime, vol = 0.016) => {
     if (!noiseBuffer) return;
     const src = c.createBufferSource();
     src.buffer = noiseBuffer;
     const filter = c.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(3600, startTime);
+    filter.frequency.setValueAtTime(4200, startTime);
     filter.Q.setValueAtTime(1.4, startTime);
     const env = c.createGain();
     env.gain.setValueAtTime(0.0001, startTime);
-    env.gain.linearRampToValueAtTime(vol, startTime + 0.012);
-    env.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.11);
+    env.gain.linearRampToValueAtTime(vol, startTime + 0.008);
+    env.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.085);
     src.connect(filter);
     filter.connect(env);
     env.connect(musicMaster);
-    src.start(startTime);
-    src.stop(startTime + 0.13);
+    src.start(startTime, Math.random() * 0.8, 0.1);
   };
 
   const scheduleCozyBar = () => {
     if (!musicIsRunning || !ctx || ctx.state !== 'running') return;
     const c = ctx;
-    const beat = 60 / 72; // 0.8333s per beat (~3.33s per bar)
+    const beat = 60 / 92; // ~0.652s per beat (sunny, relaxed café bossa tempo)
     const barDur = beat * 4;
     const now = c.currentTime + 0.06;
     const chord = CHORDS[musicBar % CHORDS.length];
 
-    // Gently rolled Rhodes chord on beat 1
+    // Warm bossa-nova chord strum on beat 1
     chord.notes.forEach((f, idx) => {
-      playRhodesNote(c, f, now + idx * 0.032, barDur * 0.98, 0.062);
+      playRhodesNote(c, f, now + idx * 0.022, beat * 2.1, 0.056);
     });
 
-    // Soft re-voicing echo on beat 3.5 for cozy movement
-    if (musicBar % 2 === 0) {
-      playRhodesNote(c, chord.notes[1], now + beat * 2.5, beat * 1.5, 0.036);
-      playRhodesNote(c, chord.notes[3], now + beat * 2.53, beat * 1.5, 0.032);
-    }
+    // Cheerful syncopated bossa bounce on beat 2.5
+    chord.notes.slice(1).forEach((f, idx) => {
+      playRhodesNote(c, f, now + beat * 2.5 + idx * 0.018, beat * 1.35, 0.038);
+    });
 
-    // Warm upright bass on beat 1 & beat 3
-    playWarmBass(c, chord.bass, now, beat * 2.2, 0.15);
-    playWarmBass(c, chord.bass * 1.5, now + beat * 2.5, beat * 1.4, 0.085);
+    // Bouncy warm upright bass (root on 1, fifth on 3)
+    playWarmBass(c, chord.bass, now, beat * 1.75, 0.14);
+    playWarmBass(c, chord.bass * 1.5, now + beat * 2.0, beat * 1.4, 0.095);
 
-    // Delicate felt-piano melody notes with generous cozy pauses (not non-stop)
+    // Light, smiling major-pentatonic melody with natural breathing space
     const m = chord.melody;
-    if (musicBar % 4 === 0) {
-      playRhodesNote(c, m[0], now + beat * 1.0, beat * 1.5, 0.036);
-      playRhodesNote(c, m[1], now + beat * 2.5, beat * 1.3, 0.032);
-    } else if (musicBar % 4 === 2) {
-      playRhodesNote(c, m[0], now + beat * 1.5, beat * 1.6, 0.034);
-      playRhodesNote(c, m[2], now + beat * 3.0, beat * 1.2, 0.028);
+    if (musicBar % 4 === 0 || musicBar % 4 === 2) {
+      playRhodesNote(c, m[0], now + beat * 0.5, beat * 0.9, 0.036);
+      playRhodesNote(c, m[1], now + beat * 1.5, beat * 0.9, 0.038);
+      playRhodesNote(c, m[2], now + beat * 2.5, beat * 1.3, 0.04);
+    } else if (musicBar % 4 === 1) {
+      playRhodesNote(c, m[0], now + beat * 1.0, beat * 1.4, 0.036);
+      playRhodesNote(c, m[2], now + beat * 3.0, beat * 0.9, 0.032);
     }
 
-    // Subtle jazz brush pulse on beats 2 & 4
-    playSoftBrush(c, now + beat * 1.0, 0.011);
-    playSoftBrush(c, now + beat * 3.0, 0.009);
+    // Light bossa shaker groove
+    playSoftBrush(c, now + beat * 0.5, 0.011);
+    playSoftBrush(c, now + beat * 1.5, 0.015);
+    playSoftBrush(c, now + beat * 2.5, 0.011);
+    playSoftBrush(c, now + beat * 3.5, 0.014);
 
     musicBar = (musicBar + 1) % CHORDS.length;
     musicTimer = setTimeout(scheduleCozyBar, Math.round(barDur * 1000) - 40);
@@ -544,16 +557,15 @@ window.ShitheadSFX = (() => {
     musicIsRunning = false;
   };
 
-  // --- Realistic Acoustic Card-Table Foley (Zero 8-bit Beeps!) ---
-  const jitter = (amount = 0.06) => 1 + (Math.random() * 2 - 1) * amount;
+  // --- Pure Organic Pink-Noise Card-Table Foley (ZERO 8-bit/Pixel Sound!) ---
+  const jitter = (amount = 0.07) => 1 + (Math.random() * 2 - 1) * amount;
 
-  const playFilteredNoise = (c, { dur = 0.06, freq = 1800, q = 1.1, type = 'bandpass', vol = 0.25, delay = 0, endFreq = null, attack = 0.004 }) => {
+  const playFilteredNoise = (c, { dur = 0.06, freq = 1800, q = 0.85, type = 'bandpass', vol = 0.35, delay = 0, endFreq = null, attack = 0.005 }) => {
     if (!noiseBuffer) return;
     const t = c.currentTime + delay;
     const src = c.createBufferSource();
     src.buffer = noiseBuffer;
-    // Start at a random offset in the 1s noise buffer so every card flick sounds naturally unique
-    const offset = Math.random() * Math.max(0.05, 0.9 - dur);
+    const offset = Math.random() * Math.max(0.05, 1.35 - dur);
     const filter = c.createBiquadFilter();
     filter.type = type;
     filter.frequency.setValueAtTime(freq, t);
@@ -572,7 +584,7 @@ window.ShitheadSFX = (() => {
   };
 
   // Warm damped acoustic tone (low-pass filtered pure sine — never harsh or 8-bit)
-  const playWarmAcousticNote = (c, { freq = 440, endFreq = null, dur = 0.22, vol = 0.12, delay = 0, attack = 0.012, lpFreq = 1600 }) => {
+  const playWarmAcousticNote = (c, { freq = 440, endFreq = null, dur = 0.22, vol = 0.11, delay = 0, attack = 0.014, lpFreq = 1500 }) => {
     const t = c.currentTime + delay;
     const osc = c.createOscillator();
     const filter = c.createBiquadFilter();
@@ -645,20 +657,19 @@ window.ShitheadSFX = (() => {
     getSfxEnabled,
     getMusicEnabled,
 
-    // Organic real playing-card foley: crisp close snap for YOU, softer distant table slide for OPPONENTS
+    // Pure Pink-Noise real cardstock foley (ZERO oscillators — sounds like real paper on wool felt)
     playCard: (isOpponent = false) => {
       const c = getSfxCtx();
       if (!c) return;
       const j = jitter(0.08);
       if (isOpponent) {
-        // Softer, slightly deeper card slide + muted felt placement across the table
-        playFilteredNoise(c, { dur: 0.065, freq: 1350 * j, endFreq: 520, q: 0.9, type: 'bandpass', vol: 0.24, attack: 0.008 });
-        playFilteredNoise(c, { dur: 0.045, freq: 420 * j, endFreq: 140, q: 0.7, type: 'lowpass', vol: 0.28, delay: 0.015, attack: 0.004 });
+        // Softer, slightly muffled table slide from across the felt
+        playFilteredNoise(c, { dur: 0.075, freq: 1150 * j, endFreq: 480, q: 0.65, type: 'bandpass', vol: 0.42, attack: 0.01 });
+        playFilteredNoise(c, { dur: 0.055, freq: 340 * j, endFreq: 120, q: 0.6, type: 'lowpass', vol: 0.48, delay: 0.018, attack: 0.006 });
       } else {
-        // Crisp close-up thumb flick + firm felt-table slap
-        playFilteredNoise(c, { dur: 0.048, freq: 2450 * j, endFreq: 880, q: 1.15, type: 'bandpass', vol: 0.36, attack: 0.003 });
-        playFilteredNoise(c, { dur: 0.055, freq: 620 * j, endFreq: 170, q: 0.8, type: 'lowpass', vol: 0.34, delay: 0.01, attack: 0.003 });
-        playWarmAcousticNote(c, { freq: 118 * j, endFreq: 52, dur: 0.06, vol: 0.14, delay: 0.008, attack: 0.003, lpFreq: 260 });
+        // Crisp close-up paper flick + soft wool-felt placement thud
+        playFilteredNoise(c, { dur: 0.052, freq: 2100 * j, endFreq: 850, q: 0.75, type: 'bandpass', vol: 0.56, attack: 0.004 });
+        playFilteredNoise(c, { dur: 0.065, freq: 440 * j, endFreq: 130, q: 0.65, type: 'lowpass', vol: 0.62, delay: 0.012, attack: 0.004 });
       }
     },
 
@@ -666,8 +677,8 @@ window.ShitheadSFX = (() => {
     cardSelect: () => {
       const c = getSfxCtx();
       if (!c) return;
-      const j = jitter(0.06);
-      playFilteredNoise(c, { dur: 0.026, freq: 2900 * j, endFreq: 1500, q: 1.6, type: 'bandpass', vol: 0.16, attack: 0.002 });
+      const j = jitter(0.07);
+      playFilteredNoise(c, { dur: 0.03, freq: 2400 * j, endFreq: 1200, q: 0.9, type: 'bandpass', vol: 0.28, attack: 0.003 });
     },
 
     // Lush warm felt-piano shimmer chord for Joker plays (zero 8-bit)

@@ -6,20 +6,20 @@ const JokerStylePreview = ({ styleId }) => {
     if (styleId === 'balatro' || styleId === 'cosmic' || styleId === 'neon') {
         const borderClass = styleId === 'neon' ? 'border-cyan-400/80' : 'border-amber-300/75';
         return (
-            <div className={`w-6 h-8 sm:w-8 sm:h-10 lg:w-12 lg:h-16 rounded-md lg:rounded-lg border ${borderClass} shadow-md relative overflow-hidden bg-slate-950`}>
+            <div className={`w-6 h-[34px] sm:w-7 sm:h-10 lg:w-10 lg:h-14 rounded lg:rounded-md border-2 ${borderClass} shadow-md relative overflow-hidden bg-slate-950 shrink-0`}>
                 <img
-                    src={`images/joker_${styleId}_0.jpg`}
+                    src={`images/joker_${styleId}_0.jpg?v=2.16.0`}
                     alt={styleId}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-fill"
                     style={styleId === 'balatro' ? { imageRendering: 'pixelated' } : undefined}
                 />
             </div>
         );
     }
     return (
-        <div className="w-6 h-8 sm:w-8 sm:h-10 lg:w-12 lg:h-16 rounded-md lg:rounded-lg border border-gray-300 shadow-md flex items-center justify-center relative overflow-hidden"
+        <div className="w-6 h-[34px] sm:w-7 sm:h-10 lg:w-10 lg:h-14 rounded lg:rounded-md border-2 border-gray-300 shadow-md flex items-center justify-center relative overflow-hidden shrink-0"
              style={{ background: 'linear-gradient(135deg, #f8fafc 0%, #cbd5e1 100%)' }}>
-            <svg viewBox="0 0 100 100" className="w-5 h-5 sm:w-6 sm:h-6 lg:w-9 lg:h-9" fill="none">
+            <svg viewBox="0 0 100 100" className="w-5 h-5 sm:w-6 sm:h-6 lg:w-8 lg:h-8" fill="none">
                 <polygon points="50,50 20,14 38,44" fill="#f97316"/>
                 <polygon points="50,50 80,14 62,44" fill="#ea580c"/>
                 <polygon points="50,50 38,44 12,56 50,88" fill="#fef3c7"/>
