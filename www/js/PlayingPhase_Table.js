@@ -290,9 +290,9 @@ const BotsArea = ({ bots, currentPlayerId, isTestMode, lang, isOnline, isHost, h
                             {p.hand.map((card, i) => {
                                 const botSpacing = Math.min(12, Math.max(4, 80 / p.hand.length));
                                 const angle = (i - (p.hand.length - 1) / 2) * Math.min(5, 30 / p.hand.length);
-                                const yOffset = Math.abs(angle) * 0.6; 
+                                const yOffset = Math.abs(angle) * 0.35; 
                                 return (
-                                    <div key={i} className="absolute origin-bottom" style={{ transform: `translateX(-50%) rotate(${angle}deg) translateY(${yOffset}px)`, left: `calc(50% + ${(i - (p.hand.length - 1) / 2) * botSpacing}px)` }}>
+                                    <div key={i} className="absolute bottom-0 origin-bottom" style={{ transform: `translateX(-50%) rotate(${angle}deg) translateY(${yOffset}px)`, left: `calc(50% + ${(i - (p.hand.length - 1) / 2) * botSpacing}px)` }}>
                                         <window.Card card={card} hidden={!isTestMode} small={true} className="shadow-lg border-white/40" />
                                     </div>
                                 );
@@ -301,7 +301,7 @@ const BotsArea = ({ bots, currentPlayerId, isTestMode, lang, isOnline, isHost, h
                     )}
 
                     {!p.finishedRank && (
-                        <div className={`flex justify-center gap-1.5 -mt-3 mb-0.5 relative z-10 min-w-max transition-all duration-300 ${isBotTurn && !botHasHand && (botHasFaceUp || botHasFaceDown) ? 'scale-[1.06]' : ''}`}>
+                        <div className={`flex justify-center gap-1.5 mt-2 sm:mt-2.5 mb-0.5 relative z-10 min-w-max transition-all duration-300 ${isBotTurn && !botHasHand && (botHasFaceUp || botHasFaceDown) ? 'scale-[1.06]' : ''}`}>
                             {[0, 1, 2].map(i => {
                                 const fd = p.faceDown[i];
                                 const fu = p.faceUp[i];
