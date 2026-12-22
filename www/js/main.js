@@ -1089,19 +1089,10 @@ const AppContent = () => {
                         </section>
                     </div>
 
-                    {/* Sprache unten links (dezent verankert) */}
-                    <div className="absolute z-30 pointer-events-auto"
-                         style={{ bottom: 'max(18px, env(safe-area-inset-bottom, 18px))', left: 'max(24px, env(safe-area-inset-left, 24px))' }}>
-                        <div className="inline-flex items-center p-1 rounded-xl bg-black/45 border border-white/12 backdrop-blur-md">
-                            <button onClick={() => handleLanguageChange('de')} className={`px-3 py-1 rounded-lg font-black transition-all text-xs ${lang === 'de' ? 'bg-yellow-400 text-black' : 'text-gray-400 hover:text-white'}`}>DE</button>
-                            <button onClick={() => handleLanguageChange('en')} className={`px-3 py-1 rounded-lg font-black transition-all text-xs ${lang === 'en' ? 'bg-yellow-400 text-black' : 'text-gray-400 hover:text-white'}`}>EN</button>
-                        </div>
-                    </div>
-
                     {/* Version unten rechts (wie in Skizze) */}
                     <div className="absolute text-white/35 text-xs font-semibold tracking-wider z-30 pointer-events-none select-none"
                          style={{ bottom: 'max(20px, env(safe-area-inset-bottom, 20px))', right: 'max(24px, env(safe-area-inset-right, 24px))' }}>
-                        {window.APP_VERSION || "v2.8.0"}
+                        {window.APP_VERSION || "v2.12.1"}
                     </div>
                 </div>
                 ) : (
@@ -1130,11 +1121,6 @@ const AppContent = () => {
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                             </svg>
                         </button>
-
-                        <div className="flex items-center p-0.5 rounded-xl bg-black/55 border border-white/15 backdrop-blur-md">
-                            <button onClick={() => handleLanguageChange('de')} className={`px-2.5 py-1.5 rounded-lg font-black transition-all text-[11px] ${lang === 'de' ? 'bg-yellow-400 text-black shadow-sm' : 'text-gray-400 hover:text-white'}`}>DE</button>
-                            <button onClick={() => handleLanguageChange('en')} className={`px-2.5 py-1.5 rounded-lg font-black transition-all text-[11px] ${lang === 'en' ? 'bg-yellow-400 text-black shadow-sm' : 'text-gray-400 hover:text-white'}`}>EN</button>
-                        </div>
                     </div>
 
                     {MENU_BG_CARDS.map(c => (
