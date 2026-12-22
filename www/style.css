@@ -249,6 +249,94 @@ body[data-card-design="black"] .card-back-pattern { background-color: #111827; b
 .animate-float-slow { animation: slowFloat var(--float-time, 10s) ease-in-out infinite; }
 .animate-shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
 
+/* Desktop PC-Game Title Screen Navigation */
+.pc-menu-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 13px 18px;
+    border-radius: 14px;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    border: 1px solid transparent;
+    text-align: left;
+}
+.pc-menu-item::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 22%;
+    bottom: 22%;
+    width: 3px;
+    border-radius: 999px;
+    background: transparent;
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+    transform: scaleY(0.4);
+}
+.pc-menu-item:hover:not(:disabled) {
+    transform: translateX(8px);
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(250, 204, 21, 0.25);
+}
+.pc-menu-item:hover:not(:disabled)::before {
+    background: #facc15;
+    box-shadow: 0 0 12px rgba(250, 204, 21, 0.85);
+    transform: scaleY(1);
+}
+.pc-menu-item:active:not(:disabled) {
+    transform: translateX(5px) scale(0.99);
+}
+.pc-menu-item-primary {
+    background: linear-gradient(90deg, rgba(250, 204, 21, 0.16) 0%, rgba(250, 204, 21, 0.04) 100%);
+    border-color: rgba(250, 204, 21, 0.32);
+    color: #fef08a;
+}
+.pc-menu-item-primary::before {
+    background: #facc15;
+    transform: scaleY(0.85);
+}
+.pc-menu-item-primary:hover:not(:disabled) {
+    background: linear-gradient(90deg, rgba(250, 204, 21, 0.26) 0%, rgba(250, 204, 21, 0.08) 100%);
+    border-color: rgba(250, 204, 21, 0.6);
+    color: #ffffff;
+    box-shadow: 0 10px 30px -10px rgba(250, 204, 21, 0.35);
+}
+.pc-menu-item-online {
+    background: linear-gradient(90deg, rgba(59, 130, 246, 0.18) 0%, rgba(59, 130, 246, 0.04) 100%);
+    border-color: rgba(96, 165, 250, 0.34);
+    color: #dbeafe;
+}
+.pc-menu-item-online::before {
+    background: #60a5fa;
+    transform: scaleY(0.85);
+}
+.pc-menu-item-online:hover:not(:disabled) {
+    background: linear-gradient(90deg, rgba(59, 130, 246, 0.28) 0%, rgba(59, 130, 246, 0.08) 100%);
+    border-color: rgba(96, 165, 250, 0.65);
+    color: #ffffff;
+    box-shadow: 0 10px 30px -10px rgba(59, 130, 246, 0.4);
+}
+.pc-menu-item-online:hover:not(:disabled)::before {
+    background: #60a5fa;
+    box-shadow: 0 0 12px rgba(96, 165, 250, 0.9);
+}
+
+.title-spotlight {
+    background: radial-gradient(ellipse at 62% 52%, rgba(250, 204, 21, 0.11) 0%, rgba(250, 204, 21, 0.03) 34%, transparent 66%);
+}
+
+.hero-showcase-card {
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
+}
+.hero-showcase-card:hover {
+    transform: translateY(-14px) scale(1.06) rotate(0deg) !important;
+    z-index: 40 !important;
+}
+
 .bot-card-placeholder {
     width: 3.2rem;
     height: 4.5rem;

@@ -649,73 +649,115 @@ const AppContent = () => {
                 )}
                 {showRulesModal && <window.RulesModalBox setShowRulesModal={setShowRulesModal} lang={lang} />}
 
-                {/* ================= DESKTOP TITLE SCREEN (Skizze) ================= */}
-                <div className="hidden lg:flex w-full h-full max-w-[1600px] mx-auto px-10 xl:px-16 py-8 items-stretch gap-10 xl:gap-14 relative z-20">
-                    {/* Linke Spalte: Spielermenü */}
-                    <aside className="w-[340px] xl:w-[370px] shrink-0 flex flex-col justify-between py-4">
-                        <div className="modal-velvet rounded-[1.75rem] p-6 flex flex-col gap-4 animate-pop">
+                {/* ================= DESKTOP TITLE SCREEN ================= */}
+                <div className="hidden lg:flex w-full h-full relative z-20 title-spotlight">
+                    {/* Dezente Tiefen-Karten ganz am rechten Rand */}
+                    <div className="absolute -right-8 top-[12%] opacity-[0.16] rotate-[-22deg] pointer-events-none select-none scale-90">
+                        <Card card={{ id: 'amb_1' }} hidden={true} disabled={true} />
+                    </div>
+                    <div className="absolute right-[6%] -bottom-10 opacity-[0.14] rotate-[18deg] pointer-events-none select-none scale-90">
+                        <Card card={{ id: 'amb_2' }} hidden={true} disabled={true} />
+                    </div>
+
+                    <div className="w-full h-full max-w-[1520px] mx-auto px-12 xl:px-20 py-10 flex items-center gap-12 xl:gap-20 relative">
+
+                        {/* Linke Spalte: Vertikal zentriertes PC-Game-Menü */}
+                        <aside className="w-[340px] xl:w-[380px] shrink-0 flex flex-col justify-center">
                             {menuScreen === 'home' ? (
-                                <>
-                                    {renderNameForm()}
+                                <div className="flex flex-col gap-5 animate-fade-in">
+                                    {/* Kompakter Spielername-Block */}
+                                    <form onSubmit={handleNameSubmit}>
+                                        <div className="flex items-center justify-between mb-1.5 px-1">
+                                            <label htmlFor="player-name-input" className="text-yellow-200/70 text-[11px] font-bold uppercase tracking-[0.18em]">
+                                                {window.TRANSLATIONS[lang].nameLabel}
+                                            </label>
+                                            {isVIP && (
+                                                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-yellow-400/20 text-yellow-300 border border-yellow-400/40">
+                                                    Dev
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className={`relative flex items-center ${nameShake ? 'animate-shake' : ''}`}>
+                                            <input
+                                                id="player-name-input"
+                                                ref={nameInputRef}
+                                                type="text"
+                                                maxLength={20}
+                                                autoComplete="nickname"
+                                                enterKeyHint={urlRoomCode ? 'go' : 'done'}
+                                                placeholder={lang === 'de' ? "Dein Name..." : "Your name..."}
+                                                value={playerName}
+                                                onChange={(e) => setPlayerName(e.target.value)}
+                                                className="w-full pl-4 pr-11 py-3 rounded-xl bg-black/45 border border-white/15 focus:border-yellow-400 focus:bg-black/65 text-white focus:outline-none transition-all text-base font-semibold placeholder-gray-500 shadow-inner backdrop-blur-md"
+                                            />
+                                            <button
+                                                type="submit"
+                                                disabled={!isNameValid}
+                                                title={lang === 'de' ? 'Mit Enter bestätigen' : 'Confirm with Enter'}
+                                                aria-label={lang === 'de' ? 'Name bestätigen' : 'Confirm name'}
+                                                className={`absolute right-2 w-7 h-7 rounded-lg flex items-center justify-center transition-all ${isNameValid ? 'bg-yellow-400/15 text-yellow-300 hover:bg-yellow-400 hover:text-black active:scale-90' : 'text-gray-600 cursor-not-allowed'}`}
+                                            >
+                                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </form>
 
                                     {urlRoomCode ? (
                                         <div className="flex flex-col gap-3 animate-pop">
-                                            <div className="bg-yellow-500/15 border border-yellow-400/45 p-3 rounded-xl text-yellow-300 font-bold text-center text-xs">
+                                            <div className="bg-yellow-500/15 border border-yellow-400/45 p-3.5 rounded-xl text-yellow-300 font-bold text-center text-sm">
                                                 {lang === 'de' ? `Einladung in Raum ${urlRoomCode}` : `Invited to room ${urlRoomCode}`}
                                             </div>
                                             <button
                                                 onClick={() => setShowMultiplayer(true)}
                                                 disabled={!isNameValid}
-                                                className={`w-full py-3.5 px-4 font-black rounded-xl text-base uppercase tracking-wider flex items-center gap-3 ${isNameValid ? 'btn-sapphire' : 'bg-white/5 text-gray-500 border border-white/10 cursor-not-allowed'}`}
+                                                className={`pc-menu-item text-base ${isNameValid ? 'pc-menu-item-online' : 'opacity-40 cursor-not-allowed text-gray-500'}`}
                                             >
                                                 <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4">
                                                     <path strokeLinecap="round" strokeLinejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
                                                 </svg>
                                                 <span>{lang === 'de' ? 'Lobby beitreten' : 'Join Lobby'}</span>
                                             </button>
-                                            <button onClick={() => setUrlRoomCode(null)} className="text-gray-400 hover:text-white text-xs font-bold uppercase tracking-widest py-1.5">
+                                            <button onClick={() => setUrlRoomCode(null)} className="text-gray-400 hover:text-white text-xs font-bold uppercase tracking-widest py-1.5 text-left px-4">
                                                 {lang === 'de' ? 'Einladung ignorieren' : 'Ignore Invite'}
                                             </button>
                                         </div>
                                     ) : (
-                                        <nav className="flex flex-col gap-2.5">
+                                        <nav className="flex flex-col gap-2">
                                             <button
                                                 onClick={() => setShowMultiplayer(true)}
                                                 disabled={!isNameValid}
-                                                className={`w-full py-3.5 px-4 font-black rounded-xl text-base uppercase tracking-wider flex items-center justify-between transition-all ${isNameValid ? 'btn-sapphire' : 'bg-white/5 text-gray-500 border border-white/10 cursor-not-allowed'}`}
+                                                className={`pc-menu-item text-base xl:text-lg ${isNameValid ? 'pc-menu-item-online' : 'opacity-40 cursor-not-allowed text-gray-500 bg-white/[0.02]'}`}
                                             >
-                                                <span className="flex items-center gap-3">
-                                                    <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-                                                    </svg>
-                                                    <span>Multiplayer</span>
-                                                </span>
-                                                <span className="text-sm opacity-75">→</span>
+                                                <svg className="w-5 h-5 shrink-0 text-blue-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                </svg>
+                                                <span className="flex-1">Multiplayer</span>
+                                                <span className="text-sm opacity-60">→</span>
                                             </button>
 
                                             <button
                                                 ref={offlineBtnRef}
                                                 onClick={() => setMenuScreen('offline')}
                                                 disabled={!isNameValid}
-                                                className={`w-full py-3.5 px-4 font-black rounded-xl text-base uppercase tracking-wider flex items-center justify-between transition-all focus:outline-none focus:ring-2 focus:ring-yellow-300 ${isNameValid ? 'btn-gold' : 'bg-white/5 text-gray-500 border border-white/10 cursor-not-allowed'}`}
+                                                className={`pc-menu-item text-base xl:text-lg focus:outline-none focus:ring-2 focus:ring-yellow-400/60 ${isNameValid ? 'pc-menu-item-primary' : 'opacity-40 cursor-not-allowed text-gray-500 bg-white/[0.02]'}`}
                                             >
-                                                <span className="flex items-center gap-3">
-                                                    <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4">
-                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                                    </svg>
-                                                    <span>{lang === 'de' ? 'Offline Modus' : 'Offline Mode'}</span>
-                                                </span>
-                                                <span className="text-sm opacity-75">→</span>
+                                                <svg className="w-5 h-5 shrink-0 text-yellow-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.3">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                </svg>
+                                                <span className="flex-1">{lang === 'de' ? 'Offline Modus' : 'Offline Mode'}</span>
+                                                <span className="text-sm opacity-60">→</span>
                                             </button>
 
-                                            <div className="h-px bg-white/10 my-1"></div>
+                                            <div className="h-px bg-white/10 my-2"></div>
 
                                             <button
                                                 onClick={() => setShowRulesModal(true)}
-                                                className="w-full py-3 px-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/12 hover:border-yellow-400/45 text-gray-200 hover:text-yellow-200 font-bold text-sm uppercase tracking-wider flex items-center gap-3 transition-all active:scale-[0.98]"
+                                                className="pc-menu-item text-sm xl:text-base text-gray-200 hover:text-yellow-200"
                                             >
-                                                <svg className="w-5 h-5 shrink-0 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                                                <svg className="w-5 h-5 shrink-0 text-yellow-400/80" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                                                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                                                 </svg>
                                                 <span>{window.TRANSLATIONS[lang].rulesTitle}</span>
@@ -723,9 +765,9 @@ const AppContent = () => {
 
                                             <button
                                                 onClick={() => setShowSettings(true)}
-                                                className="w-full py-3 px-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/12 hover:border-yellow-400/45 text-gray-200 hover:text-yellow-200 font-bold text-sm uppercase tracking-wider flex items-center gap-3 transition-all active:scale-[0.98] group"
+                                                className="pc-menu-item text-sm xl:text-base text-gray-200 hover:text-yellow-200 group"
                                             >
-                                                <svg className="w-5 h-5 shrink-0 text-yellow-400 group-hover:rotate-45 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                                                <svg className="w-5 h-5 shrink-0 text-yellow-400/80 group-hover:rotate-45 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                                                     <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                                                     <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                                                 </svg>
@@ -733,79 +775,72 @@ const AppContent = () => {
                                             </button>
                                         </nav>
                                     )}
-                                </>
+                                </div>
                             ) : (
-                                renderOfflineConfig(false)
+                                <div className="modal-velvet rounded-[1.75rem] p-6 animate-pop">
+                                    {renderOfflineConfig(false)}
+                                </div>
                             )}
-                        </div>
+                        </aside>
 
-                        {/* Sprache unten links im Desktop-Menü */}
-                        <div className="flex items-center gap-2 mt-4">
-                            <div className="inline-flex items-center p-1 rounded-xl bg-black/50 border border-white/12 backdrop-blur-md">
-                                <button onClick={() => handleLanguageChange('de')} className={`px-3 py-1 rounded-lg font-black transition-all text-xs ${lang === 'de' ? 'bg-yellow-400 text-black' : 'text-gray-400 hover:text-white'}`}>DE</button>
-                                <button onClick={() => handleLanguageChange('en')} className={`px-3 py-1 rounded-lg font-black transition-all text-xs ${lang === 'en' ? 'bg-yellow-400 text-black' : 'text-gray-400 hover:text-white'}`}>EN</button>
-                            </div>
-                        </div>
-                    </aside>
+                        {/* Rechte Bühne: SHITHEAD Titel + Offene Karten-Komposition auf dem Spieltisch */}
+                        <section className="flex-1 flex flex-col items-center justify-center relative select-none">
+                            <h1 className="text-7xl xl:text-8xl 2xl:text-[6.25rem] font-black text-center text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 via-yellow-300 to-amber-600 drop-shadow-[0_12px_32px_rgba(0,0,0,0.8)] tracking-tight leading-none mb-12 xl:mb-16 pointer-events-none">
+                                SHITHEAD
+                            </h1>
 
-                    {/* Rechte Bühne: SHITHEAD Titel + Lebendiger 4-Spieler-Spieltisch */}
-                    <section className="flex-1 flex flex-col items-center justify-center relative select-none pointer-events-none">
-                        <h1 className="text-6xl xl:text-8xl font-black text-center text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 via-yellow-300 to-amber-600 drop-shadow-[0_8px_24px_rgba(0,0,0,0.75)] tracking-tight leading-none mb-8 xl:mb-10">
-                            SHITHEAD
-                        </h1>
+                            {/* Großzügiger, offener Kartenfächer + Stapel direkt auf dem Filz (interaktiv beim Hovern!) */}
+                            <div className="relative flex items-center justify-center gap-10 xl:gap-14 py-4">
+                                {/* Sanfter Lichtkegel unter den Karten */}
+                                <div className="absolute -inset-x-16 -inset-y-10 rounded-full bg-yellow-400/[0.06] blur-3xl pointer-events-none"></div>
 
-                        {/* Miniature 4-Player Table Scene (reagiert live auf Settings!) */}
-                        <div className="relative w-full max-w-[660px] xl:max-w-[740px] aspect-[16/10] rounded-[3rem] bg-game border-4 border-yellow-500/35 shadow-[0_28px_70px_rgba(0,0,0,0.85),inset_0_0_80px_rgba(0,0,0,0.65)] flex items-center justify-center overflow-hidden">
-                            {/* Innerer Filz-Ring */}
-                            <div className="absolute inset-5 rounded-[2.2rem] border border-yellow-400/15 pointer-events-none"></div>
-
-                            {/* Oben: Gegner */}
-                            <div className="absolute top-4 left-1/2 -translate-x-1/2 flex gap-1.5 scale-[0.58] xl:scale-[0.65] origin-top">
-                                <Card card={{ id: 'd_t1', suit: 'Hearts', rank: 'A' }} disabled={true} />
-                                <Card card={{ id: 'd_t2', suit: 'None', rank: 'Joker', variant: 0 }} disabled={true} />
-                                <Card card={{ id: 'd_t3', suit: 'Spades', rank: 'K' }} disabled={true} />
-                            </div>
-
-                            {/* Links: Gegner */}
-                            <div className="absolute left-5 top-1/2 -translate-y-1/2 -rotate-90 flex gap-1.5 scale-[0.52] xl:scale-[0.58]">
-                                <Card card={{ id: 'd_l1' }} hidden={true} disabled={true} />
-                                <Card card={{ id: 'd_l2', suit: 'Diamonds', rank: '7' }} disabled={true} />
-                                <Card card={{ id: 'd_l3' }} hidden={true} disabled={true} />
-                            </div>
-
-                            {/* Rechts: Gegner */}
-                            <div className="absolute right-5 top-1/2 -translate-y-1/2 rotate-90 flex gap-1.5 scale-[0.52] xl:scale-[0.58]">
-                                <Card card={{ id: 'd_r1', suit: 'Clubs', rank: 'Q' }} disabled={true} />
-                                <Card card={{ id: 'd_r2', suit: 'None', rank: 'Joker', variant: 2 }} disabled={true} />
-                                <Card card={{ id: 'd_r3' }} hidden={true} disabled={true} />
-                            </div>
-
-                            {/* Mitte: Nachziehstapel & Ablagestapel */}
-                            <div className="flex items-center gap-6 scale-[0.72] xl:scale-[0.8]">
-                                <div className="relative">
-                                    <Card card={{ id: 'd_deck' }} hidden={true} disabled={true} className="-rotate-3" />
+                                {/* Schräger Nachziehstapel (zeigt gewähltes Kartenrücken-Design) */}
+                                <div className="relative shrink-0 -rotate-6 hidden xl:block pointer-events-none">
+                                    <Card card={{ id: 'ds_1' }} hidden={true} disabled={true} className="shadow-2xl opacity-75" />
+                                    <Card card={{ id: 'ds_2' }} hidden={true} disabled={true} className="absolute -top-1.5 -left-1.5 shadow-2xl opacity-90" />
+                                    <Card card={{ id: 'ds_3' }} hidden={true} disabled={true} className="absolute -top-3 -left-3 shadow-[0_18px_40px_rgba(0,0,0,0.75)]" />
                                 </div>
-                                <div className="relative">
-                                    <Card card={{ id: 'd_p1', suit: 'Hearts', rank: '10' }} disabled={true} className="-rotate-6 opacity-80" />
-                                    <Card card={{ id: 'd_p2', suit: 'None', rank: 'Joker', variant: 1 }} disabled={true} className="absolute top-0 left-0 rotate-6 shadow-2xl" />
+
+                                {/* Interaktiver 5-Karten-Fächer (zeigt live den gewählten Joker!) */}
+                                <div className="relative flex items-end justify-center pt-6 pb-2">
+                                    {[
+                                        { id: 'hf_1', suit: 'Diamonds', rank: '2', rot: -16, y: 22, z: 10 },
+                                        { id: 'hf_2', suit: 'Clubs', rank: '7', rot: -8, y: 6, z: 15 },
+                                        { id: 'hf_3', suit: 'None', rank: 'Joker', variant: 0, rot: 0, y: -8, z: 25, highlight: true },
+                                        { id: 'hf_4', suit: 'Hearts', rank: '10', rot: 8, y: 6, z: 15 },
+                                        { id: 'hf_5', suit: 'Spades', rank: 'A', rot: 16, y: 22, z: 10 }
+                                    ].map((c, idx) => (
+                                        <div
+                                            key={c.id}
+                                            className={`hero-showcase-card relative cursor-pointer ${idx > 0 ? '-ml-4 xl:-ml-5' : ''}`}
+                                            style={{ transform: `translateY(${c.y}px) rotate(${c.rot}deg)`, zIndex: c.z }}
+                                        >
+                                            <Card
+                                                card={c}
+                                                disabled={true}
+                                                className={`shadow-[0_22px_45px_rgba(0,0,0,0.85)] ${c.highlight ? 'ring-2 ring-yellow-400/75 shadow-[0_22px_50px_rgba(250,204,21,0.28)]' : ''}`}
+                                            />
+                                        </div>
+                                    ))}
                                 </div>
                             </div>
+                        </section>
+                    </div>
 
-                            {/* Unten: Eigene Hand */}
-                            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-end scale-[0.65] xl:scale-[0.72] origin-bottom">
-                                <div className="-rotate-12 -mr-5"><Card card={{ id: 'd_b1', suit: 'Diamonds', rank: '2' }} disabled={true} /></div>
-                                <div className="-rotate-3 -mr-5 -translate-y-2"><Card card={{ id: 'd_b2', suit: 'Hearts', rank: '10' }} disabled={true} /></div>
-                                <div className="rotate-6 -mr-5 -translate-y-1"><Card card={{ id: 'd_b3', suit: 'Spades', rank: 'A' }} disabled={true} /></div>
-                                <div className="rotate-12"><Card card={{ id: 'd_b4', suit: 'None', rank: 'Joker', variant: 0 }} disabled={true} /></div>
-                            </div>
+                    {/* Sprache unten links (dezent verankert) */}
+                    <div className="absolute z-30 pointer-events-auto"
+                         style={{ bottom: 'max(18px, env(safe-area-inset-bottom, 18px))', left: 'max(24px, env(safe-area-inset-left, 24px))' }}>
+                        <div className="inline-flex items-center p-1 rounded-xl bg-black/45 border border-white/12 backdrop-blur-md">
+                            <button onClick={() => handleLanguageChange('de')} className={`px-3 py-1 rounded-lg font-black transition-all text-xs ${lang === 'de' ? 'bg-yellow-400 text-black' : 'text-gray-400 hover:text-white'}`}>DE</button>
+                            <button onClick={() => handleLanguageChange('en')} className={`px-3 py-1 rounded-lg font-black transition-all text-xs ${lang === 'en' ? 'bg-yellow-400 text-black' : 'text-gray-400 hover:text-white'}`}>EN</button>
                         </div>
-                    </section>
-                </div>
+                    </div>
 
-                {/* Version unten rechts auf Desktop (wie in Skizze) */}
-                <div className="hidden lg:block absolute text-white/35 text-xs font-semibold tracking-wider z-30 pointer-events-none select-none"
-                     style={{ bottom: 'max(14px, env(safe-area-inset-bottom, 14px))', right: 'max(20px, env(safe-area-inset-right, 20px))' }}>
-                    {window.APP_VERSION || "v2.3.0"}
+                    {/* Version unten rechts (wie in Skizze) */}
+                    <div className="absolute text-white/35 text-xs font-semibold tracking-wider z-30 pointer-events-none select-none"
+                         style={{ bottom: 'max(20px, env(safe-area-inset-bottom, 20px))', right: 'max(24px, env(safe-area-inset-right, 24px))' }}>
+                        {window.APP_VERSION || "v2.4.0"}
+                    </div>
                 </div>
 
                 {/* ================= MOBILE PORTRAIT / COMPACT MENU (< lg) ================= */}
