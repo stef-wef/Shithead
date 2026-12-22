@@ -36,7 +36,7 @@ const JokerFaceSVG = ({ className = "w-full h-full", variant }) => {
       <img
         src={`images/joker_${jokerStyle}_${safeVariant}.jpg`}
         alt={`Joker ${jokerStyle} ${safeVariant}`}
-        className={`${className} object-cover pointer-events-none select-none`}
+        className={`${className} object-fill pointer-events-none select-none`}
         style={jokerStyle === 'balatro' ? { imageRendering: 'pixelated' } : undefined}
         onError={() => setImgFailed(true)}
         draggable={false}
@@ -238,7 +238,7 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
       {centerWatermark}
       {jokerInnerFrame}
 
-      <div className={`absolute top-1 left-1 sm:top-1.5 sm:left-1.5 flex flex-col items-center leading-none pointer-events-none z-10 ${cornerWidthClass}`}>
+      <div className={`absolute ${isArtworkJoker ? 'top-2 left-2 sm:top-2.5 sm:left-2.5' : 'top-1 left-1 sm:top-1.5 sm:left-1.5'} flex flex-col items-center leading-none pointer-events-none z-10 ${cornerWidthClass}`}>
         {isJoker ? (
           <div className={`${jokerRankText} ${jFontClass}`} style={jFontStyle}>J</div>
         ) : (
@@ -249,7 +249,7 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
         )}
       </div>
 
-      <div className={`absolute bottom-1 right-1 sm:bottom-1.5 sm:right-1.5 flex flex-col items-center leading-none rotate-180 pointer-events-none z-10 ${cornerWidthClass}`}>
+      <div className={`absolute ${isArtworkJoker ? 'bottom-2 right-2 sm:bottom-2.5 sm:right-2.5' : 'bottom-1 right-1 sm:bottom-1.5 sm:right-1.5'} flex flex-col items-center leading-none rotate-180 pointer-events-none z-10 ${cornerWidthClass}`}>
         {isJoker ? (
           <div className={`${jokerRankText} ${jFontClass}`} style={jFontStyle}>J</div>
         ) : (

@@ -181,7 +181,7 @@ const BotsArea = ({ bots, currentPlayerId, isTestMode, lang, isOnline, isHost, h
                 <div key={`bot-${p.id}`} id={`player-node-${p.id}`} className={`${posClass} flex flex-col items-center p-1 transition-all duration-300 z-10 pointer-events-none ${scaleClass}`}>
                     
                     {!p.finishedRank && (
-                        <div className={`relative h-[4.5rem] sm:h-[5.5rem] xl:h-[6.4rem] 2xl:h-[7rem] w-full min-w-[5rem] flex justify-center items-end transition-all duration-300 ${isBotTurn && botHasHand ? 'drop-shadow-[0_0_22px_rgba(250,204,21,0.95)] scale-[1.07]' : ''}`}>
+                        <div className={`relative z-20 h-[4.5rem] sm:h-[5.5rem] xl:h-[6.4rem] 2xl:h-[7rem] w-full min-w-[5rem] flex justify-center items-end transition-all duration-300 ${isBotTurn && botHasHand ? 'drop-shadow-[0_0_22px_rgba(250,204,21,0.95)] scale-[1.07]' : ''}`}>
                             {p.hand.map((card, i) => {
                                 const botSpacing = Math.min(12, Math.max(4, 80 / p.hand.length));
                                 const angle = (i - (p.hand.length - 1) / 2) * Math.min(5, 30 / p.hand.length);
