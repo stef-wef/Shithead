@@ -621,19 +621,8 @@ const AppContent = () => {
                         placeholder={lang === 'de' ? "Dein Name..." : "Your name..."}
                         value={playerName}
                         onChange={(e) => setPlayerName(e.target.value)}
-                        className="w-full pl-4 pr-11 py-3 rounded-xl bg-black/45 border-2 border-white/15 focus:border-yellow-400 focus:bg-black/65 text-white focus:outline-none transition-all text-base font-semibold placeholder-gray-500 shadow-inner"
+                        className="w-full px-4 py-3 rounded-xl bg-black/45 border-2 border-white/15 focus:border-yellow-400 focus:bg-black/65 text-white focus:outline-none transition-all text-base font-semibold placeholder-gray-500 shadow-inner"
                     />
-                    <button
-                        type="submit"
-                        disabled={!isNameValid}
-                        title={lang === 'de' ? 'Mit Enter bestätigen' : 'Confirm with Enter'}
-                        aria-label={lang === 'de' ? 'Name bestätigen' : 'Confirm name'}
-                        className={`absolute right-2 w-8 h-8 rounded-lg flex items-center justify-center transition-all ${isNameValid ? 'bg-yellow-400/20 text-yellow-300 border border-yellow-400/40 hover:bg-yellow-400 hover:text-black active:scale-90' : 'bg-white/5 text-gray-600 cursor-not-allowed'}`}
-                    >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                        </svg>
-                    </button>
                 </div>
             </form>
         );
@@ -702,19 +691,8 @@ const AppContent = () => {
                                                 placeholder={lang === 'de' ? "Dein Name..." : "Your name..."}
                                                 value={playerName}
                                                 onChange={(e) => setPlayerName(e.target.value)}
-                                                className="w-full pl-4 pr-11 py-3 rounded-xl bg-black/45 border border-white/15 focus:border-yellow-400 focus:bg-black/65 text-white focus:outline-none transition-all text-base font-semibold placeholder-gray-500 shadow-inner backdrop-blur-md"
+                                                className="w-full px-4 py-3 rounded-xl bg-black/45 border border-white/15 focus:border-yellow-400 focus:bg-black/65 text-white focus:outline-none transition-all text-base font-semibold placeholder-gray-500 shadow-inner backdrop-blur-md"
                                             />
-                                            <button
-                                                type="submit"
-                                                disabled={!isNameValid}
-                                                title={lang === 'de' ? 'Mit Enter bestätigen' : 'Confirm with Enter'}
-                                                aria-label={lang === 'de' ? 'Name bestätigen' : 'Confirm name'}
-                                                className={`absolute right-2 w-7 h-7 rounded-lg flex items-center justify-center transition-all ${isNameValid ? 'bg-yellow-400/15 text-yellow-300 hover:bg-yellow-400 hover:text-black active:scale-90' : 'text-gray-600 cursor-not-allowed'}`}
-                                            >
-                                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                                                </svg>
-                                            </button>
                                         </div>
                                     </form>
 
