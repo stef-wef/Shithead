@@ -18,7 +18,7 @@ const AVATAR_COLORS = [
     'from-rose-400 to-red-600 text-white'
 ];
 
-const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoinCode, rejoinRoomCode }) => {
+const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoinCode, rejoinRoomCode, frameless = false }) => {
     const { useState, useEffect, useRef } = window;
 
     const [view, setView] = useState(rejoinRoomCode ? 'auto-rejoin' : (initialJoinCode ? 'auto-join' : 'select'));
@@ -858,49 +858,86 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         </div>
     );
 
+    const serverStatusPill = (
+        <button
+            type="button"
+            onClick={() => { checkServerStatus(); fetchRooms(); }}
+            title={serverRooms !== null ? T.roomsActive(serverRooms) : statusBadgeConfig.label}
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/45 border border-white/15 hover:border-yellow-400/40 backdrop-blur-md transition-all text-[11px] lg:text-xs font-bold shadow-[0_6px_20px_rgba(0,0,0,0.35)]"
+        >
+            <span className={`w-2 h-2 rounded-full ${statusBadgeConfig.dot}`}></span>
+            <span className={statusBadgeConfig.text}>{statusBadgeConfig.label}</span>
+            {serverStatus === 'online' && serverRooms !== null && (
+                <span className="text-gray-300/80 border-l border-white/15 pl-2 text-[10px] lg:text-[11px]">
+                    {T.roomsActive(serverRooms)}
+                </span>
+            )}
+        </button>
+    );
+
+    const outerContainerClass = frameless
+        ? "w-full h-full max-w-[1440px] mx-auto px-12 xl:px-20 py-10 flex flex-col justify-center relative z-20 animate-fade-in"
+        : "fixed inset-0 modal-backdrop-blur z-[9999] flex items-center justify-center p-2.5 sm:p-4 lg:p-6";
+
+    const innerPanelClass = frameless
+        ? `${isHubView ? 'max-w-5xl' : (isLobbyView ? 'max-w-4xl' : 'max-w-xl')} w-full mx-auto max-h-[88dvh] flex flex-col relative transition-all`
+        : `modal-velvet p-4 sm:p-6 lg:p-7 rounded-[1.5rem] sm:rounded-[1.75rem] ${isHubView ? 'max-w-md lg:max-w-4xl' : (isLobbyView ? 'max-w-md lg:max-w-2xl' : 'max-w-md lg:max-w-lg')} w-full max-h-[92dvh] flex flex-col overflow-hidden relative animate-pop transition-all`;
+
     return (
-        <div className="fixed inset-0 modal-backdrop-blur z-[9999] flex items-center justify-center p-2.5 sm:p-4 lg:p-6" onClick={handleCloseOverlay}>
+        <div className={outerContainerClass} onClick={frameless ? undefined : handleCloseOverlay}>
 
-            <div className={`modal-velvet p-4 sm:p-6 lg:p-7 rounded-[1.5rem] sm:rounded-[1.75rem] ${isHubView ? 'max-w-md lg:max-w-4xl' : (isLobbyView ? 'max-w-md lg:max-w-2xl' : 'max-w-md lg:max-w-lg')} w-full max-h-[92dvh] flex flex-col overflow-hidden relative animate-pop transition-all`} onClick={e => e.stopPropagation()}>
+            <div className={innerPanelClass} onClick={frameless ? undefined : (e => e.stopPropagation())}>
 
-                {/* Schliessen (immer oben rechts fixiert) */}
-                <button
-                    onClick={handleCloseOverlay}
-                    aria-label={lang === 'en' ? 'Close' : 'Schließen'}
-                    className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 lg:top-5 lg:right-5 z-20 w-8 h-8 lg:w-9 lg:h-9 flex items-center justify-center bg-white/5 border border-white/15 rounded-full text-gray-300 hover:text-white hover:bg-red-500/80 hover:border-red-400 transition-all active:scale-90"
-                >
-                    <svg className="w-4 h-4 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                        <line x1="6" y1="6" x2="18" y2="18" strokeLinecap="round" />
-                        <line x1="18" y1="6" x2="6" y2="18" strokeLinecap="round" />
-                    </svg>
-                </button>
+                {/* Schliessen (nur im mobilen Modal oben rechts) */}
+                {!frameless && (
+                    <button
+                        onClick={handleCloseOverlay}
+                        aria-label={lang === 'en' ? 'Close' : 'Schließen'}
+                        className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 lg:top-5 lg:right-5 z-20 w-8 h-8 lg:w-9 lg:h-9 flex items-center justify-center bg-white/5 border border-white/15 rounded-full text-gray-300 hover:text-white hover:bg-red-500/80 hover:border-red-400 transition-all active:scale-90"
+                    >
+                        <svg className="w-4 h-4 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                            <line x1="6" y1="6" x2="18" y2="18" strokeLinecap="round" />
+                            <line x1="18" y1="6" x2="6" y2="18" strokeLinecap="round" />
+                        </svg>
+                    </button>
+                )}
 
-                {/* Fixierter Header: Live Server-Status Pill + Titel */}
-                <div className="shrink-0">
-                    <div className="flex items-center justify-center mb-1.5 lg:mb-2">
-                        <button
-                            type="button"
-                            onClick={() => { checkServerStatus(); fetchRooms(); }}
-                            title={serverRooms !== null ? T.roomsActive(serverRooms) : statusBadgeConfig.label}
-                            className="inline-flex items-center gap-2 px-3 py-1 lg:px-3.5 lg:py-1.5 rounded-full bg-black/40 border border-white/10 hover:border-white/25 transition-all text-[11px] lg:text-xs font-bold"
-                        >
-                            <span className={`w-2 h-2 rounded-full ${statusBadgeConfig.dot}`}></span>
-                            <span className={statusBadgeConfig.text}>{statusBadgeConfig.label}</span>
-                            {serverStatus === 'online' && serverRooms !== null && (
-                                <span className="text-gray-400 border-l border-white/15 pl-2 text-[10px] lg:text-[11px]">
-                                    {T.roomsActive(serverRooms)}
-                                </span>
-                            )}
-                        </button>
+                {/* Header: Frameless PC-Bühne (wie Offline-Modus) vs. Kompaktes Mobile-Modal */}
+                {frameless ? (
+                    <div className="shrink-0 flex items-end justify-between gap-4 mb-6">
+                        <div>
+                            <button
+                                type="button"
+                                onClick={isLobbyView ? handleLeaveLobby : handleCloseOverlay}
+                                className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] border border-white/20 hover:border-yellow-400/60 text-white hover:text-yellow-200 text-xs sm:text-sm font-black uppercase tracking-[0.14em] shadow-[0_6px_20px_rgba(0,0,0,0.35)] backdrop-blur-md transition-all active:scale-95 mb-4 group"
+                            >
+                                <svg className="w-4 h-4 shrink-0 group-hover:-translate-x-1 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.6">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                                </svg>
+                                <span>{isLobbyView ? T.back : (lang === 'de' ? 'Zurück zum Menü' : 'Back to Menu')}</span>
+                            </button>
+                            <h1 className="text-3xl xl:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 via-yellow-300 to-amber-500 uppercase tracking-tight leading-none">
+                                {T.title}
+                            </h1>
+                        </div>
+                        <div className="pb-1">
+                            {serverStatusPill}
+                        </div>
                     </div>
+                ) : (
+                    <div className="shrink-0">
+                        <div className="flex items-center justify-center mb-1.5 lg:mb-2">
+                            {serverStatusPill}
+                        </div>
 
-                    <h1 className="text-xl sm:text-3xl lg:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 to-yellow-500 mb-3 sm:mb-4 lg:mb-5 text-center uppercase tracking-tight">
-                        {T.title}
-                    </h1>
-                </div>
+                        <h1 className="text-xl sm:text-3xl lg:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 to-yellow-500 mb-3 sm:mb-4 lg:mb-5 text-center uppercase tracking-tight">
+                            {T.title}
+                        </h1>
+                    </div>
+                )}
 
                 {/* Scrollbarer Mittelbereich */}
-                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-0.5">
+                <div className={`flex-1 min-h-0 overflow-y-auto custom-scrollbar ${frameless ? 'pr-1' : 'pr-0.5'}`}>
 
                 {/* MULTIPLAYER HUB (ERSTELLEN + CODE + LIVE SERVER-LISTE) */}
                 {view === 'select' && (

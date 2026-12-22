@@ -680,7 +680,7 @@ const AppContent = () => {
         currentView = (
             <div className="bg-menu flex flex-col items-center justify-center h-[100dvh] w-full z-10 relative overflow-hidden pt-safe pb-safe">
 
-                {showMultiplayer && (
+                {showMultiplayer && !isDesktop && (
                     <MultiplayerOverlay
                         onClose={() => { setShowMultiplayer(false); setRejoinRoomCode(null); }}
                         playerName={playerName.trim()}
@@ -727,6 +727,17 @@ const AppContent = () => {
                         </div>
                     ))}
 
+                    {showMultiplayer ? (
+                        <MultiplayerOverlay
+                            frameless={true}
+                            onClose={() => { setShowMultiplayer(false); setRejoinRoomCode(null); }}
+                            playerName={playerName.trim()}
+                            lang={lang}
+                            onStartGame={(players, code) => startOnlineGame(players, code)}
+                            initialJoinCode={urlRoomCode}
+                            rejoinRoomCode={rejoinRoomCode}
+                        />
+                    ) : (
                     <div className="w-full h-full max-w-[1520px] mx-auto px-12 xl:px-20 py-10 flex items-center gap-12 xl:gap-20 relative">
 
                         {/* Linke Spalte: Vertikal zentriertes PC-Game-Menü */}
@@ -1028,7 +1039,7 @@ const AppContent = () => {
                                         ].map((c, idx) => (
                                             <div
                                                 key={c.id}
-                                                className={`hero-showcase-card animate-hero-breathe relative cursor-pointer ${idx > 0 ? '-ml-4 xl:-ml-5' : ''}`}
+                                                className={`hero-showcase-card animate-hero-breathe relative cursor-default ${idx > 0 ? '-ml-4 xl:-ml-5' : ''}`}
                                                 style={{ '--base-y': `${c.y}px`, '--base-rot': `${c.rot}deg`, '--breathe-dur': c.dur, '--breathe-delay': c.delay, zIndex: c.z }}
                                             >
                                                 <Card
@@ -1071,7 +1082,7 @@ const AppContent = () => {
                                             ].map((c, idx) => (
                                                 <div
                                                     key={c.id}
-                                                    className={`hero-showcase-card animate-hero-breathe relative cursor-pointer ${idx > 0 ? '-ml-4 xl:-ml-5' : ''}`}
+                                                    className={`hero-showcase-card animate-hero-breathe relative cursor-default ${idx > 0 ? '-ml-4 xl:-ml-5' : ''}`}
                                                     style={{ '--base-y': `${c.y}px`, '--base-rot': `${c.rot}deg`, '--breathe-dur': c.dur, '--breathe-delay': c.delay, zIndex: c.z }}
                                                 >
                                                     <Card
@@ -1088,11 +1099,12 @@ const AppContent = () => {
                             )}
                         </section>
                     </div>
+                    )}
 
                     {/* Version unten rechts (wie in Skizze) */}
                     <div className="absolute text-white/35 text-xs font-semibold tracking-wider z-30 pointer-events-none select-none"
                          style={{ bottom: 'max(20px, env(safe-area-inset-bottom, 20px))', right: 'max(24px, env(safe-area-inset-right, 24px))' }}>
-                        {window.APP_VERSION || "v2.12.1"}
+                        {window.APP_VERSION || "v2.14.0"}
                     </div>
                 </div>
                 ) : (
