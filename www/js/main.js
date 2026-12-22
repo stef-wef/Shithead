@@ -101,7 +101,7 @@ const AppContent = () => {
 
     React.useEffect(() => {
         if (window.ShitheadSFX && window.ShitheadSFX.setLobbyMusicActive) {
-            window.ShitheadSFX.setLobbyMusicActive(gameState.phase === 'menu' || gameState.phase === 'finished');
+            window.ShitheadSFX.setLobbyMusicActive(gameState.phase === 'menu');
         }
     }, [gameState.phase]);
 

@@ -489,21 +489,19 @@ window.ShitheadSFX = (() => {
     playWarmBass(c, chord.bass, now, beat * 2.2, 0.15);
     playWarmBass(c, chord.bass * 1.5, now + beat * 2.5, beat * 1.4, 0.085);
 
-    // Delicate felt-piano melody notes with breathing room
+    // Delicate felt-piano melody notes with generous cozy pauses (not non-stop)
     const m = chord.melody;
-    if (musicBar % 4 !== 3) {
-      playRhodesNote(c, m[0], now + beat * 1.0, beat * 1.4, 0.042);
-      playRhodesNote(c, m[1], now + beat * 2.0, beat * 1.1, 0.038);
-      if (musicBar % 2 === 1) {
-        playRhodesNote(c, m[2], now + beat * 3.0, beat * 1.3, 0.034);
-      }
-    } else {
-      playRhodesNote(c, m[0], now + beat * 1.5, beat * 2.1, 0.04);
+    if (musicBar % 4 === 0) {
+      playRhodesNote(c, m[0], now + beat * 1.0, beat * 1.5, 0.036);
+      playRhodesNote(c, m[1], now + beat * 2.5, beat * 1.3, 0.032);
+    } else if (musicBar % 4 === 2) {
+      playRhodesNote(c, m[0], now + beat * 1.5, beat * 1.6, 0.034);
+      playRhodesNote(c, m[2], now + beat * 3.0, beat * 1.2, 0.028);
     }
 
     // Subtle jazz brush pulse on beats 2 & 4
-    playSoftBrush(c, now + beat * 1.0, 0.014);
-    playSoftBrush(c, now + beat * 3.0, 0.012);
+    playSoftBrush(c, now + beat * 1.0, 0.011);
+    playSoftBrush(c, now + beat * 3.0, 0.009);
 
     musicBar = (musicBar + 1) % CHORDS.length;
     musicTimer = setTimeout(scheduleCozyBar, Math.round(barDur * 1000) - 40);
@@ -511,7 +509,7 @@ window.ShitheadSFX = (() => {
 
   const applyMusicGain = (fadeSec = 0.6) => {
     if (!ctx || !musicMaster) return;
-    const target = (musicShouldPlay && getMusicEnabled()) ? Math.max(0.0001, getMusicVolume() * 0.65) : 0.0001;
+    const target = (musicShouldPlay && getMusicEnabled()) ? Math.max(0.0001, getMusicVolume() * 0.58) : 0.0001;
     try {
       musicMaster.gain.cancelScheduledValues(ctx.currentTime);
       musicMaster.gain.setTargetAtTime(target, ctx.currentTime, fadeSec * 0.35);
@@ -524,7 +522,7 @@ window.ShitheadSFX = (() => {
     if (!c) return;
     const kick = () => {
       if (!musicShouldPlay || !getMusicEnabled()) return;
-      applyMusicGain(1.0);
+      applyMusicGain(1.1);
       if (!musicIsRunning) {
         musicIsRunning = true;
         scheduleCozyBar();
@@ -546,46 +544,55 @@ window.ShitheadSFX = (() => {
     musicIsRunning = false;
   };
 
-  // --- Upgraded Tactile Sound Effects ---
-  const playFilteredNoise = (c, { dur = 0.06, freq = 2000, q = 1.2, type = 'bandpass', vol = 0.25, delay = 0, endFreq = null }) => {
+  // --- Realistic Acoustic Card-Table Foley (Zero 8-bit Beeps!) ---
+  const jitter = (amount = 0.06) => 1 + (Math.random() * 2 - 1) * amount;
+
+  const playFilteredNoise = (c, { dur = 0.06, freq = 1800, q = 1.1, type = 'bandpass', vol = 0.25, delay = 0, endFreq = null, attack = 0.004 }) => {
     if (!noiseBuffer) return;
     const t = c.currentTime + delay;
     const src = c.createBufferSource();
     src.buffer = noiseBuffer;
+    // Start at a random offset in the 1s noise buffer so every card flick sounds naturally unique
+    const offset = Math.random() * Math.max(0.05, 0.9 - dur);
     const filter = c.createBiquadFilter();
     filter.type = type;
     filter.frequency.setValueAtTime(freq, t);
-    if (endFreq) filter.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+    if (endFreq) filter.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t + dur);
     filter.Q.setValueAtTime(q, t);
 
     const env = c.createGain();
     env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime(vol, t + Math.min(0.008, dur * 0.2));
+    env.gain.linearRampToValueAtTime(vol, t + Math.min(attack, dur * 0.35));
     env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
     src.connect(filter);
     filter.connect(env);
     env.connect(sfxMaster);
-    src.start(t);
-    src.stop(t + dur + 0.02);
+    src.start(t, offset, dur + 0.02);
   };
 
-  const playSfxTone = (c, { freq = 440, endFreq = null, dur = 0.14, type = 'sine', vol = 0.14, delay = 0, attack = 0.006 }) => {
+  // Warm damped acoustic tone (low-pass filtered pure sine — never harsh or 8-bit)
+  const playWarmAcousticNote = (c, { freq = 440, endFreq = null, dur = 0.22, vol = 0.12, delay = 0, attack = 0.012, lpFreq = 1600 }) => {
     const t = c.currentTime + delay;
     const osc = c.createOscillator();
+    const filter = c.createBiquadFilter();
     const env = c.createGain();
-    osc.type = type;
+    osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, t);
-    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), t + dur);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(lpFreq, t);
 
     env.gain.setValueAtTime(0.0001, t);
     env.gain.linearRampToValueAtTime(vol, t + attack);
     env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
-    osc.connect(env);
+    osc.connect(filter);
+    filter.connect(env);
     env.connect(sfxMaster);
     osc.start(t);
-    osc.stop(t + dur + 0.02);
+    osc.stop(t + dur + 0.03);
   };
 
   return {
@@ -638,83 +645,85 @@ window.ShitheadSFX = (() => {
     getSfxEnabled,
     getMusicEnabled,
 
-    // Crisp tactile card snap + soft velvet table thud
-    playCard: () => {
+    // Organic real playing-card foley: crisp close snap for YOU, softer distant table slide for OPPONENTS
+    playCard: (isOpponent = false) => {
       const c = getSfxCtx();
       if (!c) return;
-      playFilteredNoise(c, { dur: 0.055, freq: 2600, endFreq: 900, q: 1.4, vol: 0.34 });
-      playSfxTone(c, { freq: 145, endFreq: 58, dur: 0.075, type: 'triangle', vol: 0.22, attack: 0.003 });
-      playFilteredNoise(c, { dur: 0.035, freq: 4400, q: 2.0, vol: 0.14, delay: 0.012 });
+      const j = jitter(0.08);
+      if (isOpponent) {
+        // Softer, slightly deeper card slide + muted felt placement across the table
+        playFilteredNoise(c, { dur: 0.065, freq: 1350 * j, endFreq: 520, q: 0.9, type: 'bandpass', vol: 0.24, attack: 0.008 });
+        playFilteredNoise(c, { dur: 0.045, freq: 420 * j, endFreq: 140, q: 0.7, type: 'lowpass', vol: 0.28, delay: 0.015, attack: 0.004 });
+      } else {
+        // Crisp close-up thumb flick + firm felt-table slap
+        playFilteredNoise(c, { dur: 0.048, freq: 2450 * j, endFreq: 880, q: 1.15, type: 'bandpass', vol: 0.36, attack: 0.003 });
+        playFilteredNoise(c, { dur: 0.055, freq: 620 * j, endFreq: 170, q: 0.8, type: 'lowpass', vol: 0.34, delay: 0.01, attack: 0.003 });
+        playWarmAcousticNote(c, { freq: 118 * j, endFreq: 52, dur: 0.06, vol: 0.14, delay: 0.008, attack: 0.003, lpFreq: 260 });
+      }
     },
 
-    // Subtle crisp paper flick when selecting a card in hand
+    // Ultra-soft realistic paper brush tick when selecting a card
     cardSelect: () => {
       const c = getSfxCtx();
       if (!c) return;
-      playFilteredNoise(c, { dur: 0.032, freq: 3400, endFreq: 1800, q: 2.2, vol: 0.16 });
-      playSfxTone(c, { freq: 520, endFreq: 680, dur: 0.04, type: 'sine', vol: 0.06, attack: 0.002 });
+      const j = jitter(0.06);
+      playFilteredNoise(c, { dur: 0.026, freq: 2900 * j, endFreq: 1500, q: 1.6, type: 'bandpass', vol: 0.16, attack: 0.002 });
     },
 
-    // Magical shimmering harp/bell arpeggio for Joker plays
+    // Lush warm felt-piano shimmer chord for Joker plays (zero 8-bit)
     joker: () => {
       const c = getSfxCtx();
       if (!c) return;
-      playFilteredNoise(c, { dur: 0.06, freq: 3000, endFreq: 1200, q: 1.5, vol: 0.2 });
-      [523.25, 659.25, 783.99, 987.77, 1318.51].forEach((f, i) => {
-        playSfxTone(c, { freq: f, dur: 0.36, type: 'triangle', vol: 0.11 - i * 0.01, delay: i * 0.045, attack: 0.008 });
+      playFilteredNoise(c, { dur: 0.055, freq: 2200, endFreq: 950, q: 1.1, vol: 0.24 });
+      [349.23, 440.0, 523.25, 659.25].forEach((f, i) => {
+        playWarmAcousticNote(c, { freq: f, dur: 0.55, vol: 0.085 - i * 0.008, delay: i * 0.048, attack: 0.018, lpFreq: 1500 });
       });
     },
 
-    // Layered fire-whoosh + deep sub-bass boom + ember crackles on Burn (10 / 4-of-a-Kind)
+    // Organic fire whoosh + deep soft felt rumble + subtle cinder crackles on Burn (10 / 4-of-a-Kind)
     burn: () => {
       const c = getSfxCtx();
       if (!c) return;
-      playFilteredNoise(c, { dur: 0.52, freq: 220, endFreq: 1650, q: 0.9, type: 'bandpass', vol: 0.36 });
-      playFilteredNoise(c, { dur: 0.42, freq: 1200, endFreq: 260, q: 1.1, type: 'lowpass', vol: 0.28, delay: 0.16 });
-      playSfxTone(c, { freq: 115, endFreq: 36, dur: 0.38, type: 'sine', vol: 0.34, attack: 0.008 });
-      // Crisp ember crackle sparks
-      [0.08, 0.17, 0.26, 0.35].forEach((d, i) => {
-        playFilteredNoise(c, { dur: 0.025, freq: 4200 + i * 650, q: 3.5, vol: 0.16, delay: d });
+      playFilteredNoise(c, { dur: 0.52, freq: 240, endFreq: 1450, q: 0.8, type: 'bandpass', vol: 0.38, attack: 0.04 });
+      playFilteredNoise(c, { dur: 0.48, freq: 1100, endFreq: 210, q: 0.9, type: 'lowpass', vol: 0.34, delay: 0.14, attack: 0.03 });
+      playWarmAcousticNote(c, { freq: 92, endFreq: 34, dur: 0.42, vol: 0.32, attack: 0.012, lpFreq: 220 });
+      [0.09, 0.18, 0.27, 0.37].forEach((d, i) => {
+        playFilteredNoise(c, { dur: 0.022, freq: 3800 + i * 520, q: 2.8, vol: 0.15, delay: d, attack: 0.002 });
       });
-      // Subtle triumphant brass/bell accent
-      playSfxTone(c, { freq: 349.23, dur: 0.26, type: 'triangle', vol: 0.09, delay: 0.05 });
-      playSfxTone(c, { freq: 523.25, dur: 0.32, type: 'triangle', vol: 0.09, delay: 0.11 });
     },
 
-    // Crisp double-whoosh for Skip (8)
+    // Airy double card-whoosh for Skip (8) — pure organic breeze, zero chiptune
     skip: () => {
       const c = getSfxCtx();
       if (!c) return;
-      playFilteredNoise(c, { dur: 0.12, freq: 1400, endFreq: 3600, q: 1.8, vol: 0.22 });
-      playSfxTone(c, { freq: 440, endFreq: 660, dur: 0.09, type: 'triangle', vol: 0.12 });
-      playSfxTone(c, { freq: 587.33, endFreq: 880, dur: 0.11, type: 'triangle', vol: 0.12, delay: 0.08 });
+      playFilteredNoise(c, { dur: 0.095, freq: 1100, endFreq: 2800, q: 1.5, type: 'bandpass', vol: 0.26, attack: 0.008 });
+      playFilteredNoise(c, { dur: 0.11, freq: 1500, endFreq: 3400, q: 1.6, type: 'bandpass', vol: 0.22, delay: 0.075, attack: 0.008 });
     },
 
-    // Card-scoop sweep + gentle descending sigh on Take Pile
+    // Realistic rapid card-scoop sweep when picking up the pile
     take: () => {
       const c = getSfxCtx();
       if (!c) return;
-      [0, 0.055, 0.11].forEach((d, i) => {
-        playFilteredNoise(c, { dur: 0.07, freq: 1900 - i * 280, endFreq: 750, q: 1.4, vol: 0.22, delay: d });
+      [0, 0.048, 0.096, 0.148].forEach((d, i) => {
+        playFilteredNoise(c, { dur: 0.068, freq: 1750 - i * 190, endFreq: 620, q: 1.1, type: 'bandpass', vol: 0.24, delay: d, attack: 0.006 });
       });
-      playSfxTone(c, { freq: 293.66, endFreq: 220, dur: 0.14, type: 'sine', vol: 0.14, delay: 0.04 });
-      playSfxTone(c, { freq: 220, endFreq: 164.81, dur: 0.22, type: 'sine', vol: 0.14, delay: 0.14 });
+      playFilteredNoise(c, { dur: 0.08, freq: 420, endFreq: 140, q: 0.8, type: 'lowpass', vol: 0.24, delay: 0.16, attack: 0.006 });
     },
 
-    // Polite warm two-note marimba chime when it's your turn
+    // Subtle, warm muted wooden marimba tap when it's your turn
     yourTurn: () => {
       const c = getSfxCtx();
       if (!c) return;
-      playSfxTone(c, { freq: 587.33, dur: 0.16, type: 'sine', vol: 0.12, attack: 0.005 });
-      playSfxTone(c, { freq: 880.0, dur: 0.24, type: 'sine', vol: 0.11, delay: 0.085, attack: 0.005 });
+      playWarmAcousticNote(c, { freq: 440.0, dur: 0.16, vol: 0.09, attack: 0.008, lpFreq: 1100 });
+      playWarmAcousticNote(c, { freq: 587.33, dur: 0.24, vol: 0.085, delay: 0.085, attack: 0.008, lpFreq: 1200 });
     },
 
-    // Warm celebratory major-9 fanfare on match finish
+    // Warm acoustic felt-piano major-9 chord resolution on match finish
     win: () => {
       const c = getSfxCtx();
       if (!c) return;
-      [349.23, 440.0, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        playSfxTone(c, { freq: f, dur: 0.45, type: 'triangle', vol: 0.12, delay: i * 0.075, attack: 0.01 });
+      [261.63, 329.63, 392.0, 493.88, 587.33, 783.99].forEach((f, i) => {
+        playWarmAcousticNote(c, { freq: f, dur: 0.72, vol: 0.09, delay: i * 0.075, attack: 0.02, lpFreq: 1600 });
       });
     }
   };

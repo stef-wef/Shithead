@@ -888,7 +888,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 } else if (window.ShitheadSFX) {
                     if (jokerCount > 0 && window.ShitheadSFX.joker) window.ShitheadSFX.joker();
                     else if (rankToPlay === '8' && window.ShitheadSFX.skip) window.ShitheadSFX.skip();
-                    else window.ShitheadSFX.playCard();
+                    else window.ShitheadSFX.playCard(playerId !== 'player');
                 }
                 if (rankToPlay === '8') {
                     nextState.history.unshift(`${pName} ${window.TRANSLATIONS[lang].logSkip} ${cardsToPlay.length}x!`);

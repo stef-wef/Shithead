@@ -735,7 +735,61 @@ const RulesButton = ({ setShowSettings, lang = 'de' }) => {
     );
 };
 
+const RuleMiniCard = ({ type, rank, suit, color, ringClass, translucent = false, jokerStyle = 'origami' }) => {
+    if (type === 'four') {
+        const suits = [
+            { s: '♠', c: 'text-slate-900', rot: '-12deg', x: '-6px', y: '2px' },
+            { s: '♥', c: 'text-red-600', rot: '-4deg', x: '-2px', y: '0px' },
+            { s: '♦', c: 'text-red-600', rot: '4deg', x: '2px', y: '0px' },
+            { s: '♣', c: 'text-slate-900', rot: '12deg', x: '6px', y: '2px' }
+        ];
+        return (
+            <div className="relative w-12 h-14 sm:w-14 sm:h-16 flex items-center justify-center shrink-0 select-none" aria-hidden="true">
+                {suits.map((item, i) => (
+                    <div
+                        key={i}
+                        className="absolute w-7 h-10 sm:w-8 sm:h-11 rounded-md bg-white border border-amber-400/80 shadow-md flex flex-col items-center justify-center leading-none"
+                        style={{ transform: `translate(${item.x}, ${item.y}) rotate(${item.rot})`, zIndex: i + 1 }}
+                    >
+                        <span className={`text-[9px] sm:text-[10px] font-black ${item.c}`}>K</span>
+                        <span className={`text-[10px] sm:text-xs leading-none ${item.c}`}>{item.s}</span>
+                    </div>
+                ))}
+            </div>
+        );
+    }
+
+    if (type === 'joker') {
+        return (
+            <div className="w-12 h-14 sm:w-14 sm:h-16 flex items-center justify-center shrink-0 select-none" aria-hidden="true">
+                <div className="scale-110 sm:scale-100">
+                    <JokerStylePreview styleId={jokerStyle} />
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="w-12 h-14 sm:w-14 sm:h-16 flex items-center justify-center shrink-0 select-none" aria-hidden="true">
+            <div className={`w-10 h-14 sm:w-11 sm:h-[60px] rounded-lg border-2 shadow-[0_6px_16px_rgba(0,0,0,0.5)] relative flex flex-col justify-between p-1 leading-none ${translucent ? 'bg-white/75 backdrop-blur-sm border-dashed' : 'bg-white'} ${ringClass}`}>
+                <div className={`flex flex-col items-center self-start ${color}`}>
+                    <span className="text-[10px] sm:text-[11px] font-black tracking-tighter leading-none">{rank}</span>
+                    <span className="text-[8px] sm:text-[9px] leading-none mt-0.5">{suit}</span>
+                </div>
+                <div className={`absolute inset-0 flex items-center justify-center text-base sm:text-lg ${color} ${translucent ? 'opacity-65' : 'opacity-90'}`}>
+                    {suit}
+                </div>
+                <div className={`flex flex-col items-center self-end rotate-180 ${color}`}>
+                    <span className="text-[9px] sm:text-[10px] font-black tracking-tighter leading-none">{rank}</span>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 const RulesModalBox = ({ setShowRulesModal, lang }) => {
+    const activeJokerStyle = localStorage.getItem('shithead_joker_design') || 'origami';
+
     React.useEffect(() => {
         const onKey = (e) => { if (e.key === 'Escape') setShowRulesModal(false); };
         window.addEventListener('keydown', onKey);
@@ -772,7 +826,7 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => {
                     {/* 3-Phasen-Übersicht auf Tablet & PC */}
                     <div className="hidden sm:grid grid-cols-3 gap-2.5 lg:gap-3 mb-4 lg:mb-5">
                         {[
-                            { step: '1', label: lang === 'en' ? 'Hand Cards' : 'Handkarten', desc: lang === 'en' ? 'Play first & refill up to 3' : 'Zuerst spielen & auf 3 ziehen' },
+                            { step: '1', label: lang === 'en' ? 'Hand Cards' : 'Handkarten', desc: lang === 'en' ? 'Play first & draw up to 4' : 'Zuerst spielen & auf 4 ziehen' },
                             { step: '2', label: lang === 'en' ? 'Face-Up Cards' : 'Offene Karten', desc: lang === 'en' ? 'Play once hand is empty' : 'Wenn die Hand leer ist' },
                             { step: '3', label: lang === 'en' ? 'Face-Down Cards' : 'Verdeckte Karten', desc: lang === 'en' ? 'Blind flip at the end!' : 'Blind aufdecken am Schluss!' }
                         ].map(p => (
@@ -783,23 +837,81 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => {
                         ))}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 lg:gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 lg:gap-3">
                         {[
-                            { badge: '2', badgeClass: 'bg-yellow-400 text-black', title: 'Reset:', desc: lang === 'en' ? 'Play on anything.' : 'Auf alles spielbar. Startet neu.' },
-                            { badge: '5', badgeClass: 'bg-gray-300 text-black', title: lang === 'en' ? 'Invisible:' : 'Unsichtbar:', desc: lang === 'en' ? 'Next player beats card below.' : 'Nächster überbietet Karte darunter.' },
-                            { badge: '7', badgeClass: 'bg-blue-500 text-white', title: lang === 'en' ? 'Lower:' : 'Runter:', desc: lang === 'en' ? 'Next card MUST be ≤ 7.' : 'Nächste Karte MUSS ≤ 7 sein.' },
-                            { badge: '8', badgeClass: 'bg-purple-500 text-white', title: lang === 'en' ? 'Skip:' : 'Aussetzen:', desc: lang === 'en' ? 'Skips next player.' : 'Nächster wird übersprungen.' },
-                            { badge: '10', badgeClass: 'bg-red-500 text-white', title: 'Burn:', desc: lang === 'en' ? 'Burns pile, play again.' : 'Stapel kommt weg, du bist nochmal dran.' },
-                            { badge: '4×', badgeClass: 'bg-gradient-to-br from-yellow-300 to-orange-600 text-black', title: lang === 'en' ? '4-of-a-Kind:' : 'Vierling:', desc: lang === 'en' ? 'Also burns the pile!' : 'Verbrennt den Stapel ebenfalls.' },
-                            { badge: 'J', badgeClass: 'bg-gradient-to-br from-cyan-400 to-blue-600 text-white', title: 'Joker:', desc: lang === 'en' ? 'Wild card — pick any valid rank (except 10).' : 'Wunschkarte — wähle jeden gültigen Wert (ausser 10).' }
+                            {
+                                id: '2',
+                                card: { rank: '2', suit: '♥', color: 'text-red-600', ringClass: 'border-yellow-400 shadow-[0_0_12px_rgba(250,204,21,0.3)]' },
+                                title: 'Reset',
+                                tag: '2',
+                                tagClass: 'bg-yellow-400/15 text-yellow-300 border-yellow-400/35',
+                                desc: lang === 'en' ? 'Playable on any card. Resets the pile value.' : 'Auf alles spielbar. Startet den Stapel neu.'
+                            },
+                            {
+                                id: '5',
+                                card: { rank: '5', suit: '♠', color: 'text-slate-900', ringClass: 'border-slate-300', translucent: true },
+                                title: lang === 'en' ? 'Invisible' : 'Unsichtbar',
+                                tag: '5',
+                                tagClass: 'bg-slate-400/15 text-slate-200 border-slate-300/35',
+                                desc: lang === 'en' ? 'Transparent — next player beats the card below.' : 'Durchsichtig — der Nächste überbietet die Karte darunter.'
+                            },
+                            {
+                                id: '7',
+                                card: { rank: '7', suit: '♦', color: 'text-red-600', ringClass: 'border-sky-400 shadow-[0_0_12px_rgba(56,189,248,0.28)]' },
+                                title: lang === 'en' ? 'Lower (≤ 7)' : 'Runter (≤ 7)',
+                                tag: '7',
+                                tagClass: 'bg-sky-500/15 text-sky-300 border-sky-400/35',
+                                desc: lang === 'en' ? 'Next card MUST be 7 or lower.' : 'Die nächste Karte MUSS 7 oder kleiner sein.'
+                            },
+                            {
+                                id: '8',
+                                card: { rank: '8', suit: '♣', color: 'text-slate-900', ringClass: 'border-purple-400 shadow-[0_0_12px_rgba(192,132,252,0.28)]' },
+                                title: lang === 'en' ? 'Skip' : 'Aussetzen',
+                                tag: '8',
+                                tagClass: 'bg-purple-500/15 text-purple-300 border-purple-400/35',
+                                desc: lang === 'en' ? 'Skips the next player (multiple 8s skip multiple).' : 'Überspringt den nächsten Spieler.'
+                            },
+                            {
+                                id: '10',
+                                card: { rank: '10', suit: '♥', color: 'text-red-600', ringClass: 'border-orange-500 shadow-[0_0_14px_rgba(249,115,22,0.35)]' },
+                                title: 'Burn',
+                                tag: '10',
+                                tagClass: 'bg-orange-500/15 text-orange-300 border-orange-400/35',
+                                desc: lang === 'en' ? 'Burns the entire pile and you play again!' : 'Verbrennt den Stapel und du bist nochmal dran!'
+                            },
+                            {
+                                id: '4x',
+                                card: { type: 'four' },
+                                title: lang === 'en' ? '4-of-a-Kind' : 'Vierling',
+                                tag: '4×',
+                                tagClass: 'bg-amber-500/15 text-amber-300 border-amber-400/35',
+                                desc: lang === 'en' ? 'Four matching ranks in a row also burn the pile!' : 'Vier gleiche Karten am Stück verbrennen den Stapel ebenfalls!'
+                            },
+                            {
+                                id: 'joker',
+                                card: { type: 'joker', jokerStyle: activeJokerStyle },
+                                title: 'Joker',
+                                tag: lang === 'en' ? 'Wild' : 'Wunsch',
+                                tagClass: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-400/35',
+                                desc: lang === 'en' ? 'Wild card — choose any valid rank (except 10). Cannot be your final winning card.' : 'Wunschkarte — wähle jeden gültigen Wert (ausser 10). Kann nicht als letzte Karte beendet werden.'
+                            }
                         ].map((rule, idx) => (
-                            <div key={rule.badge} className={`flex gap-2.5 lg:gap-3.5 items-center bg-white/[0.04] p-2.5 lg:p-3.5 rounded-xl border border-white/10 ${idx === 6 ? 'sm:col-span-2' : ''}`}>
-                                <span className={`${rule.badgeClass} font-black w-7 h-7 sm:w-8 sm:h-8 lg:w-10 lg:h-10 flex items-center justify-center rounded-lg lg:rounded-xl shrink-0 shadow-md text-xs sm:text-sm lg:text-base`}>
-                                    {rule.badge}
-                                </span>
-                                <span className="leading-snug text-xs sm:text-[13px] lg:text-sm">
-                                    <b className="text-white">{rule.title}</b> <span className="text-gray-300">{rule.desc}</span>
-                                </span>
+                            <div
+                                key={rule.id}
+                                className={`flex gap-3 lg:gap-3.5 items-center bg-white/[0.04] hover:bg-white/[0.07] p-2.5 lg:p-3 rounded-2xl border border-white/10 transition-colors ${idx === 6 ? 'sm:col-span-2' : ''}`}
+                            >
+                                <RuleMiniCard {...rule.card} />
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-2 mb-0.5">
+                                        <span className="font-black text-white text-xs sm:text-sm tracking-wide">{rule.title}</span>
+                                        <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md border leading-none ${rule.tagClass}`}>
+                                            {rule.tag}
+                                        </span>
+                                    </div>
+                                    <p className="leading-snug text-[11px] sm:text-xs text-gray-300/90">
+                                        {rule.desc}
+                                    </p>
+                                </div>
                             </div>
                         ))}
                     </div>
