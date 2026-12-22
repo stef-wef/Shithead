@@ -6,19 +6,20 @@ const JokerStylePreview = ({ styleId }) => {
     if (styleId === 'balatro' || styleId === 'cosmic' || styleId === 'neon') {
         const borderClass = styleId === 'neon' ? 'border-cyan-400/80' : 'border-amber-300/75';
         return (
-            <div className={`w-6 h-8 sm:w-8 sm:h-10 rounded-md border ${borderClass} shadow-inner relative overflow-hidden bg-slate-950`}>
+            <div className={`w-6 h-8 sm:w-8 sm:h-10 lg:w-12 lg:h-16 rounded-md lg:rounded-lg border ${borderClass} shadow-md relative overflow-hidden bg-slate-950`}>
                 <img
                     src={`images/joker_${styleId}_0.jpg`}
                     alt={styleId}
                     className="w-full h-full object-cover"
+                    style={styleId === 'balatro' ? { imageRendering: 'pixelated' } : undefined}
                 />
             </div>
         );
     }
     return (
-        <div className="w-6 h-8 sm:w-8 sm:h-10 rounded-md border border-gray-300 shadow-inner flex items-center justify-center relative overflow-hidden"
+        <div className="w-6 h-8 sm:w-8 sm:h-10 lg:w-12 lg:h-16 rounded-md lg:rounded-lg border border-gray-300 shadow-md flex items-center justify-center relative overflow-hidden"
              style={{ background: 'linear-gradient(135deg, #f8fafc 0%, #cbd5e1 100%)' }}>
-            <svg viewBox="0 0 100 100" className="w-5 h-5 sm:w-6 sm:h-6" fill="none">
+            <svg viewBox="0 0 100 100" className="w-5 h-5 sm:w-6 sm:h-6 lg:w-9 lg:h-9" fill="none">
                 <polygon points="50,50 20,14 38,44" fill="#f97316"/>
                 <polygon points="50,50 80,14 62,44" fill="#ea580c"/>
                 <polygon points="50,50 38,44 12,56 50,88" fill="#fef3c7"/>
@@ -123,53 +124,33 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
 
     return (
         <>
-            <div className="fixed inset-0 flex items-center justify-center z-[99999] p-2.5 sm:p-4 modal-backdrop-blur pointer-events-auto text-white" onClick={onClose}>
+            <div className="fixed inset-0 flex items-center justify-center z-[99999] p-2.5 sm:p-4 lg:p-6 modal-backdrop-blur pointer-events-auto text-white" onClick={onClose}>
                 <div
-                    className="modal-velvet rounded-[1.4rem] p-3.5 sm:p-5 max-w-md w-full max-h-[94dvh] animate-pop flex flex-col relative overflow-hidden"
+                    className="modal-velvet rounded-[1.4rem] lg:rounded-[1.75rem] p-3.5 sm:p-5 lg:p-7 max-w-md lg:max-w-2xl w-full max-h-[94dvh] animate-pop flex flex-col relative overflow-hidden"
                     onClick={e => e.stopPropagation()}
                 >
                     <button
                         onClick={onClose}
                         aria-label={T.rulesClose}
-                        className="absolute top-3 right-3 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/5 hover:bg-white/15 border border-white/15 text-gray-300 hover:text-white flex items-center justify-center transition-all active:scale-90 z-10"
+                        className="absolute top-3 right-3 lg:top-5 lg:right-5 w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 rounded-full bg-white/5 hover:bg-white/15 border border-white/15 text-gray-300 hover:text-white flex items-center justify-center transition-all active:scale-90 z-10"
                     >
                         <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                             <line x1="6" y1="6" x2="18" y2="18" strokeLinecap="round" /><line x1="18" y1="6" x2="6" y2="18" strokeLinecap="round" />
                         </svg>
                     </button>
 
-                    <div className="text-center pb-2 mb-2.5 border-b border-white/10 shrink-0">
-                        <h2 className="text-base sm:text-xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-500 uppercase tracking-wider">
+                    <div className="text-center pb-2 mb-2.5 lg:pb-3.5 lg:mb-4 border-b border-white/10 shrink-0">
+                        <h2 className="text-base sm:text-xl lg:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-500 uppercase tracking-wider">
                             {T.settingsTitle}
                         </h2>
                     </div>
 
-                    {/* Mittelteil: passt auf alle Hochformat-Handys ohne Scrollen; Fallback-Scroll nur bei winzigem Querformat */}
-                    <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-2.5 pr-0.5">
-                        {/* Animationen */}
-                        <div>
-                            <label className="block text-yellow-200/70 text-[10px] font-bold mb-1 uppercase tracking-widest">{T.speedLabel}</label>
-                            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-black/35 border border-white/10">
-                                {[
-                                    { id: 'fast', label: T.speedFast },
-                                    { id: 'normal', label: T.speedNormal },
-                                    { id: 'slow', label: T.speedSlow }
-                                ].map(item => (
-                                    <button
-                                        key={item.id}
-                                        onClick={() => setAnimSpeed(item.id)}
-                                        className={`py-1 sm:py-1.5 px-1 rounded-lg font-bold text-xs transition-all ${animSpeed === item.id ? 'bg-gradient-to-b from-yellow-300 to-yellow-500 text-black shadow-[0_2px_10px_rgba(250,204,21,0.35)]' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
-                                    >
-                                        {item.label}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-
+                    {/* Mittelteil: kompakt auf Handy (ohne Scrollen), großzügig auf PC */}
+                    <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-2.5 lg:space-y-4 pr-0.5">
                         {/* Kartenrücken (4 Designs) */}
                         <div>
-                            <label className="block text-yellow-200/70 text-[10px] font-bold mb-1 uppercase tracking-widest">{T.designLabel}</label>
-                            <div className="grid grid-cols-4 gap-1.5">
+                            <label className="block text-yellow-200/70 text-[10px] lg:text-xs font-bold mb-1 lg:mb-2 uppercase tracking-widest">{T.designLabel}</label>
+                            <div className="grid grid-cols-4 gap-1.5 lg:gap-3">
                                 {[
                                     {
                                         id: 'red',
@@ -199,12 +180,12 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
                                     <button
                                         key={item.id}
                                         onClick={() => setCardDesign(item.id)}
-                                        className={`py-1 px-1 flex flex-col items-center gap-0.5 rounded-xl font-bold transition-all border ${cardDesign === item.id ? 'bg-yellow-500/15 text-yellow-200 border-yellow-400 shadow-[0_0_12px_rgba(250,204,21,0.28)]' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.09] text-gray-300'}`}
+                                        className={`py-1 lg:py-2.5 px-1 lg:px-2 flex flex-col items-center gap-0.5 lg:gap-1.5 rounded-xl font-bold transition-all border ${cardDesign === item.id ? 'bg-yellow-500/15 text-yellow-200 border-yellow-400 shadow-[0_0_16px_rgba(250,204,21,0.28)]' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.09] text-gray-300'}`}
                                     >
-                                        <div className={`w-5 h-7 sm:w-6 sm:h-8 rounded border-2 shadow-md relative overflow-hidden ${item.boxClass}`}>
+                                        <div className={`w-5 h-7 sm:w-6 sm:h-8 lg:w-10 lg:h-14 rounded lg:rounded-md border-2 shadow-md relative overflow-hidden ${item.boxClass}`}>
                                             <div className="absolute inset-0" style={item.pattern}></div>
                                         </div>
-                                        <span className="text-[10px] text-center leading-tight">{item.label}</span>
+                                        <span className="text-[10px] lg:text-xs text-center leading-tight">{item.label}</span>
                                     </button>
                                 ))}
                             </div>
@@ -212,8 +193,8 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
 
                         {/* Joker-Stil (4 Designs) */}
                         <div>
-                            <label className="block text-yellow-200/70 text-[10px] font-bold mb-1 uppercase tracking-widest">{T.jokerDesignLabel}</label>
-                            <div className="grid grid-cols-4 gap-1.5">
+                            <label className="block text-yellow-200/70 text-[10px] lg:text-xs font-bold mb-1 lg:mb-2 uppercase tracking-widest">{T.jokerDesignLabel}</label>
+                            <div className="grid grid-cols-4 gap-1.5 lg:gap-3">
                                 {[
                                     { id: 'origami', label: T.jokerOrigami },
                                     { id: 'balatro', label: T.jokerBalatro },
@@ -223,10 +204,10 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
                                     <button
                                         key={item.id}
                                         onClick={() => setJokerDesign(item.id)}
-                                        className={`py-1 px-1 flex flex-col items-center gap-0.5 rounded-xl font-bold transition-all border ${jokerDesign === item.id ? 'bg-yellow-500/15 text-yellow-200 border-yellow-400 shadow-[0_0_12px_rgba(250,204,21,0.28)]' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.09] text-gray-300'}`}
+                                        className={`py-1 lg:py-2.5 px-1 lg:px-2 flex flex-col items-center gap-0.5 lg:gap-1.5 rounded-xl font-bold transition-all border ${jokerDesign === item.id ? 'bg-yellow-500/15 text-yellow-200 border-yellow-400 shadow-[0_0_16px_rgba(250,204,21,0.28)]' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.09] text-gray-300'}`}
                                     >
                                         <JokerStylePreview styleId={item.id} />
-                                        <span className="text-[10px] text-center leading-tight">{item.label}</span>
+                                        <span className="text-[10px] lg:text-xs text-center leading-tight">{item.label}</span>
                                     </button>
                                 ))}
                             </div>
@@ -234,8 +215,8 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
 
                         {/* Tischfarbe (4 Farben) */}
                         <div>
-                            <label className="block text-yellow-200/70 text-[10px] font-bold mb-1 uppercase tracking-widest">{T.bgLabel}</label>
-                            <div className="grid grid-cols-4 gap-1.5">
+                            <label className="block text-yellow-200/70 text-[10px] lg:text-xs font-bold mb-1 lg:mb-2 uppercase tracking-widest">{T.bgLabel}</label>
+                            <div className="grid grid-cols-4 gap-1.5 lg:gap-3">
                                 {[
                                     { id: 'red', label: T.bgRed, hex: '#4a0a14' },
                                     { id: 'blue', label: T.bgBlue, hex: '#0f172a' },
@@ -245,11 +226,11 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
                                     <button
                                         key={item.id}
                                         onClick={() => setTableBg(item.id)}
-                                        className={`h-7 sm:h-8 rounded-xl border-2 transition-all flex items-center justify-center gap-1 font-bold text-[11px] ${tableBg === item.id ? 'border-yellow-400 text-white shadow-[0_0_12px_rgba(250,204,21,0.38)]' : 'border-white/15 text-white/75 hover:border-white/35'}`}
+                                        className={`h-7 sm:h-8 lg:h-11 rounded-xl border-2 transition-all flex items-center justify-center gap-1.5 font-bold text-[11px] lg:text-xs ${tableBg === item.id ? 'border-yellow-400 text-white shadow-[0_0_14px_rgba(250,204,21,0.38)]' : 'border-white/15 text-white/75 hover:border-white/35'}`}
                                         style={{ backgroundColor: item.hex }}
                                     >
                                         {tableBg === item.id && (
-                                            <svg className="w-3 h-3 text-yellow-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
+                                            <svg className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-yellow-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
                                                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                                             </svg>
                                         )}
@@ -259,21 +240,20 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
                             </div>
                         </div>
 
-                        {/* Soundeffekte + Sprache */}
-                        <div className={`grid ${onChangeLanguage ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+                        {/* Animationen + Sound + Sprache (auf PC sauber in einer kompakten 2-Spalten-Zeile) */}
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 lg:gap-4">
                             <div>
-                                <label className="block text-yellow-200/70 text-[10px] font-bold mb-1 uppercase tracking-widest">
-                                    {T.soundLabel}
-                                </label>
-                                <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black/35 border border-white/10">
+                                <label className="block text-yellow-200/70 text-[10px] lg:text-xs font-bold mb-1 lg:mb-1.5 uppercase tracking-widest">{T.speedLabel}</label>
+                                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-black/35 border border-white/10">
                                     {[
-                                        { id: true, label: T.soundOn },
-                                        { id: false, label: T.soundOff }
+                                        { id: 'fast', label: T.speedFast },
+                                        { id: 'normal', label: T.speedNormal },
+                                        { id: 'slow', label: T.speedSlow }
                                     ].map(item => (
                                         <button
-                                            key={String(item.id)}
-                                            onClick={() => setSoundOn(item.id)}
-                                            className={`py-1 rounded-lg text-xs font-bold transition-all ${soundOn === item.id ? 'bg-gradient-to-b from-yellow-300 to-yellow-500 text-black' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
+                                            key={item.id}
+                                            onClick={() => setAnimSpeed(item.id)}
+                                            className={`py-1 sm:py-1.5 lg:py-2 px-1 rounded-lg font-bold text-xs lg:text-sm transition-all ${animSpeed === item.id ? 'bg-gradient-to-b from-yellow-300 to-yellow-500 text-black shadow-[0_2px_10px_rgba(250,204,21,0.35)]' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
                                         >
                                             {item.label}
                                         </button>
@@ -281,41 +261,63 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
                                 </div>
                             </div>
 
-                            {onChangeLanguage && (
+                            <div className={`grid ${onChangeLanguage ? 'grid-cols-2' : 'grid-cols-1'} gap-2 lg:gap-3`}>
                                 <div>
-                                    <label className="block text-yellow-200/70 text-[10px] font-bold mb-1 uppercase tracking-widest">
-                                        {lang === 'de' ? 'Sprache' : 'Language'}
+                                    <label className="block text-yellow-200/70 text-[10px] lg:text-xs font-bold mb-1 lg:mb-1.5 uppercase tracking-widest">
+                                        {T.soundLabel}
                                     </label>
                                     <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black/35 border border-white/10">
-                                        {[{ id: 'de', label: 'DE' }, { id: 'en', label: 'EN' }].map(item => (
+                                        {[
+                                            { id: true, label: T.soundOn },
+                                            { id: false, label: T.soundOff }
+                                        ].map(item => (
                                             <button
-                                                key={item.id}
-                                                onClick={() => onChangeLanguage(item.id)}
-                                                className={`py-1 rounded-lg text-xs font-bold transition-all ${lang === item.id ? 'bg-gradient-to-b from-yellow-300 to-yellow-500 text-black' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
+                                                key={String(item.id)}
+                                                onClick={() => setSoundOn(item.id)}
+                                                className={`py-1 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-all ${soundOn === item.id ? 'bg-gradient-to-b from-yellow-300 to-yellow-500 text-black' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
                                             >
                                                 {item.label}
                                             </button>
                                         ))}
                                     </div>
                                 </div>
-                            )}
+
+                                {onChangeLanguage && (
+                                    <div>
+                                        <label className="block text-yellow-200/70 text-[10px] lg:text-xs font-bold mb-1 lg:mb-1.5 uppercase tracking-widest">
+                                            {lang === 'de' ? 'Sprache' : 'Language'}
+                                        </label>
+                                        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black/35 border border-white/10">
+                                            {[{ id: 'de', label: 'DE' }, { id: 'en', label: 'EN' }].map(item => (
+                                                <button
+                                                    key={item.id}
+                                                    onClick={() => onChangeLanguage(item.id)}
+                                                    className={`py-1 lg:py-2 rounded-lg text-xs lg:text-sm font-bold transition-all ${lang === item.id ? 'bg-gradient-to-b from-yellow-300 to-yellow-500 text-black' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
+                                                >
+                                                    {item.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     </div>
 
                     {/* Fixierter Footer: Schliessen + Regeln & Spiel verlassen immer direkt sichtbar ohne Scrollen */}
-                    <div className="mt-2.5 pt-2.5 border-t border-white/10 flex flex-col gap-1.5 shrink-0">
-                        <button onClick={onClose} className="btn-gold w-full py-2 sm:py-2.5 rounded-xl font-black uppercase tracking-wider text-xs sm:text-sm">
+                    <div className="mt-2.5 lg:mt-5 pt-2.5 lg:pt-4 border-t border-white/10 flex flex-col gap-1.5 lg:gap-2.5 shrink-0">
+                        <button onClick={onClose} className="btn-gold w-full py-2 sm:py-2.5 lg:py-3 rounded-xl font-black uppercase tracking-wider text-xs sm:text-sm lg:text-base">
                             {T.rulesClose}
                         </button>
 
                         {(setShowRulesModal || onBackToMenu) && (
-                            <div className={`grid ${setShowRulesModal && onBackToMenu ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5`}>
+                            <div className={`grid ${setShowRulesModal && onBackToMenu ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5 lg:gap-3`}>
                                 {setShowRulesModal && (
                                     <button
                                         onClick={() => { setShowRulesModal(true); onClose(); }}
-                                        className="w-full py-2 px-2 bg-white/[0.06] border border-white/15 text-yellow-300 font-bold rounded-xl hover:bg-white/12 hover:border-yellow-400/50 transition-all uppercase tracking-wider text-[11px] flex items-center justify-center gap-1.5 active:scale-[0.98]"
+                                        className="w-full py-2 lg:py-2.5 px-2 bg-white/[0.06] border border-white/15 text-yellow-300 font-bold rounded-xl hover:bg-white/12 hover:border-yellow-400/50 transition-all uppercase tracking-wider text-[11px] lg:text-xs flex items-center justify-center gap-1.5 active:scale-[0.98]"
                                     >
-                                        <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                                        <svg className="w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                                             <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                                         </svg>
                                         <span className="truncate">{T.rulesTitle}</span>
@@ -325,9 +327,9 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
                                 {onBackToMenu && (
                                     <button
                                         onClick={() => setShowExitConfirm(true)}
-                                        className="w-full py-2 px-2 bg-red-950/70 text-red-200 font-bold rounded-xl hover:bg-red-900/80 hover:text-white transition-all border border-red-500/45 hover:border-red-400/80 uppercase tracking-wider text-[11px] flex items-center justify-center gap-1.5 active:scale-[0.98]"
+                                        className="w-full py-2 lg:py-2.5 px-2 bg-red-950/70 text-red-200 font-bold rounded-xl hover:bg-red-900/80 hover:text-white transition-all border border-red-500/45 hover:border-red-400/80 uppercase tracking-wider text-[11px] lg:text-xs flex items-center justify-center gap-1.5 active:scale-[0.98]"
                                     >
-                                        <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                                        <svg className="w-3.5 h-3.5 lg:w-4 lg:h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                                             <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                                         </svg>
                                         <span className="truncate">{lang === 'de' ? 'Verlassen' : 'Leave'}</span>
@@ -532,45 +534,61 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => {
     }, [setShowRulesModal]);
 
     return (
-        <div className="fixed inset-0 flex items-center justify-center z-[99999] p-2.5 sm:p-4 modal-backdrop-blur pointer-events-auto" onClick={() => setShowRulesModal(false)}>
+        <div className="fixed inset-0 flex items-center justify-center z-[99999] p-2.5 sm:p-4 lg:p-6 modal-backdrop-blur pointer-events-auto" onClick={() => setShowRulesModal(false)}>
             <div
-                className="modal-velvet rounded-[1.4rem] p-4 sm:p-6 max-w-2xl w-full max-h-[92dvh] overflow-hidden animate-pop flex flex-col relative"
+                className="modal-velvet rounded-[1.4rem] lg:rounded-[1.75rem] p-4 sm:p-6 lg:p-7 max-w-2xl lg:max-w-3xl w-full max-h-[92dvh] overflow-hidden animate-pop flex flex-col relative"
                 onClick={e => e.stopPropagation()}
             >
                 <button
                     onClick={() => setShowRulesModal(false)}
                     aria-label={window.TRANSLATIONS[lang].rulesClose}
-                    className="absolute top-3 right-3 sm:top-4 sm:right-4 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/5 hover:bg-white/15 border border-white/15 text-gray-300 hover:text-white flex items-center justify-center transition-all active:scale-90 z-10"
+                    className="absolute top-3 right-3 sm:top-4 sm:right-4 lg:top-5 lg:right-5 w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 rounded-full bg-white/5 hover:bg-white/15 border border-white/15 text-gray-300 hover:text-white flex items-center justify-center transition-all active:scale-90 z-10"
                 >
                     <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                         <line x1="6" y1="6" x2="18" y2="18" strokeLinecap="round" /><line x1="18" y1="6" x2="6" y2="18" strokeLinecap="round" />
                     </svg>
                 </button>
 
-                <h2 className="text-lg sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-500 mb-2.5 border-b border-white/10 pb-2 text-center uppercase tracking-wider shrink-0">
+                <h2 className="text-lg sm:text-2xl lg:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-500 mb-2.5 lg:mb-4 border-b border-white/10 pb-2 lg:pb-3 text-center uppercase tracking-wider shrink-0">
                     {window.TRANSLATIONS[lang].rulesTitle}
                 </h2>
 
-                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar text-gray-200 text-xs sm:text-sm pr-0.5">
-                    <p className="mb-3 leading-relaxed text-center px-1 text-gray-300">
+                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar text-gray-200 text-xs sm:text-sm lg:text-[15px] pr-0.5">
+                    <p className="mb-3 lg:mb-4 leading-relaxed text-center px-1 lg:px-4 text-gray-300">
                         {lang === 'en'
                             ? "Be the first to play all your cards. Your card must be equal to or higher than the top card. Pick up the pile if you can't play."
                             : "Werde als Erster alle Karten los. Lege eine Karte, die mindestens so hoch ist wie die auf dem Tisch. Kannst du nicht, nimmst du den ganzen Stapel auf."}
                     </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+
+                    {/* 3-Phasen-Übersicht auf Tablet & PC */}
+                    <div className="hidden sm:grid grid-cols-3 gap-2.5 lg:gap-3 mb-4 lg:mb-5">
+                        {[
+                            { step: '1', label: lang === 'en' ? 'Hand Cards' : 'Handkarten', desc: lang === 'en' ? 'Play first & refill up to 3' : 'Zuerst spielen & auf 3 ziehen' },
+                            { step: '2', label: lang === 'en' ? 'Face-Up Cards' : 'Offene Karten', desc: lang === 'en' ? 'Play once hand is empty' : 'Wenn die Hand leer ist' },
+                            { step: '3', label: lang === 'en' ? 'Face-Down Cards' : 'Verdeckte Karten', desc: lang === 'en' ? 'Blind flip at the end!' : 'Blind aufdecken am Schluss!' }
+                        ].map(p => (
+                            <div key={p.step} className="bg-black/30 border border-yellow-400/20 rounded-xl p-2.5 lg:p-3 text-center">
+                                <div className="text-[10px] lg:text-xs font-black text-yellow-400 uppercase tracking-widest mb-0.5">{p.step}. {p.label}</div>
+                                <div className="text-[11px] lg:text-xs text-gray-300/85">{p.desc}</div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 lg:gap-3">
                         {[
                             { badge: '2', badgeClass: 'bg-yellow-400 text-black', title: 'Reset:', desc: lang === 'en' ? 'Play on anything.' : 'Auf alles spielbar. Startet neu.' },
                             { badge: '5', badgeClass: 'bg-gray-300 text-black', title: lang === 'en' ? 'Invisible:' : 'Unsichtbar:', desc: lang === 'en' ? 'Next player beats card below.' : 'Nächster überbietet Karte darunter.' },
                             { badge: '7', badgeClass: 'bg-blue-500 text-white', title: lang === 'en' ? 'Lower:' : 'Runter:', desc: lang === 'en' ? 'Next card MUST be ≤ 7.' : 'Nächste Karte MUSS ≤ 7 sein.' },
                             { badge: '8', badgeClass: 'bg-purple-500 text-white', title: lang === 'en' ? 'Skip:' : 'Aussetzen:', desc: lang === 'en' ? 'Skips next player.' : 'Nächster wird übersprungen.' },
                             { badge: '10', badgeClass: 'bg-red-500 text-white', title: 'Burn:', desc: lang === 'en' ? 'Burns pile, play again.' : 'Stapel kommt weg, du bist nochmal dran.' },
-                            { badge: '4×', badgeClass: 'bg-gradient-to-br from-yellow-300 to-orange-600 text-black', title: lang === 'en' ? '4-of-a-Kind:' : 'Vierling:', desc: lang === 'en' ? 'Also burns the pile!' : 'Verbrennt den Stapel ebenfalls.' }
-                        ].map(rule => (
-                            <div key={rule.badge} className="flex gap-2.5 items-center bg-white/[0.04] p-2.5 rounded-xl border border-white/10">
-                                <span className={`${rule.badgeClass} font-black w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg shrink-0 shadow-md text-xs sm:text-sm`}>
+                            { badge: '4×', badgeClass: 'bg-gradient-to-br from-yellow-300 to-orange-600 text-black', title: lang === 'en' ? '4-of-a-Kind:' : 'Vierling:', desc: lang === 'en' ? 'Also burns the pile!' : 'Verbrennt den Stapel ebenfalls.' },
+                            { badge: 'J', badgeClass: 'bg-gradient-to-br from-cyan-400 to-blue-600 text-white', title: 'Joker:', desc: lang === 'en' ? 'Wild card — pick any valid rank (except 10).' : 'Wunschkarte — wähle jeden gültigen Wert (ausser 10).' }
+                        ].map((rule, idx) => (
+                            <div key={rule.badge} className={`flex gap-2.5 lg:gap-3.5 items-center bg-white/[0.04] p-2.5 lg:p-3.5 rounded-xl border border-white/10 ${idx === 6 ? 'sm:col-span-2' : ''}`}>
+                                <span className={`${rule.badgeClass} font-black w-7 h-7 sm:w-8 sm:h-8 lg:w-10 lg:h-10 flex items-center justify-center rounded-lg lg:rounded-xl shrink-0 shadow-md text-xs sm:text-sm lg:text-base`}>
                                     {rule.badge}
                                 </span>
-                                <span className="leading-snug text-xs sm:text-[13px]">
+                                <span className="leading-snug text-xs sm:text-[13px] lg:text-sm">
                                     <b className="text-white">{rule.title}</b> <span className="text-gray-300">{rule.desc}</span>
                                 </span>
                             </div>
@@ -578,8 +596,8 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => {
                     </div>
                 </div>
 
-                <div className="mt-3 pt-2.5 border-t border-white/10 shrink-0">
-                    <button onClick={() => setShowRulesModal(false)} className="btn-gold w-full py-2.5 rounded-xl font-black uppercase tracking-wider text-xs sm:text-sm">
+                <div className="mt-3 lg:mt-5 pt-2.5 lg:pt-4 border-t border-white/10 shrink-0">
+                    <button onClick={() => setShowRulesModal(false)} className="btn-gold w-full py-2.5 lg:py-3 rounded-xl font-black uppercase tracking-wider text-xs sm:text-sm lg:text-base">
                         {window.TRANSLATIONS[lang].rulesClose}
                     </button>
                 </div>

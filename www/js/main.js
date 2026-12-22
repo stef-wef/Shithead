@@ -676,7 +676,7 @@ const AppContent = () => {
                     <div className="w-full h-full max-w-[1520px] mx-auto px-12 xl:px-20 py-10 flex items-center gap-12 xl:gap-20 relative">
 
                         {/* Linke Spalte: Vertikal zentriertes PC-Game-Menü */}
-                        <aside className="w-[340px] xl:w-[380px] shrink-0 flex flex-col justify-center">
+                        <aside className={`${menuScreen === 'offline' ? 'w-[380px] xl:w-[440px]' : 'w-[340px] xl:w-[380px]'} shrink-0 flex flex-col justify-center transition-all duration-300`}>
                             {menuScreen === 'home' ? (
                                 <div className="flex flex-col gap-5 animate-fade-in">
                                     {/* Kompakter Spielername-Block */}
@@ -791,7 +791,12 @@ const AppContent = () => {
                                     )}
                                 </div>
                             ) : (
-                                <div className="modal-velvet rounded-[1.75rem] p-5 xl:p-6 max-h-[88dvh] overflow-y-auto custom-scrollbar animate-pop">
+                                <div className="modal-velvet rounded-[1.75rem] p-6 xl:p-7 max-h-[88dvh] overflow-y-auto custom-scrollbar animate-pop">
+                                    <div className="text-center pb-3 mb-4 border-b border-white/10">
+                                        <h2 className="text-lg xl:text-xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-500 uppercase tracking-wider">
+                                            {lang === 'de' ? 'Offline Modus' : 'Offline Mode'}
+                                        </h2>
+                                    </div>
                                     {renderOfflineConfig(false)}
                                 </div>
                             )}

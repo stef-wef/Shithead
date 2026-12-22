@@ -697,16 +697,18 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
 
     const missingPlayers = Math.max(0, 2 - lobbyPlayers.length);
 
-    return (
-        <div className="fixed inset-0 modal-backdrop-blur z-[9999] flex items-center justify-center p-2.5 sm:p-4" onClick={handleCloseOverlay}>
+    const isLobbyView = view === 'host' || view === 'waiting';
 
-            <div className="modal-velvet p-4 sm:p-6 rounded-[1.5rem] sm:rounded-[1.75rem] max-w-md w-full max-h-[92dvh] flex flex-col overflow-hidden relative animate-pop" onClick={e => e.stopPropagation()}>
+    return (
+        <div className="fixed inset-0 modal-backdrop-blur z-[9999] flex items-center justify-center p-2.5 sm:p-4 lg:p-6" onClick={handleCloseOverlay}>
+
+            <div className={`modal-velvet p-4 sm:p-6 lg:p-7 rounded-[1.5rem] sm:rounded-[1.75rem] ${isLobbyView ? 'max-w-md lg:max-w-2xl' : 'max-w-md lg:max-w-lg'} w-full max-h-[92dvh] flex flex-col overflow-hidden relative animate-pop transition-all`} onClick={e => e.stopPropagation()}>
 
                 {/* Schliessen (immer oben rechts fixiert) */}
                 <button
                     onClick={handleCloseOverlay}
                     aria-label={lang === 'en' ? 'Close' : 'Schließen'}
-                    className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 w-8 h-8 flex items-center justify-center bg-white/5 border border-white/15 rounded-full text-gray-300 hover:text-white hover:bg-red-500/80 hover:border-red-400 transition-all active:scale-90"
+                    className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 lg:top-5 lg:right-5 z-20 w-8 h-8 lg:w-9 lg:h-9 flex items-center justify-center bg-white/5 border border-white/15 rounded-full text-gray-300 hover:text-white hover:bg-red-500/80 hover:border-red-400 transition-all active:scale-90"
                 >
                     <svg className="w-4 h-4 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                         <line x1="6" y1="6" x2="18" y2="18" strokeLinecap="round" />
@@ -716,24 +718,24 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
 
                 {/* Fixierter Header: Live Server-Status Pill + Titel */}
                 <div className="shrink-0">
-                    <div className="flex items-center justify-center mb-1.5">
+                    <div className="flex items-center justify-center mb-1.5 lg:mb-2">
                         <button
                             type="button"
                             onClick={checkServerStatus}
                             title={serverRooms !== null ? T.roomsActive(serverRooms) : statusBadgeConfig.label}
-                            className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/40 border border-white/10 hover:border-white/25 transition-all text-[11px] font-bold"
+                            className="inline-flex items-center gap-2 px-3 py-1 lg:px-3.5 lg:py-1.5 rounded-full bg-black/40 border border-white/10 hover:border-white/25 transition-all text-[11px] lg:text-xs font-bold"
                         >
                             <span className={`w-2 h-2 rounded-full ${statusBadgeConfig.dot}`}></span>
                             <span className={statusBadgeConfig.text}>{statusBadgeConfig.label}</span>
                             {serverStatus === 'online' && serverRooms !== null && serverRooms > 0 && (
-                                <span className="text-gray-400 border-l border-white/15 pl-2 text-[10px]">
+                                <span className="text-gray-400 border-l border-white/15 pl-2 text-[10px] lg:text-[11px]">
                                     {T.roomsActive(serverRooms)}
                                 </span>
                             )}
                         </button>
                     </div>
 
-                    <h1 className="text-xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 to-yellow-500 mb-3 sm:mb-4 text-center uppercase tracking-tight">
+                    <h1 className="text-xl sm:text-3xl lg:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 to-yellow-500 mb-3 sm:mb-4 lg:mb-5 text-center uppercase tracking-tight">
                         {T.title}
                     </h1>
                 </div>
@@ -749,7 +751,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                                 {T.localWarning}
                             </div>
                         )}
-                        <p className="text-center text-gray-300/85 mb-5 text-sm font-medium">{T.descSelect}</p>
+                        <p className="text-center text-gray-300/85 mb-5 text-sm lg:text-base font-medium">{T.descSelect}</p>
 
                         {errorMessage && (
                             <div className="bg-red-500/18 border border-red-400/50 text-red-200 p-3 rounded-xl text-xs sm:text-sm text-center mb-4 font-bold animate-shake">
@@ -757,13 +759,13 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                             </div>
                         )}
 
-                        <div className="flex flex-col gap-3">
+                        <div className="flex flex-col gap-3 lg:gap-3.5">
                             <button
                                 onClick={handleCreateLobby}
                                 disabled={isConnecting}
-                                className={`w-full p-4 rounded-2xl text-left transition-all flex items-center gap-3.5 ${isConnecting ? 'bg-yellow-700/60 text-yellow-100 cursor-wait border border-yellow-500/30' : 'btn-gold'}`}
+                                className={`w-full p-4 lg:p-5 rounded-2xl text-left transition-all flex items-center gap-3.5 lg:gap-4 ${isConnecting ? 'bg-yellow-700/60 text-yellow-100 cursor-wait border border-yellow-500/30' : 'btn-gold'}`}
                             >
-                                <div className="w-11 h-11 rounded-xl bg-black/15 flex items-center justify-center shrink-0">
+                                <div className="w-11 h-11 lg:w-12 lg:h-12 rounded-xl bg-black/15 flex items-center justify-center shrink-0">
                                     {isConnecting ? (
                                         <div className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin"></div>
                                     ) : (
@@ -773,24 +775,24 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                                     )}
                                 </div>
                                 <div className="flex flex-col min-w-0">
-                                    <span className="font-black text-base sm:text-lg leading-tight uppercase tracking-wide">{T.hostBtn}</span>
-                                    <span className="text-[11px] sm:text-xs font-semibold opacity-75 truncate">{T.hostSub}</span>
+                                    <span className="font-black text-base sm:text-lg lg:text-xl leading-tight uppercase tracking-wide">{T.hostBtn}</span>
+                                    <span className="text-[11px] sm:text-xs lg:text-sm font-semibold opacity-75 truncate">{T.hostSub}</span>
                                 </div>
                             </button>
 
                             <button
                                 onClick={() => { setErrorMessage(""); setView('join'); }}
                                 disabled={isConnecting}
-                                className="w-full p-4 rounded-2xl text-left transition-all flex items-center gap-3.5 bg-white/[0.06] border border-yellow-400/35 text-white hover:bg-white/[0.11] hover:border-yellow-400/70 active:scale-[0.98]"
+                                className="w-full p-4 lg:p-5 rounded-2xl text-left transition-all flex items-center gap-3.5 lg:gap-4 bg-white/[0.06] border border-yellow-400/35 text-white hover:bg-white/[0.11] hover:border-yellow-400/70 active:scale-[0.98]"
                             >
-                                <div className="w-11 h-11 rounded-xl bg-yellow-400/15 border border-yellow-400/30 text-yellow-300 flex items-center justify-center shrink-0">
-                                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4">
+                                <div className="w-11 h-11 lg:w-12 lg:h-12 rounded-xl bg-yellow-400/15 border border-yellow-400/30 text-yellow-300 flex items-center justify-center shrink-0">
+                                    <svg className="w-5 h-5 lg:w-6 lg:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
                                     </svg>
                                 </div>
                                 <div className="flex flex-col min-w-0">
-                                    <span className="font-black text-base sm:text-lg leading-tight uppercase tracking-wide text-yellow-200">{T.joinBtn}</span>
-                                    <span className="text-[11px] sm:text-xs text-gray-300/75 truncate">{T.joinSub}</span>
+                                    <span className="font-black text-base sm:text-lg lg:text-xl leading-tight uppercase tracking-wide text-yellow-200">{T.joinBtn}</span>
+                                    <span className="text-[11px] sm:text-xs lg:text-sm text-gray-300/75 truncate">{T.joinSub}</span>
                                 </div>
                             </button>
                         </div>
@@ -810,7 +812,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 {/* HOST LOBBY */}
                 {view === 'host' && (
                     <div className="animate-fade-in">
-                        <h2 className="text-sm font-black text-yellow-300/85 text-center mb-2.5 uppercase tracking-[0.18em]">{T.hostTitle}</h2>
+                        <h2 className="text-sm font-black text-yellow-300/85 text-center mb-2.5 lg:mb-4 uppercase tracking-[0.18em]">{T.hostTitle}</h2>
 
                         {errorMessage && (
                             <div className="bg-red-500/18 border border-red-400/50 text-red-200 p-2.5 rounded-xl text-xs text-center mb-3 font-bold animate-shake">
@@ -818,33 +820,37 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                             </div>
                         )}
 
-                        {renderInviteCard()}
+                        <div className="lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start">
+                            <div>{renderInviteCard()}</div>
 
-                        <div className="mb-3">
-                            <h3 className="text-gray-300/80 text-[11px] font-bold uppercase tracking-widest mb-2 flex items-center justify-between">
-                                <span>{T.players} ({lobbyPlayers.length}/{MAX_PLAYERS})</span>
-                                {lobbyPlayers.length === MAX_PLAYERS && (
-                                    <span className="text-emerald-300 text-[10px] px-2 py-0.5 bg-emerald-500/20 rounded-full border border-emerald-400/40">{T.full}</span>
-                                )}
-                            </h3>
-                            {renderPlayerSlots()}
+                            <div className="mb-3 lg:mb-0">
+                                <h3 className="text-gray-300/80 text-[11px] lg:text-xs font-bold uppercase tracking-widest mb-2 flex items-center justify-between">
+                                    <span>{T.players} ({lobbyPlayers.length}/{MAX_PLAYERS})</span>
+                                    {lobbyPlayers.length === MAX_PLAYERS && (
+                                        <span className="text-emerald-300 text-[10px] px-2 py-0.5 bg-emerald-500/20 rounded-full border border-emerald-400/40">{T.full}</span>
+                                    )}
+                                </h3>
+                                {renderPlayerSlots()}
+                            </div>
                         </div>
 
-                        <button
-                            onClick={handleStartGame}
-                            disabled={isStarting || (lobbyPlayers.length < 2 && inviteCode !== "LOKAL")}
-                            className={`w-full py-3 sm:py-3.5 font-black rounded-xl text-sm sm:text-base uppercase tracking-wider transition-all ${!isStarting && (lobbyPlayers.length >= 2 || inviteCode === "LOKAL") ? 'btn-emerald' : 'bg-white/[0.06] text-gray-400 border border-white/10 cursor-not-allowed'}`}
-                        >
-                            {isStarting
-                                ? (lang === 'de' ? 'Startet...' : 'Starting...')
-                                : (lobbyPlayers.length >= 2 || inviteCode === "LOKAL"
-                                    ? T.startBtn
-                                    : (missingPlayers === 1 ? T.needMoreOne : T.needMoreMany(missingPlayers)))}
-                        </button>
+                        <div className="mt-3 lg:mt-5 pt-3 border-t border-white/10 flex flex-col lg:flex-row-reverse gap-2 lg:gap-3">
+                            <button
+                                onClick={handleStartGame}
+                                disabled={isStarting || (lobbyPlayers.length < 2 && inviteCode !== "LOKAL")}
+                                className={`w-full lg:flex-[2] py-3 sm:py-3.5 font-black rounded-xl text-sm sm:text-base uppercase tracking-wider transition-all ${!isStarting && (lobbyPlayers.length >= 2 || inviteCode === "LOKAL") ? 'btn-emerald' : 'bg-white/[0.06] text-gray-400 border border-white/10 cursor-not-allowed'}`}
+                            >
+                                {isStarting
+                                    ? (lang === 'de' ? 'Startet...' : 'Starting...')
+                                    : (lobbyPlayers.length >= 2 || inviteCode === "LOKAL"
+                                        ? T.startBtn
+                                        : (missingPlayers === 1 ? T.needMoreOne : T.needMoreMany(missingPlayers)))}
+                            </button>
 
-                        <button onClick={handleLeaveLobby} className="btn-back-elegant w-full mt-2.5 justify-center text-xs py-2">
-                            <span className="text-base leading-none">←</span> {T.back}
-                        </button>
+                            <button onClick={handleLeaveLobby} className="btn-back-elegant w-full lg:flex-1 justify-center text-xs lg:text-sm py-2.5">
+                                <span className="text-base leading-none">←</span> {T.back}
+                            </button>
+                        </div>
                     </div>
                 )}
 
@@ -863,7 +869,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                         )}
 
                         <div className="mb-5">
-                            <label htmlFor="join-code-input" className="block text-yellow-200/75 text-[11px] font-bold mb-2 uppercase tracking-widest">
+                            <label htmlFor="join-code-input" className="block text-yellow-200/75 text-[11px] lg:text-xs font-bold mb-2 uppercase tracking-widest">
                                 {T.enterCode}
                             </label>
                             <input
@@ -883,7 +889,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                                 placeholder="ABC123"
                                 className="w-full py-4 px-3 rounded-2xl bg-black/50 border-2 border-yellow-500/35 text-yellow-300 font-black text-center text-3xl tracking-[0.28em] pl-[0.28em] focus:outline-none focus:border-yellow-400 focus:shadow-[0_0_20px_rgba(250,204,21,0.22)] transition-all placeholder-white/15 uppercase"
                             />
-                            <p className="text-[10px] text-gray-400/80 text-center mt-2">
+                            <p className="text-[10px] lg:text-xs text-gray-400/80 text-center mt-2">
                                 {lang === 'de' ? 'Mit Enter direkt beitreten' : 'Press Enter to join directly'}
                             </p>
                         </div>
@@ -897,7 +903,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                             {T.joinRoomBtn}
                         </button>
 
-                        <button type="button" onClick={() => { setErrorMessage(""); setView('select'); }} className="btn-back-elegant w-full mt-3 justify-center text-xs py-2.5">
+                        <button type="button" onClick={() => { setErrorMessage(""); setView('select'); }} className="btn-back-elegant w-full mt-3 justify-center text-xs lg:text-sm py-2.5">
                             <span className="text-base leading-none">←</span> {T.back}
                         </button>
                     </form>
@@ -911,21 +917,23 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                                 <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse"></span>
                                 {T.waitingTitle}
                             </div>
-                            <p className="text-gray-300/75 text-xs">{T.waitingDesc}</p>
+                            <p className="text-gray-300/75 text-xs lg:text-sm">{T.waitingDesc}</p>
                         </div>
 
-                        {renderInviteCard()}
+                        <div className="lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start mb-4">
+                            <div>{renderInviteCard()}</div>
 
-                        <div className="mb-4">
-                            <h3 className="text-gray-300/80 text-[11px] font-bold uppercase tracking-widest mb-2 flex items-center justify-between">
-                                <span>{T.players} ({lobbyPlayers.length}/{MAX_PLAYERS})</span>
-                            </h3>
-                            {lobbyPlayers.length > 0 ? renderPlayerSlots() : (
-                                <div className="text-center text-gray-400 text-sm italic py-4">{T.loadingPlayers}</div>
-                            )}
+                            <div>
+                                <h3 className="text-gray-300/80 text-[11px] lg:text-xs font-bold uppercase tracking-widest mb-2 flex items-center justify-between">
+                                    <span>{T.players} ({lobbyPlayers.length}/{MAX_PLAYERS})</span>
+                                </h3>
+                                {lobbyPlayers.length > 0 ? renderPlayerSlots() : (
+                                    <div className="text-center text-gray-400 text-sm italic py-4">{T.loadingPlayers}</div>
+                                )}
+                            </div>
                         </div>
 
-                        <button onClick={handleLeaveLobby} className="btn-back-elegant w-full justify-center text-xs py-2.5">
+                        <button onClick={handleLeaveLobby} className="btn-back-elegant w-full justify-center text-xs lg:text-sm py-2.5">
                             <span className="text-base leading-none">←</span> {T.back}
                         </button>
                     </div>
