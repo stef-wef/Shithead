@@ -7,8 +7,8 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: "*", methods: ["GET", "POST"] },
-  pingTimeout: 10000,
-  pingInterval: 5000
+  pingTimeout: 20000,
+  pingInterval: 25000
 });
 
 app.use(express.static(path.join(__dirname, '')));
@@ -280,7 +280,7 @@ io.on('connection', (socket) => {
     broadcastRoomList();
   });
 
-  socket.on('create_room', ({ playerName, clientId, isPublic = true, lobbyName } = {}) => {
+  socket.on('create_room', ({ playerName, clientId, isPublic = true, lobbyName } = {}, ack) => {
     removePlayerFromRooms(socket.id);
 
     let roomCode = generateRoomCode();
@@ -311,7 +311,11 @@ io.on('connection', (socket) => {
     rooms.set(roomCode, newRoom);
     socket.join(roomCode);
 
-    socket.emit('room_created', { roomCode, isPublic: newRoom.isPublic });
+    const lobbyPlayers = getLobbyPlayers(newRoom);
+    socket.emit('room_created', { roomCode, isPublic: newRoom.isPublic, players: lobbyPlayers });
+    if (typeof ack === 'function') {
+      ack({ ok: true, roomCode, isPublic: newRoom.isPublic, players: lobbyPlayers });
+    }
     emitRoomStateToLobby(roomCode, newRoom);
   });
 

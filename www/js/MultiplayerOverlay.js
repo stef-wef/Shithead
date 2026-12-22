@@ -353,6 +353,39 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         }
     };
 
+    const connectTimeoutRef = useRef(null);
+    const clearConnectTimeout = () => {
+        if (connectTimeoutRef.current) {
+            clearTimeout(connectTimeoutRef.current);
+            connectTimeoutRef.current = null;
+        }
+    };
+
+    const emitCreateRoomSafe = (targetPublic) => {
+        const clientId = window.getClientId ? window.getClientId() : null;
+        clearConnectTimeout();
+        connectTimeoutRef.current = setTimeout(() => {
+            setIsConnecting(false);
+            setErrorMessage(lang === 'de'
+                ? "Server antwortet gerade nicht – bitte noch einmal klicken."
+                : "Server did not respond in time – please try again.");
+            checkServerStatus();
+        }, 6500);
+
+        window.gameSocket.emit('create_room', { playerName, clientId, isPublic: targetPublic }, (res) => {
+            clearConnectTimeout();
+            if (res && res.ok && res.roomCode) {
+                setInviteCode(res.roomCode);
+                if (typeof res.isPublic === 'boolean') setIsPublicLobby(res.isPublic);
+                if (Array.isArray(res.players)) setLobbyPlayers(res.players);
+                setJoinCodeInput("");
+                setErrorMessage("");
+                setView('host');
+                setIsConnecting(false);
+            }
+        });
+    };
+
     const handleCreateLobby = (overridePublic) => {
         const targetPublic = typeof overridePublic === 'boolean' ? overridePublic : isPublicLobby;
         setErrorMessage("");
@@ -360,9 +393,8 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         setIsConnecting(true);
 
         if (window.io && window.gameSocket && !isLocalFile) {
-            const clientId = window.getClientId ? window.getClientId() : null;
             if (window.gameSocket.connected) {
-                window.gameSocket.emit('create_room', { playerName, clientId, isPublic: targetPublic });
+                emitCreateRoomSafe(targetPublic);
             } else {
                 window.gameSocket.connect();
                 let checks = 0;
@@ -370,17 +402,15 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     checks++;
                     if (window.gameSocket.connected) {
                         clearInterval(checkInterval);
-                        window.gameSocket.emit('create_room', { playerName, clientId, isPublic: targetPublic });
-                    } else if (checks > 20) {
+                        emitCreateRoomSafe(targetPublic);
+                    } else if (checks > 25) {
                         clearInterval(checkInterval);
+                        clearConnectTimeout();
                         setIsConnecting(false);
                         setServerStatus('offline');
-                        setErrorMessage(lang === 'de' ? "Server offline – lokale Vorschau-Lobby erstellt." : "Server offline – created local preview lobby.");
-                        setInviteCode("LOKAL");
-                        setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
-                        setView('host');
+                        setErrorMessage(lang === 'de' ? "Verbindung zum Server fehlgeschlagen – bitte erneut versuchen." : "Could not connect to server – please try again.");
                     }
-                }, 150);
+                }, 200);
             }
         } else if (isLocalFile) {
             setIsConnecting(false);
@@ -397,9 +427,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 } else if (checks > 30) {
                     clearInterval(waitScriptInterval);
                     setIsConnecting(false);
-                    setInviteCode("LOKAL");
-                    setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
-                    setView('host');
+                    setErrorMessage(lang === 'de' ? "Keine Serververbindung möglich." : "No server connection available.");
                 }
             }, 100);
         }
@@ -462,8 +490,10 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             });
 
             s.off('room_created').on('room_created', (data) => {
+                clearConnectTimeout();
                 setInviteCode(data.roomCode);
                 if (typeof data.isPublic === 'boolean') setIsPublicLobby(data.isPublic);
+                if (Array.isArray(data.players)) setLobbyPlayers(data.players);
                 setJoinCodeInput("");
                 setErrorMessage("");
                 setView('host');
@@ -472,6 +502,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             });
 
             s.off('room_joined').on('room_joined', (data) => {
+                clearConnectTimeout();
                 if (data && data.roomCode) setInviteCode(data.roomCode);
                 setErrorMessage("");
                 setView('waiting');
@@ -480,6 +511,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             });
 
             s.off('returned_to_lobby').on('returned_to_lobby', (data) => {
+                clearConnectTimeout();
                 setInviteCode(data.roomCode);
                 setJoinCodeInput(data.roomCode);
                 setErrorMessage("");
@@ -502,6 +534,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             });
 
             s.off('error_message').on('error_message', (data) => {
+                clearConnectTimeout();
                 const t = TRef.current;
                 if (data.message === "room_not_found") {
                     setErrorMessage(t.roomNotFound);
@@ -548,7 +581,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             script.crossOrigin = "anonymous";
             script.onload = () => {
                 window.gameSocket = window.io(SERVER_URL, {
-                    transports: ['websocket', 'polling']
+                    transports: ['polling', 'websocket']
                 });
                 initSocketListeners(window.gameSocket);
                 checkServerStatus();
@@ -564,7 +597,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         } else {
             if (!window.gameSocket || !window.gameSocket.io) {
                 window.gameSocket = window.io(SERVER_URL, {
-                    transports: ['websocket', 'polling']
+                    transports: ['polling', 'websocket']
                 });
             }
             if (window.gameSocket.disconnected) {
@@ -578,10 +611,11 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         const pingInterval = setInterval(() => {
             checkServerStatus();
             if (viewRef.current === 'select') fetchRooms();
-        }, 8000);
+        }, 20000);
 
         return () => {
             clearInterval(pingInterval);
+            clearConnectTimeout();
             if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
             if (window.gameSocket && window.gameSocket.off) {
                 window.gameSocket.off('connect', handleConnect);
