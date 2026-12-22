@@ -75,7 +75,8 @@ const PlayingPhase = ({ gameState, setGameState }) => {
     const [animatingDraws, setAnimatingDraws] = useState([]);
     const [simulationSpeed, setSimulationSpeed] = useState(1);
 
-    const [jokerPopup, setJokerPopup] = useState(null);
+    const [activeTableBanner, setActiveTableBanner] = useState(null);
+    const lastBannerIdRef = useRef(null);
     const [showRulesModal, setShowRulesModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
     const [showFaceUpPickupModal, setShowFaceUpPickupModal] = useState(false);
@@ -401,16 +402,52 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             isSelectedValid = localCanPlayCard(testCard, effectiveTop, gameState.forcedUnder7, selectedCards.length) && !isBlockedBy7(targetRank, gameState.forcedUnder7);
         }
 
-        // Wenn diese Auswahl das Spiel mit einer Spezialkarte beenden würde (Deck leer & Stapel liegt), sperren damit der Spieler den Stapel aufnimmt
+        // Wenn diese Auswahl das Spiel mit einer Spezialkarte beenden würde (inkl. Kombis wie 2× König + Joker!), sperren
         const wouldFinishOnSpecial =
             (gameState.deck?.length || 0) === 0 &&
             selectedCards.length >= totalMyCards &&
-            gameState.playPile.length > 0 &&
-            (selectedCards.every(c => SPECIAL_FINISH_RANKS.includes(c.rank)) || (targetRank && SPECIAL_FINISH_RANKS.includes(targetRank)));
+            (gameState.playPile.length > 0 || selectedCards.length > 1) &&
+            (selectedCards.some(c => SPECIAL_FINISH_RANKS.includes(c.rank)) || (targetRank && SPECIAL_FINISH_RANKS.includes(targetRank)));
         if (wouldFinishOnSpecial) {
             isSelectedValid = false;
         }
     }
+
+    const formatRankName = (rank) => {
+        if (!rank) return '';
+        const map = lang === 'de'
+            ? { 'J': 'Bube', 'Q': 'Dame', 'K': 'König', 'A': 'Ass', 'Joker': 'Joker' }
+            : { 'J': 'Jack', 'Q': 'Queen', 'K': 'King', 'A': 'Ace', 'Joker': 'Joker' };
+        return map[rank] || rank;
+    };
+
+    const formatBurnTitle = (rank) => {
+        const deMap = {
+            '2': 'Zweier-Burn!', '3': 'Dreier-Burn!', '4': 'Vierer-Burn!', '5': 'Fünfer-Burn!',
+            '6': 'Sechser-Burn!', '7': 'Siebener-Burn!', '8': 'Achter-Burn!', '9': 'Neuner-Burn!',
+            '10': 'Zehner-Burn!', 'J': 'Buben-Burn!', 'Q': 'Damen-Burn!', 'K': 'Königs-Burn!', 'A': 'Ass-Burn!'
+        };
+        const enMap = {
+            '2': 'Twos Burn!', '3': 'Threes Burn!', '4': 'Fours Burn!', '5': 'Fives Burn!',
+            '6': 'Sixes Burn!', '7': 'Sevens Burn!', '8': 'Eights Burn!', '9': 'Nines Burn!',
+            '10': 'Tens Burn!', 'J': 'Jacks Burn!', 'Q': 'Queens Burn!', 'K': 'Kings Burn!', 'A': 'Aces Burn!'
+        };
+        const map = lang === 'de' ? deMap : enMap;
+        return map[rank] || (lang === 'de' ? `${formatRankName(rank)}-Burn!` : `${formatRankName(rank)} Burn!`);
+    };
+
+    useEffect(() => {
+        const b = gameState.tableBanner;
+        if (b && b.id && b.id !== lastBannerIdRef.current) {
+            lastBannerIdRef.current = b.id;
+            setActiveTableBanner(b);
+            const dur = b.kind === 'blind_fail' ? 3200 : 2500;
+            const timer = setTimeout(() => {
+                setActiveTableBanner(curr => (curr && curr.id === b.id ? null : curr));
+            }, dur);
+            return () => clearTimeout(timer);
+        }
+    }, [gameState.tableBanner?.id]);
 
     useEffect(() => {
         if (animatingCards.length > 0) {
@@ -569,6 +606,22 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             }
         }
 
+        // Bot-Schutz: Wenn der Zug das Spiel mit einer Spezialkarte (inkl. Joker-Kombi) beenden würde, anpassen oder aufnehmen
+        if (bestPlay.length > 0 && (gameState.deck?.length || 0) === 0 && bestPlay.length >= totalCardsLeft) {
+            const bestRank = bestPlay[0].rank === 'Joker' ? bestPlay[0].jokerValue : bestPlay[0].rank;
+            const containsSpecial = bestPlay.some(c => specialRanks.includes(c.rank)) || specialRanks.includes(bestRank);
+            if (containsSpecial && (gameState.playPile.length > 0 || bestPlay.length > 1)) {
+                const onlyJokers = bestPlay.filter(c => c.rank === 'Joker');
+                const onlyNormals = bestPlay.filter(c => c.rank !== 'Joker');
+                if (onlyJokers.length > 0 && onlyNormals.length > 0) {
+                    // Lieber erst den Joker allein spielen, damit die normalen Karten zum Beenden bleiben
+                    bestPlay = [onlyJokers[0]];
+                } else if (gameState.playPile.length > 0) {
+                    bestPlay = [];
+                }
+            }
+        }
+
         if (bestPlay.length > 0) {
             executePlay(bot.id, bestPlay, source);
         } else {
@@ -628,13 +681,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         }
 
         const rankToPlay = cardsToPlay[0].rank === 'Joker' ? cardsToPlay[0].jokerValue : cardsToPlay[0].rank;
-
-        const jokerCard = cardsToPlay.find(c => c.rank === 'Joker');
-        if (jokerCard) {
-            const jokerName = window.TRANSLATIONS[lang].jokerNames[jokerCard.variant] || 'Joker';
-            setJokerPopup({ value: jokerCard.jokerValue || rankToPlay, name: jokerName });
-            setTimeout(() => setJokerPopup(null), 1500);
-        }
         
         const localAnimDur = playerId === 'player' ? getBaseAnimDuration() : ANIMATION_DURATION;
         const playerScale = playerId === 'player' ? 1 : 0.6;
@@ -784,9 +830,24 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     }
 
                     if (!isValidPlay || isBlocked) {
+                        const flippedCard = cardsToPlay[0];
+                        const flippedSuit = flippedCard.suit ? ` ${flippedCard.suit}` : '';
+                        const flippedLabel = `${formatRankName(flippedCard.rank)}${flippedSuit}`;
+                        const topRank = top ? (top.rank === 'Joker' ? top.jokerValue : top.rank) : null;
+                        const topLabel = nextState.forcedUnder7
+                            ? '≤ 7'
+                            : (topRank ? formatRankName(topRank) : '–');
+
                         nextState.history.unshift(lang === 'de'
-                            ? `${pName} deckt falsch auf und nimmt den Stapel.`
-                            : `${pName} missed blind card and picks up.`);
+                            ? `${pName} deckt ${flippedLabel} auf – passt nicht auf ${topLabel}! Nimmt den Stapel.`
+                            : `${pName} flipped ${flippedLabel} – cannot beat ${topLabel}! Picks up pile.`);
+                        nextState.tableBanner = {
+                            id: Date.now(),
+                            kind: 'blind_fail',
+                            title: lang === 'de' ? `${pName} deckt ${flippedLabel} auf` : `${pName} flipped ${flippedLabel}`,
+                            sub: lang === 'de' ? `Passt nicht auf ${topLabel} – nimmt den Stapel` : `Cannot beat ${topLabel} – picks up pile`,
+                            card: { rank: flippedCard.rank, suit: flippedCard.suit || '' }
+                        };
                         const pileToTake = nextState.playPile.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
                         const resetCards = cardsToPlay.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
                         p.hand = [...pileToTake, ...resetCards];
@@ -808,10 +869,22 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 const totalLeft = p.hand.length + p.faceUp.filter(c=>c).length + p.faceDown.filter(c=>c).length;
                 const specialRanks = ['2', '5', '7', '8', '10', 'Joker'];
                 const specialBypass = (source === 'faceDown' && rankToPlay === '10' && totalLeft === 0 && !nextState.forcedUnder7);
-                const isSpecialFinish = cardsToPlay.every(c => specialRanks.includes(c.rank)) || specialRanks.includes(rankToPlay);
+                const isSpecialFinish = cardsToPlay.some(c => specialRanks.includes(c.rank)) || specialRanks.includes(rankToPlay);
 
                 if (totalLeft === 0 && isSpecialFinish && !specialBypass) {
+                    const flippedCard = cardsToPlay[0];
+                    const flippedSuit = flippedCard.suit ? ` ${flippedCard.suit}` : '';
+                    const flippedLabel = `${formatRankName(flippedCard.rank)}${flippedSuit}`;
                     nextState.history.unshift(`${pName} ${lang === 'de' ? 'darf nicht mit einer Spezialkarte beenden!' : 'cannot finish with a special card!'}`);
+                    nextState.tableBanner = source === 'faceDown'
+                        ? {
+                            id: Date.now(),
+                            kind: 'blind_fail',
+                            title: lang === 'de' ? `${pName} deckt ${flippedLabel} auf` : `${pName} flipped ${flippedLabel}`,
+                            sub: lang === 'de' ? 'Spezialkarte darf nicht beenden – Stapel aufgenommen' : 'Cannot finish with special card – picked up pile',
+                            card: { rank: flippedCard.rank, suit: flippedCard.suit || '' }
+                        }
+                        : null;
                     const pileToTake = nextState.playPile.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
                     const resetCards = cardsToPlay.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
                     p.hand = [...pileToTake, ...resetCards];
@@ -828,14 +901,12 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     return nextState;
                 }
 
+                nextState.tableBanner = null;
                 nextState.playPile = [...nextState.playPile, ...cardsToPlay];
-                const rankDisplayMap = lang === 'de'
-                    ? { 'J': 'Bube', 'Q': 'Dame', 'K': 'König', 'A': 'Ass' }
-                    : { 'J': 'Jack', 'Q': 'Queen', 'K': 'King', 'A': 'Ace' };
-                const rankDisplay = rankDisplayMap[rankToPlay] || rankToPlay;
+                const rankDisplay = formatRankName(rankToPlay);
                 const jokerCount = cardsToPlay.filter(c => c.rank === 'Joker').length;
                 const normalCount = cardsToPlay.length - jokerCount;
-                const under7Suffix = rankToPlay === '7' ? (lang === 'de' ? ' (≤ 7)' : ' (≤ 7)') : '';
+                const under7Suffix = rankToPlay === '7' ? ' (≤ 7)' : '';
                 let playLogText;
                 if (jokerCount > 0 && normalCount === 0) {
                     playLogText = lang === 'de'
@@ -878,7 +949,16 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 let isBurn = false;
 
                 if (rankToPlay === '10') {
-                    nextState.history.unshift(`${pName} ${window.TRANSLATIONS[lang].logBurn}`);
+                    const tenBurnTitle = formatBurnTitle('10');
+                    nextState.history.unshift(lang === 'de'
+                        ? `${tenBurnTitle} ${pName} verbrennt den Stapel.`
+                        : `${tenBurnTitle} ${pName} burns the pile.`);
+                    nextState.tableBanner = {
+                        id: Date.now(),
+                        kind: 'burn',
+                        title: tenBurnTitle,
+                        sub: lang === 'de' ? `${pName} verbrennt den Stapel` : `${pName} burns the pile`
+                    };
                     nextState.burningPile = [...nextState.playPile];
                     nextState.playPile = [];
                     skipCount = 0;
@@ -931,7 +1011,20 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     }
 
                     if (allSameTrue || allSameVirtual) {
-                        nextState.history.unshift(window.TRANSLATIONS[lang].logFourBurn);
+                        const burnedRank = allSameTrue
+                            ? (trueLast4[0].rank === 'Joker' ? trueLast4[0].jokerValue : trueLast4[0].rank)
+                            : virtualPile[virtualPile.length - 1];
+                        const fourBurnTitle = formatBurnTitle(burnedRank);
+                        const burnedRankName = formatRankName(burnedRank);
+                        nextState.history.unshift(lang === 'de'
+                            ? `${fourBurnTitle} (${pName} – 4× ${burnedRankName})`
+                            : `${fourBurnTitle} (${pName} – 4× ${burnedRankName})`);
+                        nextState.tableBanner = {
+                            id: Date.now(),
+                            kind: 'burn',
+                            title: fourBurnTitle,
+                            sub: `${pName} – 4× ${burnedRankName}`
+                        };
                         nextState.burningPile = [...nextState.playPile];
                         nextState.playPile = [];
                         skipCount = 0;
@@ -970,9 +1063,13 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             if (isProcessing.current) return;
             const faceUpsLeft = (me?.faceUp || []).filter(c => c !== null);
             const preSelected = explicitChosenCards || [...latestSelectedCards.current];
-            const hasValidPreSelected = preSelected.length > 0 && sourceHasOnlyFaceUpSelected(preSelected, me?.faceUp || []);
+            const allSamePreRank = preSelected.length > 0 && preSelected.every(c => c.rank === preSelected[0].rank);
+            const hasValidPreSelected = allSamePreRank && sourceHasOnlyFaceUpSelected(preSelected, me?.faceUp || []);
 
             if ((me?.hand?.length || 0) === 0 && faceUpsLeft.length > 1 && !hasValidPreSelected) {
+                // Wenn alle offenen Tischkarten den gleichen Wert haben (z.B. 3× Dame oder 2× König), direkt alle vorauswählen
+                const allSameRank = faceUpsLeft.every(c => c.rank === faceUpsLeft[0].rank);
+                setPickupSelection(allSameRank ? [...faceUpsLeft] : []);
                 setShowFaceUpPickupModal(true);
                 return;
             }
@@ -1019,6 +1116,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 }
 
                 let nextState = { ...prev };
+                nextState.tableBanner = null;
                 nextState.deck = Array.isArray(prev.deck) ? [...prev.deck] : [];
                 nextState.playPile = Array.isArray(prev.playPile) ? [...prev.playPile] : [];
                 nextState.players = prev.players.map(pl => ({
@@ -1053,7 +1151,12 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                         const idx = p.faceUp.findIndex(fuc => fuc && fuc.id === c.id);
                         if (idx !== -1) p.faceUp[idx] = null;
                     });
-                    nextState.history.unshift(`${pName} ${window.TRANSLATIONS[lang].logTakeFaceUp}`);
+                    const tookRankLabel = faceUpToTake.length > 0 ? formatRankName(faceUpToTake[0].rank) : '';
+                    nextState.history.unshift(faceUpToTake.length > 0
+                        ? (lang === 'de'
+                            ? `${pName} nimmt den Stapel + ${faceUpToTake.length > 1 ? `${faceUpToTake.length}× ` : ''}${tookRankLabel} auf.`
+                            : `${pName} picks up pile + ${faceUpToTake.length > 1 ? `${faceUpToTake.length}× ` : ''}${tookRankLabel}.`)
+                        : `${pName} ${window.TRANSLATIONS[lang].logTakeFaceUp}`);
                 } else {
                     nextState.history.unshift(`${pName} ${window.TRANSLATIONS[lang].logTake}`);
                 }
@@ -1101,6 +1204,19 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         
         const hasJoker = cardsToPlay.some(c => c.rank === 'Joker');
         const nonJokers = cardsToPlay.filter(c => c.rank !== 'Joker');
+        const inferredRank = nonJokers.length > 0 ? nonJokers[0].rank : (cardsToPlay[0].jokerValue || null);
+
+        // Strenge Spezialkarten-Regel: Keine Spezialkarte (inkl. Kombis wie 2× König + Joker) darf das Spiel beenden!
+        const wouldFinishOnSpecial =
+            (gameState.deck?.length || 0) === 0 &&
+            cardsToPlay.length >= totalMyCards &&
+            (gameState.playPile.length > 0 || cardsToPlay.length > 1) &&
+            (cardsToPlay.some(c => SPECIAL_FINISH_RANKS.includes(c.rank)) || (inferredRank && SPECIAL_FINISH_RANKS.includes(inferredRank)));
+        if (wouldFinishOnSpecial) {
+            triggerShake(cardsToPlay);
+            clearProcessingLock();
+            return;
+        }
 
         if (hasJoker) {
             if (nonJokers.length > 0) {
@@ -1283,7 +1399,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 </div>
             )}
 
-            <TopOverlays jokerPopup={jokerPopup} lang={lang} />
+            <TopOverlays tableBanner={activeTableBanner} lang={lang} />
             
             <ActionPanel
                 isMyTurn={isMyTurn}
@@ -1364,10 +1480,19 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                         return [...prev, card];
                     });
                 };
-                const hasDuplicates = faceUpCards.some((c, idx) => faceUpCards.findIndex(x => x.rank === c.rank) !== idx);
+
+                // Gruppen mit mehrfachen gleichen Werten (z.B. 3× Dame oder 2× König) für 1-Klick-Auswahl
+                const rankGroupsMap = {};
+                faceUpCards.forEach(c => {
+                    if (!rankGroupsMap[c.rank]) rankGroupsMap[c.rank] = [];
+                    rankGroupsMap[c.rank].push(c);
+                });
+                const multiRankGroups = Object.entries(rankGroupsMap).filter(([, arr]) => arr.length >= 2);
+                const hasDuplicates = multiRankGroups.length > 0;
+
                 const closePickup = () => { setShowFaceUpPickupModal(false); setPickupSelection([]); };
                 const selRankLabel = pickupSelection.length > 0
-                    ? (pickupSelection[0].rank === 'Joker' ? 'Joker' : pickupSelection[0].rank)
+                    ? formatRankName(pickupSelection[0].rank)
                     : '';
 
                 return (
@@ -1379,13 +1504,13 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                             <p className="text-gray-300/80 text-xs sm:text-sm mb-4">
                                 {hasDuplicates
                                     ? (lang === 'de'
-                                        ? 'Wähle eine offene Karte — oder mehrere Karten mit gleichem Wert — die du mit dem Stapel aufnimmst:'
-                                        : 'Choose a face-up card — or multiple cards of the same rank — to pick up with the pile:')
+                                        ? 'Wähle eine offene Karte — oder alle gleichen Karten zusammen — um sie mit dem Stapel aufzunehmen:'
+                                        : 'Choose a face-up card — or all matching cards together — to pick up with the pile:')
                                     : (lang === 'de'
                                         ? 'Du musst den Stapel aufnehmen. Wähle eine deiner offenen Karten:'
                                         : 'You have to pick up the pile. Choose one of your face-up cards:')}
                             </p>
-                            <div className="flex items-center justify-center gap-3 sm:gap-4 mb-5 pt-3">
+                            <div className="flex items-center justify-center gap-3 sm:gap-4 mb-4 pt-3">
                                 {faceUpCards.map(card => {
                                     const isPicked = pickupSelection.some(c => c.id === card.id);
                                     return (
@@ -1408,6 +1533,29 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                                     );
                                 })}
                             </div>
+                            {hasDuplicates && (
+                                <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+                                    {multiRankGroups.map(([rank, groupCards]) => {
+                                        const allGroupSelected = groupCards.every(gc => pickupSelection.some(sc => sc.id === gc.id)) && pickupSelection.length === groupCards.length;
+                                        return (
+                                            <button
+                                                key={rank}
+                                                type="button"
+                                                onClick={() => setPickupSelection([...groupCards])}
+                                                className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider border transition-all active:scale-95 ${
+                                                    allGroupSelected
+                                                        ? 'bg-yellow-400/20 border-yellow-400 text-yellow-200 shadow-[0_0_16px_rgba(250,204,21,0.25)]'
+                                                        : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/15 hover:border-yellow-400/50 text-gray-200'
+                                                }`}
+                                            >
+                                                {lang === 'de'
+                                                    ? `Alle ${groupCards.length}× ${formatRankName(rank)} auswählen`
+                                                    : `Select all ${groupCards.length}× ${formatRankName(rank)}`}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
                             <div className="flex flex-col gap-2">
                                 <button
                                     onClick={() => {

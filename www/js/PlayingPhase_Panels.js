@@ -454,22 +454,61 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
 
 window.SettingsModalBox = SettingsModalBox;
 
-const TopOverlays = ({ jokerPopup }) => (
-    <>
-        {jokerPopup && (
-            <div className="joker-popup-container fixed inset-0 z-[500] flex items-center justify-center pointer-events-none">
-                <div className="modal-velvet text-white font-black px-8 py-5 rounded-2xl animate-pop text-center min-w-[12rem] sm:min-w-[16rem]">
-                    <div className="text-yellow-200/70 text-[10px] sm:text-xs uppercase tracking-[0.2em] mb-1">
-                        {jokerPopup.name}
+const TopOverlays = ({ tableBanner }) => {
+    if (!tableBanner) return null;
+    const isBurn = tableBanner.kind === 'burn';
+    const isBlindFail = tableBanner.kind === 'blind_fail';
+    const cardSuit = tableBanner.card?.suit;
+    const isRedSuit = cardSuit === '♥' || cardSuit === '♦';
+
+    return (
+        <div className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-[500] pointer-events-none px-3 w-full max-w-md flex justify-center">
+            <div className={`animate-pop flex items-center gap-3 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl border backdrop-blur-xl shadow-[0_14px_40px_rgba(0,0,0,0.6)] ${
+                isBurn
+                    ? 'bg-gradient-to-r from-[#2c1208]/95 via-[#3d1607]/95 to-[#2c1208]/95 border-orange-400/65 shadow-[0_0_30px_rgba(249,115,22,0.35)]'
+                    : isBlindFail
+                        ? 'bg-gradient-to-r from-[#280c12]/95 via-[#381018]/95 to-[#280c12]/95 border-red-400/60 shadow-[0_0_28px_rgba(239,68,68,0.3)]'
+                        : 'bg-[#1a1414]/95 border-yellow-400/50'
+            }`}>
+                {isBurn && (
+                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-orange-500/20 border border-orange-400/50 flex items-center justify-center shrink-0 text-orange-300">
+                        <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.5 3 5 5.6 5 9.2A5 5 0 017 12.2C7 9.8 8.3 7.8 9.6 6.4c.1 1.4.8 2.4 1.8 2.9C11.2 7 11.4 4.8 12 3z" />
+                        </svg>
                     </div>
-                    <div className="text-4xl sm:text-6xl text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 to-yellow-500 drop-shadow-md">
-                        {jokerPopup.value}
+                )}
+
+                {isBlindFail && tableBanner.card && (
+                    <div className="w-9 h-12 sm:w-10 sm:h-14 rounded-lg bg-gradient-to-br from-white via-slate-50 to-slate-200 border-2 border-red-400/80 shadow-md flex flex-col items-center justify-center shrink-0 leading-none">
+                        <span className={`text-xs sm:text-sm font-black ${tableBanner.card.rank === 'Joker' ? 'text-fuchsia-700' : (isRedSuit ? 'text-red-600' : 'text-slate-900')}`}>
+                            {tableBanner.card.rank === 'Joker' ? 'JOK' : tableBanner.card.rank}
+                        </span>
+                        {cardSuit && (
+                            <span className={`text-sm sm:text-base mt-0.5 ${isRedSuit ? 'text-red-600' : 'text-slate-900'}`}>
+                                {cardSuit}
+                            </span>
+                        )}
                     </div>
+                )}
+
+                <div className="min-w-0 text-left">
+                    <div className={`text-sm sm:text-base font-black uppercase tracking-wider leading-tight ${
+                        isBurn ? 'text-transparent bg-clip-text bg-gradient-to-r from-yellow-200 via-orange-300 to-amber-400' : 'text-white'
+                    }`}>
+                        {tableBanner.title}
+                    </div>
+                    {tableBanner.sub && (
+                        <div className={`text-[11px] sm:text-xs font-semibold leading-snug mt-0.5 ${
+                            isBurn ? 'text-orange-200/85' : 'text-red-200/85'
+                        }`}>
+                            {tableBanner.sub}
+                        </div>
+                    )}
                 </div>
             </div>
-        )}
-    </>
-);
+        </div>
+    );
+};
 
 const getLogMeta = (raw) => {
     const text = String(raw || '');

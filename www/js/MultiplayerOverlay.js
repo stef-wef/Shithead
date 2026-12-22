@@ -906,16 +906,18 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                 {frameless ? (
                     <div className="shrink-0 flex items-end justify-between gap-4 mb-6">
                         <div>
-                            <button
-                                type="button"
-                                onClick={isLobbyView ? handleLeaveLobby : handleCloseOverlay}
-                                className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] border border-white/20 hover:border-yellow-400/60 text-white hover:text-yellow-200 text-xs sm:text-sm font-black uppercase tracking-[0.14em] shadow-[0_6px_20px_rgba(0,0,0,0.35)] backdrop-blur-md transition-all active:scale-95 mb-4 group"
-                            >
-                                <svg className="w-4 h-4 shrink-0 group-hover:-translate-x-1 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.6">
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                                </svg>
-                                <span>{isLobbyView ? T.back : (lang === 'de' ? 'Zurück zum Menü' : 'Back to Menu')}</span>
-                            </button>
+                            {!isLobbyView && (
+                                <button
+                                    type="button"
+                                    onClick={handleCloseOverlay}
+                                    className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] border border-white/20 hover:border-yellow-400/60 text-white hover:text-yellow-200 text-xs sm:text-sm font-black uppercase tracking-[0.14em] shadow-[0_6px_20px_rgba(0,0,0,0.35)] backdrop-blur-md transition-all active:scale-95 mb-4 group"
+                                >
+                                    <svg className="w-4 h-4 shrink-0 group-hover:-translate-x-1 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.6">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                                    </svg>
+                                    <span>{lang === 'de' ? 'Zurück zum Menü' : 'Back to Menu'}</span>
+                                </button>
+                            )}
                             <h1 className="text-3xl xl:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 via-yellow-300 to-amber-500 uppercase tracking-tight leading-none">
                                 {T.title}
                             </h1>

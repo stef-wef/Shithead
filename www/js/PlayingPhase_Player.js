@@ -21,7 +21,7 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
     }
 
     return (
-        <div id="player-node-player" className="player-hand-area absolute bottom-0 portrait:bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end pointer-events-none z-30 w-full max-w-5xl px-0 sm:px-2 pb-1 sm:pb-2 portrait:scale-[0.7] portrait:origin-bottom">
+        <div id="player-node-player" className="player-hand-area absolute bottom-0 portrait:bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end pointer-events-none z-30 w-full max-w-[98vw] xl:max-w-[90vw] px-0 sm:px-2 pb-1 sm:pb-2 portrait:scale-[0.7] portrait:origin-bottom">
             
             <div className="flex justify-center gap-3 sm:gap-8 mb-1 sm:mb-2 pointer-events-auto relative z-0 transition-all duration-300">
                 {me.faceDown.map((card, i) => {
@@ -73,7 +73,7 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                 {sortedHand.length === 0 ? (
                     <div className="text-gray-400 italic text-sm sm:text-xl font-bold py-2 mb-2 w-full text-center"></div>
                 ) : (
-                    <div className="flex flex-row items-end w-max mx-auto px-4 sm:px-8 portrait:px-[12vw]">
+                    <div className="flex flex-row items-end w-max mx-auto px-4 sm:px-8 portrait:px-[10vw]">
                         {sortedHand.map((card, i) => {
                             const isSelected = !!selectedCards.find(c => c.id === card.id);
                             const isInvalid = invalidCards.includes(card.id);
@@ -84,13 +84,23 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                                 isValidToPlayHand = localCanPlayCard(card, effectiveTop, forcedUnder7, potentialCount >= 4 ? 4 : 1);
                             }
                             
+                            // Dynamische Überlappung je nach Handgröße, damit auch bei 12–20+ Karten keine Karte rechts abgeschnitten wird
                             let mlClass = "";
                             if (i > 0) {
-                                mlClass = "-ml-6 sm:-ml-8 lg:-ml-10"; 
+                                const count = sortedHand.length;
+                                if (count >= 16) {
+                                    mlClass = "-ml-11 sm:-ml-14 lg:-ml-[4.5rem] xl:-ml-[5rem]";
+                                } else if (count >= 12) {
+                                    mlClass = "-ml-9 sm:-ml-12 lg:-ml-[3.75rem] xl:-ml-[4.25rem]";
+                                } else if (count >= 9) {
+                                    mlClass = "-ml-7 sm:-ml-10 lg:-ml-12 xl:-ml-14";
+                                } else {
+                                    mlClass = "-ml-6 sm:-ml-8 lg:-ml-10";
+                                }
                             }
 
-                            const fanAngle = (i - (sortedHand.length - 1) / 2) * Math.min(6, 45 / sortedHand.length);
-                            const fanY = Math.abs(fanAngle) * 0.8;
+                            const fanAngle = (i - (sortedHand.length - 1) / 2) * Math.min(5.5, 40 / Math.max(1, sortedHand.length));
+                            const fanY = Math.abs(fanAngle) * 0.75;
 
                             return (
                                 <div key={card.id} 
