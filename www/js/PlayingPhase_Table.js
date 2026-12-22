@@ -114,29 +114,134 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
     </div>
 );
 
-const AnimationsLayer = ({ animatingCards, animatingDraws, burningPile, ANIMATION_DURATION }) => (
-    <div className="absolute inset-0 pointer-events-none overflow-visible flex items-center justify-center z-[9900]">
-        {animatingCards.map((card, i) => (
-            <div key={`anim-${card.id}-${i}`} className="absolute shadow-2xl animate-throw" style={card.animationStyle}>
-                <Card card={card} />
-            </div>
-        ))}
-        {burningPile && burningPile.map((card, i) => {
-            if (i < burningPile.length - 8) return null;
-            const rotation = (i * 17) % 24 - 12; 
-            return (
-                <div key={`burn-${card.id}-${i}`} className="absolute shadow-2xl force-animate-burn" style={{ '--rot': `${rotation}deg`, '--anim-duration': `${ANIMATION_DURATION + 200}ms` }}>
+const BurnParticlesCanvas = ({ active }) => {
+    const canvasRef = React.useRef(null);
+
+    React.useEffect(() => {
+        if (!active) return;
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.scale(dpr, dpr);
+
+        const pileEl = document.getElementById('play-pile');
+        let originX = w / 2;
+        let originY = h / 2;
+        if (pileEl) {
+            const r = pileEl.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) {
+                originX = r.left + r.width / 2;
+                originY = r.top + r.height / 2;
+            }
+        }
+
+        const palette = ['#fff7cc', '#fde047', '#facc15', '#fb923c', '#f97316', '#ef4444', '#dc2626'];
+        const particles = Array.from({ length: 78 }, (_, idx) => {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = (idx < 20 ? 3.5 : 1.4) + Math.random() * (idx < 20 ? 6.5 : 4.8);
+            return {
+                x: originX + (Math.random() - 0.5) * 46,
+                y: originY + (Math.random() - 0.5) * 58,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - (1.8 + Math.random() * 2.6),
+                size: (idx < 18 ? 3.5 : 2) + Math.random() * 4.5,
+                alpha: 1,
+                decay: 0.014 + Math.random() * 0.02,
+                color: palette[Math.floor(Math.random() * palette.length)],
+                spark: idx < 22
+            };
+        });
+
+        let rafId = null;
+        const tick = () => {
+            ctx.clearRect(0, 0, w, h);
+            ctx.globalCompositeOperation = 'lighter';
+            let alive = 0;
+
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                if (p.alpha <= 0) continue;
+                alive++;
+                p.x += p.vx + (Math.random() - 0.5) * 0.4;
+                p.y += p.vy;
+                p.vx *= 0.965;
+                p.vy = p.vy * 0.97 - 0.09; // Thermischer Auftrieb
+                p.alpha -= p.decay;
+                p.size *= 0.988;
+
+                if (p.alpha <= 0) continue;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = p.spark ? 14 : 9;
+                ctx.beginPath();
+                if (p.spark) {
+                    ctx.ellipse(p.x, p.y, p.size * 1.4, p.size * 0.55, Math.atan2(p.vy, p.vx), 0, Math.PI * 2);
+                } else {
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                }
+                ctx.fill();
+                ctx.restore();
+            }
+
+            if (alive > 0) {
+                rafId = requestAnimationFrame(tick);
+            } else {
+                ctx.clearRect(0, 0, w, h);
+            }
+        };
+
+        rafId = requestAnimationFrame(tick);
+        return () => {
+            if (rafId) cancelAnimationFrame(rafId);
+            ctx.clearRect(0, 0, w, h);
+        };
+    }, [active]);
+
+    if (!active) return null;
+    return <canvas ref={canvasRef} className="fixed inset-0 w-full h-full pointer-events-none z-[9960]" />;
+};
+
+const AnimationsLayer = ({ animatingCards, animatingDraws, burningPile, ANIMATION_DURATION }) => {
+    const isBurning = Array.isArray(burningPile) && burningPile.length > 0;
+    return (
+        <div className="absolute inset-0 pointer-events-none overflow-visible flex items-center justify-center z-[9900]">
+            <BurnParticlesCanvas active={isBurning} />
+            {isBurning && (
+                <div
+                    className="fixed left-1/2 top-1/2 w-36 h-36 sm:w-44 sm:h-44 rounded-full border-orange-400/90 shadow-[0_0_50px_rgba(249,115,22,0.85),inset_0_0_30px_rgba(250,204,21,0.5)] animate-burn-ring pointer-events-none z-[9950]"
+                />
+            )}
+            {animatingCards.map((card, i) => (
+                <div key={`anim-${card.id}-${i}`} className="absolute shadow-2xl animate-throw" style={card.animationStyle}>
                     <Card card={card} />
                 </div>
-            )
-        })}
-        {animatingDraws.map((card, i) => (
-            <div key={`draw-${card.id || i}-${i}`} className="absolute shadow-2xl animate-draw" style={{ zIndex: 1000 + i, ...card.animationStyle }}>
-                <Card card={card} hidden={true} />
-            </div>
-        ))}
-    </div>
-);
+            ))}
+            {burningPile && burningPile.map((card, i) => {
+                if (i < burningPile.length - 8) return null;
+                const rotation = (i * 17) % 24 - 12; 
+                return (
+                    <div key={`burn-${card.id}-${i}`} className="absolute shadow-2xl force-animate-burn" style={{ '--rot': `${rotation}deg`, '--anim-duration': `${ANIMATION_DURATION + 200}ms` }}>
+                        <Card card={card} />
+                    </div>
+                )
+            })}
+            {animatingDraws.map((card, i) => (
+                <div key={`draw-${card.id || i}-${i}`} className="absolute shadow-2xl animate-draw" style={{ zIndex: 1000 + i, ...card.animationStyle }}>
+                    <Card card={card} hidden={true} />
+                </div>
+            ))}
+        </div>
+    );
+};
 
 const getBotPositionClass = (index, totalBots) => {
     let baseClass = "";

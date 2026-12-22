@@ -104,10 +104,36 @@ const JokerFaceSVG = ({ className = "w-full h-full", variant }) => {
     );
 };
 
-const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPile = false, className = "", small = false, style = {} }) => {
+const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPile = false, className = "", small = false, style = {}, holo = false }) => {
   const jokerStyle = useJokerStyle();
+  const cardRef = React.useRef(null);
 
   if (!card && !hidden) return null;
+
+  const isSpecialCard = !hidden && card && ['Joker', '10', '2', '8', '7'].includes(card.rank);
+  const enableHolo = !small && !hidden && (holo || isSpecialCard);
+
+  const handleMouseMove = (e) => {
+    if (!enableHolo || !cardRef.current) return;
+    const rect = cardRef.current.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    const rx = ((0.5 - py) * 14).toFixed(2);
+    const ry = ((px - 0.5) * 14).toFixed(2);
+    cardRef.current.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
+    cardRef.current.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
+    cardRef.current.style.setProperty('--rx', `${rx}deg`);
+    cardRef.current.style.setProperty('--ry', `${ry}deg`);
+    cardRef.current.style.setProperty('--holo-op', '1');
+  };
+
+  const handleMouseLeave = () => {
+    if (!enableHolo || !cardRef.current) return;
+    cardRef.current.style.setProperty('--rx', '0deg');
+    cardRef.current.style.setProperty('--ry', '0deg');
+    cardRef.current.style.setProperty('--holo-op', '0');
+  };
 
   const sizeClass = small
     ? 'w-[3.2rem] h-[4.5rem] sm:w-[4rem] sm:h-[6rem] xl:w-[4.7rem] xl:h-[6.8rem] 2xl:w-[5.2rem] 2xl:h-[7.5rem]'
@@ -220,12 +246,17 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
 
   return (
     <div
+      ref={cardRef}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
       className={`${sizeClass} rounded-xl border card-shadow select-none transition-transform duration-200 ease-out relative shrink-0 overflow-hidden
         ${bgClass} ${textColClass}
         ${selected ? 'card-selected' : ''}
         ${!disabled ? 'cursor-pointer hover:-translate-y-2 hover:shadow-[0_10px_20px_rgba(0,0,0,0.5)] z-20' : ''}
+        ${enableHolo ? 'card-3d-tilt' : ''}
+        ${isJoker && !small ? 'card-holo-ambient' : ''}
         ${specialClass} ${className}`}
       style={customStyle}
     >
@@ -237,6 +268,7 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
 
       {centerWatermark}
       {jokerInnerFrame}
+      {enableHolo && <div className="card-holo-sheen" />}
 
       <div className={`absolute ${isArtworkJoker ? 'top-2 left-2 sm:top-2.5 sm:left-2.5' : 'top-1 left-1 sm:top-1.5 sm:left-1.5'} flex flex-col items-center leading-none pointer-events-none z-10 ${cornerWidthClass}`}>
         {isJoker ? (
