@@ -13,17 +13,41 @@ const MENU_BG_CARDS = [
     { id: 'm_s4', suit: 'Diamonds', rank: '2', rot: -35, bottom: '2%', left: '45%', z: 1, delay: '-3s', dur: '14s' },
 ];
 
-const StrengthBars = ({ level, activeClass }) => (
-    <div className="flex items-end gap-0.5 h-3.5" aria-hidden="true">
-        {[1, 2, 3].map(bar => (
-            <span
-                key={bar}
-                className={`w-1.5 rounded-sm transition-colors ${bar <= level ? activeClass : 'bg-white/15'}`}
-                style={{ height: `${bar === 1 ? 45 : bar === 2 ? 72 : 100}%` }}
-            />
-        ))}
-    </div>
-);
+const DifficultyIcon = ({ level, active, id }) => {
+    const colorClass = active
+        ? (id === 'easy' ? 'text-emerald-300' : id === 'hard' ? 'text-red-300' : 'text-yellow-300')
+        : 'text-white/45';
+    if (level === 1) {
+        return (
+            <svg className={`w-5 h-5 transition-transform duration-300 ${active ? 'scale-110' : ''} ${colorClass}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 4v5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V7l7-4z" />
+            </svg>
+        );
+    }
+    if (level === 2) {
+        return (
+            <svg className={`w-5 h-5 transition-transform duration-300 ${active ? 'scale-110' : ''} ${colorClass}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
+                <circle cx="12" cy="12" r="8" />
+                <circle cx="12" cy="12" r="3.5" />
+                <path strokeLinecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3" />
+            </svg>
+        );
+    }
+    return (
+        <svg className={`w-5 h-5 transition-transform duration-300 ${active ? 'scale-110' : ''} ${colorClass}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4 18h16l1.5-10-5 4L12 5l-4.5 7-5-4L4 18z" />
+        </svg>
+    );
+};
+
+const DESKTOP_BG_CARDS = [
+    { id: 'dbg_1', hidden: true, top: '7%', left: '3%', rot: -20, opacity: 0.2, scale: 0.85, dur: '16s', delay: '-2s' },
+    { id: 'dbg_2', suit: 'Hearts', rank: '10', bottom: '8%', left: '5%', rot: 16, opacity: 0.16, scale: 0.82, dur: '19s', delay: '-7s' },
+    { id: 'dbg_3', suit: 'Spades', rank: 'A', top: '6%', right: '26%', rot: 14, opacity: 0.15, scale: 0.78, dur: '17s', delay: '-4s' },
+    { id: 'dbg_4', hidden: true, top: '14%', right: '-1.5%', rot: -22, opacity: 0.22, scale: 0.9, dur: '15s', delay: '-9s' },
+    { id: 'dbg_5', suit: 'Diamonds', rank: '2', bottom: '12%', right: '24%', rot: -15, opacity: 0.14, scale: 0.8, dur: '21s', delay: '-5s' },
+    { id: 'dbg_6', hidden: true, bottom: '-3%', right: '4%', rot: 20, opacity: 0.2, scale: 0.88, dur: '18s', delay: '-11s' }
+];
 
 const AppContent = () => {
     const [urlRoomCode, setUrlRoomCode] = useState(() => {
@@ -528,7 +552,7 @@ const AppContent = () => {
                                     onClick={() => setDifficulty(tier.id)}
                                     className={`py-2 px-1.5 rounded-xl transition-all border flex flex-col items-center gap-0.5 ${active ? `${tier.activeClass} scale-[1.03]` : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.09] text-gray-300'}`}
                                 >
-                                    <StrengthBars level={tier.level} activeClass={active ? tier.barClass : 'bg-white/40'} />
+                                    <DifficultyIcon level={tier.level} active={active} id={tier.id} />
                                     <span className="text-xs font-black tracking-wide leading-tight mt-0.5">
                                         {lang === 'de' ? tier.de : tier.en}
                                     </span>
@@ -656,14 +680,29 @@ const AppContent = () => {
 
                 {/* ================= DESKTOP TITLE SCREEN ================= */}
                 {isDesktop ? (
-                <div className="flex w-full h-full relative z-20 title-spotlight">
-                    {/* Dezente Tiefen-Karten ganz am rechten Rand */}
-                    <div className="absolute -right-8 top-[12%] opacity-[0.16] rotate-[-22deg] pointer-events-none select-none scale-90">
-                        <Card card={{ id: 'amb_1' }} hidden={true} disabled={true} />
-                    </div>
-                    <div className="absolute right-[6%] -bottom-10 opacity-[0.14] rotate-[18deg] pointer-events-none select-none scale-90">
-                        <Card card={{ id: 'amb_2' }} hidden={true} disabled={true} />
-                    </div>
+                <div className="flex w-full h-full relative z-20 title-spotlight overflow-hidden">
+                    {/* Atmosphärische schwebende Hintergrund-Karten rund um den Tisch */}
+                    {DESKTOP_BG_CARDS.map((c) => (
+                        <div
+                            key={c.id}
+                            className="absolute animate-float-slow pointer-events-none select-none"
+                            style={{
+                                top: c.top,
+                                bottom: c.bottom,
+                                left: c.left,
+                                right: c.right,
+                                opacity: c.opacity,
+                                '--start-rot': `${c.rot}deg`,
+                                '--float-dist': '22px',
+                                '--float-time': c.dur,
+                                animationDelay: c.delay
+                            }}
+                        >
+                            <div style={{ transform: `scale(${c.scale})` }}>
+                                <Card card={c} hidden={!!c.hidden} disabled={true} className="shadow-[0_20px_40px_rgba(0,0,0,0.65)]" />
+                            </div>
+                        </div>
+                    ))}
 
                     <div className="w-full h-full max-w-[1520px] mx-auto px-12 xl:px-20 py-10 flex items-center gap-12 xl:gap-20 relative">
 
@@ -777,9 +816,11 @@ const AppContent = () => {
                                         <button
                                             type="button"
                                             onClick={() => setMenuScreen('home')}
-                                            className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-gray-400 hover:text-yellow-300 transition-colors mb-2 group"
+                                            className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] border border-white/20 hover:border-yellow-400/60 text-white hover:text-yellow-200 text-xs sm:text-sm font-black uppercase tracking-[0.14em] shadow-[0_6px_20px_rgba(0,0,0,0.35)] backdrop-blur-md transition-all active:scale-95 mb-4 group"
                                         >
-                                            <span className="text-base leading-none group-hover:-translate-x-0.5 transition-transform">←</span>
+                                            <svg className="w-4 h-4 shrink-0 group-hover:-translate-x-1 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.6">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                                            </svg>
                                             <span>{window.TRANSLATIONS[lang].backToMenu}</span>
                                         </button>
                                         <h2 className="text-3xl xl:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 via-yellow-300 to-amber-500 uppercase tracking-tight leading-none">
@@ -805,7 +846,7 @@ const AppContent = () => {
                                                         key={n}
                                                         type="button"
                                                         onClick={() => setBotCount(n)}
-                                                        className={`py-2.5 px-2 rounded-xl transition-all border flex flex-col items-center justify-center backdrop-blur-sm ${active ? 'bg-yellow-500/20 border-yellow-400 text-yellow-200 shadow-[0_0_20px_rgba(250,204,21,0.28)] scale-[1.03]' : 'bg-black/35 border-white/10 hover:bg-white/[0.08] hover:border-white/25 text-gray-300'}`}
+                                                        className={`py-2.5 px-2 rounded-xl transition-all duration-200 border flex flex-col items-center justify-center backdrop-blur-sm hover:-translate-y-0.5 active:scale-95 ${active ? 'bg-yellow-500/20 border-yellow-400 text-yellow-200 shadow-[0_0_20px_rgba(250,204,21,0.28)] scale-[1.03]' : 'bg-black/35 border-white/10 hover:bg-white/[0.08] hover:border-white/25 text-gray-300'}`}
                                                     >
                                                         <span className="text-lg font-black leading-none">{n}</span>
                                                         <span className="text-[10px] font-bold opacity-70 mt-1 leading-none">
@@ -824,9 +865,9 @@ const AppContent = () => {
                                         </label>
                                         <div className="grid grid-cols-3 gap-2">
                                             {[
-                                                { id: 'easy', level: 1, de: 'Leicht', en: 'Easy', subDe: 'Zufällig', subEn: 'Casual', activeClass: 'bg-emerald-500/20 border-emerald-400 text-emerald-200 shadow-[0_0_20px_rgba(52,211,153,0.28)]', barClass: 'bg-emerald-400' },
-                                                { id: 'normal', level: 2, de: 'Normal', en: 'Normal', subDe: 'Ausgewogen', subEn: 'Balanced', activeClass: 'bg-yellow-500/20 border-yellow-400 text-yellow-200 shadow-[0_0_20px_rgba(250,204,21,0.28)]', barClass: 'bg-yellow-400' },
-                                                { id: 'hard', level: 3, de: 'Schwer', en: 'Hard', subDe: 'Taktisch', subEn: 'Tactical', activeClass: 'bg-red-500/20 border-red-400 text-red-200 shadow-[0_0_20px_rgba(248,113,113,0.28)]', barClass: 'bg-red-400' }
+                                                { id: 'easy', level: 1, de: 'Leicht', en: 'Easy', subDe: 'Zufällig', subEn: 'Casual', activeClass: 'bg-emerald-500/20 border-emerald-400 text-emerald-200 shadow-[0_0_20px_rgba(52,211,153,0.28)]' },
+                                                { id: 'normal', level: 2, de: 'Normal', en: 'Normal', subDe: 'Ausgewogen', subEn: 'Balanced', activeClass: 'bg-yellow-500/20 border-yellow-400 text-yellow-200 shadow-[0_0_20px_rgba(250,204,21,0.28)]' },
+                                                { id: 'hard', level: 3, de: 'Schwer', en: 'Hard', subDe: 'Taktisch', subEn: 'Tactical', activeClass: 'bg-red-500/20 border-red-400 text-red-200 shadow-[0_0_20px_rgba(248,113,113,0.28)]' }
                                             ].map(tier => {
                                                 const active = difficulty === tier.id;
                                                 return (
@@ -834,9 +875,9 @@ const AppContent = () => {
                                                         key={tier.id}
                                                         type="button"
                                                         onClick={() => setDifficulty(tier.id)}
-                                                        className={`py-2.5 px-2 rounded-xl transition-all border flex flex-col items-center gap-1 backdrop-blur-sm ${active ? `${tier.activeClass} scale-[1.03]` : 'bg-black/35 border-white/10 hover:bg-white/[0.08] hover:border-white/25 text-gray-300'}`}
+                                                        className={`py-2.5 px-2 rounded-xl transition-all duration-200 border flex flex-col items-center gap-1 backdrop-blur-sm hover:-translate-y-0.5 active:scale-95 ${active ? `${tier.activeClass} scale-[1.03]` : 'bg-black/35 border-white/10 hover:bg-white/[0.08] hover:border-white/25 text-gray-300'}`}
                                                     >
-                                                        <StrengthBars level={tier.level} activeClass={active ? tier.barClass : 'bg-white/40'} />
+                                                        <DifficultyIcon level={tier.level} active={active} id={tier.id} />
                                                         <span className="text-xs font-black tracking-wide leading-tight mt-0.5">{lang === 'de' ? tier.de : tier.en}</span>
                                                         <span className="text-[10px] opacity-65 leading-none">{lang === 'de' ? tier.subDe : tier.subEn}</span>
                                                     </button>
@@ -903,11 +944,11 @@ const AppContent = () => {
                         </aside>
 
                         {/* Rechte Bühne: SHITHEAD Titel + Karten-Komposition (oder Live-Match-Vorschau im Offline-Modus) */}
-                        <section className="flex-1 flex flex-col items-center justify-center relative select-none">
+                        <section className="flex-1 flex flex-col items-center justify-center relative select-none min-w-0">
                             {menuScreen === 'offline' ? (
-                                <div className="flex flex-col items-center justify-center w-full max-w-2xl animate-fade-in">
+                                <div className="flex flex-col items-center justify-center w-full max-w-3xl animate-fade-in">
                                     {/* Match-Zusammenfassung Pill */}
-                                    <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-black/40 border border-yellow-400/30 backdrop-blur-md mb-6 shadow-[0_0_24px_rgba(0,0,0,0.45)]">
+                                    <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-black/45 border border-yellow-400/35 backdrop-blur-md mb-6 shadow-[0_0_24px_rgba(0,0,0,0.45)] transition-all duration-300">
                                         <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                                         <span className="text-xs font-black uppercase tracking-[0.16em] text-yellow-200">
                                             {botCount + 1} {lang === 'de' ? 'Spieler' : 'Players'}
@@ -929,43 +970,43 @@ const AppContent = () => {
                                         </span>
                                     </div>
 
-                                    {/* Live-Tisch-Besetzung (Du + dynamische Bots) */}
-                                    <div className="flex flex-wrap items-center justify-center gap-3 xl:gap-4 mb-10">
-                                        <div className="px-4 py-3 rounded-2xl bg-yellow-500/14 border border-yellow-400/55 shadow-[0_10px_28px_rgba(250,204,21,0.16)] flex items-center gap-3 backdrop-blur-sm animate-pop">
-                                            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-yellow-300 to-amber-600 text-black font-black flex items-center justify-center text-sm shadow-md">
+                                    {/* Live-Tisch-Besetzung: Immer sauber in EINER ausbalancierten Reihe (2 bis 5 Spieler) */}
+                                    <div className="flex flex-nowrap items-center justify-center gap-2 xl:gap-3 mb-10 w-full">
+                                        <div className="px-3 py-2.5 xl:px-3.5 xl:py-3 rounded-2xl bg-yellow-500/14 border border-yellow-400/55 shadow-[0_10px_28px_rgba(250,204,21,0.16)] flex items-center gap-2.5 backdrop-blur-sm animate-pop hover:-translate-y-1 transition-transform duration-300 shrink-0">
+                                            <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl bg-gradient-to-br from-yellow-300 to-amber-600 text-black font-black flex items-center justify-center text-xs xl:text-sm shadow-md shrink-0">
                                                 {(playerName.trim()[0] || 'D').toUpperCase()}
                                             </div>
-                                            <div className="text-left">
-                                                <div className="text-sm font-black text-white leading-tight">{playerName.trim() || (lang === 'de' ? 'Du' : 'You')}</div>
-                                                <div className="text-[10px] font-bold uppercase tracking-wider text-yellow-300/90">{lang === 'de' ? 'Du' : 'You'}</div>
+                                            <div className="text-left min-w-0">
+                                                <div className="text-xs xl:text-sm font-black text-white leading-tight truncate max-w-[82px] xl:max-w-[96px]">{playerName.trim() || (lang === 'de' ? 'Du' : 'You')}</div>
+                                                <div className="text-[9px] xl:text-[10px] font-bold uppercase tracking-wider text-yellow-300/90">{lang === 'de' ? 'Du' : 'You'}</div>
                                             </div>
                                         </div>
 
                                         {selectedBotNames.map((bName, i) => (
-                                            <div key={bName} className="px-4 py-3 rounded-2xl bg-black/35 border border-white/12 flex items-center gap-3 backdrop-blur-sm animate-pop" style={{ animationDelay: `${(i + 1) * 45}ms` }}>
-                                                <div className="w-9 h-9 rounded-xl bg-white/10 border border-white/15 text-gray-200 font-black flex items-center justify-center text-sm">
+                                            <div key={bName} className="px-3 py-2.5 xl:px-3.5 xl:py-3 rounded-2xl bg-black/40 border border-white/15 flex items-center gap-2.5 backdrop-blur-sm animate-pop hover:-translate-y-1 hover:border-white/30 transition-all duration-300 shrink-0" style={{ animationDelay: `${(i + 1) * 55}ms` }}>
+                                                <div className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl bg-white/10 border border-white/15 text-gray-200 font-black flex items-center justify-center text-xs xl:text-sm shrink-0">
                                                     {bName[0]}
                                                 </div>
-                                                <div className="text-left">
-                                                    <div className="text-sm font-bold text-white leading-tight">{bName}</div>
-                                                    <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Bot</div>
+                                                <div className="text-left min-w-0">
+                                                    <div className="text-xs xl:text-sm font-bold text-white leading-tight truncate max-w-[78px] xl:max-w-[92px]">{bName}</div>
+                                                    <div className="text-[9px] xl:text-[10px] font-bold uppercase tracking-wider text-gray-400">Bot</div>
                                                 </div>
                                             </div>
                                         ))}
                                     </div>
 
-                                    {/* Interaktiver 3-Karten-Fächer mit Holo-Schimmer */}
+                                    {/* Interaktiver 3-Karten-Fächer mit sanfter Schwebe-Animation & Holo-Schimmer */}
                                     <div className="relative flex items-end justify-center pt-4 pb-2">
-                                        <div className="absolute -inset-x-16 -inset-y-8 rounded-full bg-yellow-400/[0.06] blur-3xl pointer-events-none"></div>
+                                        <div className="absolute -inset-x-20 -inset-y-10 rounded-full bg-yellow-400/[0.08] blur-3xl pointer-events-none animate-aura-pulse"></div>
                                         {[
-                                            { id: 'op_1', hidden: true, rot: -14, y: 14, z: 10 },
-                                            { id: 'op_2', suit: 'None', rank: 'Joker', variant: 0, rot: 0, y: -8, z: 25, highlight: true },
-                                            { id: 'op_3', suit: 'Spades', rank: 'A', rot: 14, y: 14, z: 10 }
+                                            { id: 'op_1', hidden: true, rot: -14, y: 14, z: 10, dur: '4.8s', delay: '0s' },
+                                            { id: 'op_2', suit: 'None', rank: 'Joker', variant: 0, rot: 0, y: -8, z: 25, highlight: true, dur: '4.2s', delay: '-1.4s' },
+                                            { id: 'op_3', suit: 'Spades', rank: 'A', rot: 14, y: 14, z: 10, dur: '5.1s', delay: '-2.6s' }
                                         ].map((c, idx) => (
                                             <div
                                                 key={c.id}
-                                                className={`hero-showcase-card relative cursor-pointer ${idx > 0 ? '-ml-4 xl:-ml-5' : ''}`}
-                                                style={{ transform: `translateY(${c.y}px) rotate(${c.rot}deg)`, zIndex: c.z }}
+                                                className={`hero-showcase-card animate-hero-breathe relative cursor-pointer ${idx > 0 ? '-ml-4 xl:-ml-5' : ''}`}
+                                                style={{ '--base-y': `${c.y}px`, '--base-rot': `${c.rot}deg`, '--breathe-dur': c.dur, '--breathe-delay': c.delay, zIndex: c.z }}
                                             >
                                                 <Card
                                                     card={c}
@@ -987,7 +1028,7 @@ const AppContent = () => {
                                     {/* Großzügiger, offener Kartenfächer + Stapel direkt auf dem Filz (interaktiv mit 3D Holo-Tilt!) */}
                                     <div className="relative flex items-center justify-center gap-10 xl:gap-14 py-4">
                                         {/* Sanfter Lichtkegel unter den Karten */}
-                                        <div className="absolute -inset-x-16 -inset-y-10 rounded-full bg-yellow-400/[0.06] blur-3xl pointer-events-none"></div>
+                                        <div className="absolute -inset-x-20 -inset-y-12 rounded-full bg-yellow-400/[0.08] blur-3xl pointer-events-none animate-aura-pulse"></div>
 
                                         {/* Schräger Nachziehstapel (zeigt gewähltes Kartenrücken-Design) */}
                                         <div className="relative shrink-0 -rotate-6 hidden xl:block pointer-events-none">
@@ -999,16 +1040,16 @@ const AppContent = () => {
                                         {/* Interaktiver 5-Karten-Fächer (zeigt live den gewählten Joker + 3D Holo-Tilt!) */}
                                         <div className="relative flex items-end justify-center pt-6 pb-2">
                                             {[
-                                                { id: 'hf_1', suit: 'Diamonds', rank: '2', rot: -16, y: 22, z: 10 },
-                                                { id: 'hf_2', suit: 'Clubs', rank: '7', rot: -8, y: 6, z: 15 },
-                                                { id: 'hf_3', suit: 'None', rank: 'Joker', variant: 0, rot: 0, y: -8, z: 25, highlight: true },
-                                                { id: 'hf_4', suit: 'Hearts', rank: '10', rot: 8, y: 6, z: 15 },
-                                                { id: 'hf_5', suit: 'Spades', rank: 'A', rot: 16, y: 22, z: 10 }
+                                                { id: 'hf_1', suit: 'Diamonds', rank: '2', rot: -16, y: 22, z: 10, dur: '5.2s', delay: '0s' },
+                                                { id: 'hf_2', suit: 'Clubs', rank: '7', rot: -8, y: 6, z: 15, dur: '4.6s', delay: '-1.1s' },
+                                                { id: 'hf_3', suit: 'None', rank: 'Joker', variant: 0, rot: 0, y: -8, z: 25, highlight: true, dur: '4.2s', delay: '-2.2s' },
+                                                { id: 'hf_4', suit: 'Hearts', rank: '10', rot: 8, y: 6, z: 15, dur: '4.8s', delay: '-3.0s' },
+                                                { id: 'hf_5', suit: 'Spades', rank: 'A', rot: 16, y: 22, z: 10, dur: '5.4s', delay: '-0.6s' }
                                             ].map((c, idx) => (
                                                 <div
                                                     key={c.id}
-                                                    className={`hero-showcase-card relative cursor-pointer ${idx > 0 ? '-ml-4 xl:-ml-5' : ''}`}
-                                                    style={{ transform: `translateY(${c.y}px) rotate(${c.rot}deg)`, zIndex: c.z }}
+                                                    className={`hero-showcase-card animate-hero-breathe relative cursor-pointer ${idx > 0 ? '-ml-4 xl:-ml-5' : ''}`}
+                                                    style={{ '--base-y': `${c.y}px`, '--base-rot': `${c.rot}deg`, '--breathe-dur': c.dur, '--breathe-delay': c.delay, zIndex: c.z }}
                                                 >
                                                     <Card
                                                         card={c}

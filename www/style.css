@@ -298,6 +298,25 @@ body[data-card-design="black"] .card-back-pattern { background-color: #111827; b
 .animate-float-slow { animation: slowFloat var(--float-time, 10s) ease-in-out infinite; }
 .animate-shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
 
+@keyframes heroBreathe {
+    0%, 100% { transform: translateY(var(--base-y, 0px)) rotate(var(--base-rot, 0deg)); }
+    50% { transform: translateY(calc(var(--base-y, 0px) - 8px)) rotate(calc(var(--base-rot, 0deg) + 1.2deg)); }
+}
+@keyframes auraPulse {
+    0%, 100% { opacity: 0.55; transform: scale(0.96); }
+    50% { opacity: 1; transform: scale(1.06); }
+}
+.animate-hero-breathe {
+    animation: heroBreathe var(--breathe-dur, 4.6s) ease-in-out infinite;
+    animation-delay: var(--breathe-delay, 0s);
+}
+.animate-hero-breathe:hover {
+    animation-play-state: paused;
+}
+.animate-aura-pulse {
+    animation: auraPulse 4.5s ease-in-out infinite;
+}
+
 /* Desktop PC-Game Title Screen Navigation */
 .pc-menu-item {
     position: relative;
