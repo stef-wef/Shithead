@@ -15,193 +15,30 @@ const useJokerStyle = () => {
     return style;
 };
 
+const JOKER_ARTWORK_STYLES = ['balatro', 'cosmic', 'neon'];
+
 const JokerFaceSVG = ({ className, variant }) => {
   const jokerStyle = useJokerStyle();
+  const safeVariant = [0, 1, 2].includes(variant) ? variant : 0;
 
   if (USE_PNG_JOKERS) {
-    return <img src={`joker_${variant}.png`} alt={`Joker ${variant}`} className={`${className} object-contain drop-shadow-2xl`} />;
+    return <img src={`joker_${safeVariant}.png`} alt={`Joker ${safeVariant}`} className={`${className} object-contain drop-shadow-2xl`} />;
   }
 
-  if (jokerStyle === 'balatro') {
-    if (variant === 0) {
-      // Balatro 0: Royal Neon Jester Crown & Mask
-      return (
-        <svg viewBox="0 0 100 100" fill="none" className={className} style={{ filter: 'drop-shadow(0px 5px 10px rgba(0,0,0,0.65))' }}>
-          <defs>
-            <linearGradient id="balV0Gold" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#fef08a"/>
-              <stop offset="55%" stopColor="#f59e0b"/>
-              <stop offset="100%" stopColor="#b45309"/>
-            </linearGradient>
-            <linearGradient id="balV0Red" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#fb7185"/>
-              <stop offset="100%" stopColor="#be123c"/>
-            </linearGradient>
-            <linearGradient id="balV0Blue" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#38bdf8"/>
-              <stop offset="100%" stopColor="#1d4ed8"/>
-            </linearGradient>
-          </defs>
-          {/* Jester Cap Prongs */}
-          <path d="M50 42 C36 32 18 28 10 38 C16 47 28 50 42 48 Z" fill="url(#balV0Red)" stroke="#0f172a" strokeWidth="2.4" strokeLinejoin="round"/>
-          <path d="M50 42 C64 32 82 28 90 38 C84 47 72 50 58 48 Z" fill="url(#balV0Blue)" stroke="#0f172a" strokeWidth="2.4" strokeLinejoin="round"/>
-          <path d="M36 44 C40 20 46 12 50 10 C54 12 60 20 64 44 Z" fill="url(#balV0Gold)" stroke="#0f172a" strokeWidth="2.4" strokeLinejoin="round"/>
-          {/* Bells */}
-          <circle cx="10" cy="38" r="5" fill="#fde047" stroke="#0f172a" strokeWidth="2"/>
-          <circle cx="90" cy="38" r="5" fill="#fde047" stroke="#0f172a" strokeWidth="2"/>
-          <circle cx="50" cy="10" r="5.5" fill="#fde047" stroke="#0f172a" strokeWidth="2"/>
-          {/* Geometric Jester Mask */}
-          <path d="M27 46 H73 L68 72 L50 84 L32 72 Z" fill="#f8fafc" stroke="#0f172a" strokeWidth="2.5" strokeLinejoin="round"/>
-          <path d="M50 46 H73 L68 72 L50 84 Z" fill="#e2e8f0" opacity="0.55"/>
-          {/* Diamond Eyes & Wicked Grin */}
-          <polygon points="39,55 44,60 39,65 34,60" fill="#be123c"/>
-          <polygon points="61,55 66,60 61,65 56,60" fill="#1d4ed8"/>
-          <path d="M39 71 Q50 79 61 71" stroke="#0f172a" strokeWidth="2.6" strokeLinecap="round" fill="none"/>
-          {/* Collar */}
-          <polygon points="32,80 42,91 50,84" fill="url(#balV0Red)" stroke="#0f172a" strokeWidth="2" strokeLinejoin="round"/>
-          <polygon points="68,80 58,91 50,84" fill="url(#balV0Blue)" stroke="#0f172a" strokeWidth="2" strokeLinejoin="round"/>
-          <polygon points="44,85 50,94 56,85" fill="url(#balV0Gold)" stroke="#0f172a" strokeWidth="2" strokeLinejoin="round"/>
-        </svg>
-      );
-    }
-    if (variant === 1) {
-      // Balatro 1: Polychrome Foil Prism Gem
-      return (
-        <svg viewBox="0 0 100 100" fill="none" className={className} style={{ filter: 'drop-shadow(0px 4px 12px rgba(236,72,153,0.45))' }}>
-          <defs>
-            <linearGradient id="balV1Top" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#ffffff"/>
-              <stop offset="45%" stopColor="#f0abfc"/>
-              <stop offset="100%" stopColor="#38bdf8"/>
-            </linearGradient>
-            <linearGradient id="balV1Bot" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#fde047"/>
-              <stop offset="50%" stopColor="#ec4899"/>
-              <stop offset="100%" stopColor="#6366f1"/>
-            </linearGradient>
-          </defs>
-          {/* Outer Halo Diamond */}
-          <polygon points="50,6 92,50 50,94 8,50" fill="rgba(15,23,42,0.55)" stroke="url(#balV1Top)" strokeWidth="2.5" strokeLinejoin="round"/>
-          {/* Faceted Crystal */}
-          <polygon points="50,15 78,50 50,50" fill="url(#balV1Top)" opacity="0.92"/>
-          <polygon points="50,15 22,50 50,50" fill="#ffffff" opacity="0.82"/>
-          <polygon points="22,50 50,85 50,50" fill="url(#balV1Bot)" opacity="0.9"/>
-          <polygon points="78,50 50,85 50,50" fill="#1e1b4b" opacity="0.72"/>
-          <polygon points="50,15 78,50 50,85 22,50" stroke="#ffffff" strokeWidth="2" strokeLinejoin="round"/>
-          {/* Inner Mystic Star Core */}
-          <path d="M50 32 L54.5 45.5 L68 50 L54.5 54.5 L50 68 L45.5 54.5 L32 50 L45.5 45.5 Z" fill="#fef08a" stroke="#0f172a" strokeWidth="1.8" strokeLinejoin="round"/>
-          <circle cx="50" cy="50" r="4" fill="#ffffff"/>
-        </svg>
-      );
-    }
-    // Balatro 2: Blueprint Holo-Joker Schematic
+  if (JOKER_ARTWORK_STYLES.includes(jokerStyle)) {
     return (
-      <svg viewBox="0 0 100 100" fill="none" className={className} style={{ filter: 'drop-shadow(0px 0px 10px rgba(56,189,248,0.65))' }}>
-        <circle cx="50" cy="50" r="39" stroke="#7dd3fc" strokeWidth="1.8" strokeDasharray="5 4" opacity="0.85"/>
-        <circle cx="50" cy="50" r="29" stroke="#e0f2fe" strokeWidth="1.5" opacity="0.6"/>
-        {/* Technical Crown Blueprint */}
-        <path d="M24 62 L29 34 L43 47 L50 24 L57 47 L71 34 L76 62 Z" fill="rgba(56,189,248,0.16)" stroke="#ffffff" strokeWidth="2.6" strokeLinejoin="round"/>
-        <line x1="24" y1="68" x2="76" y2="68" stroke="#7dd3fc" strokeWidth="2.4" strokeLinecap="round"/>
-        {/* Corner Measurement Nodes */}
-        <circle cx="29" cy="34" r="3.5" fill="#38bdf8" stroke="#ffffff" strokeWidth="1.5"/>
-        <circle cx="50" cy="24" r="4" fill="#fde047" stroke="#ffffff" strokeWidth="1.5"/>
-        <circle cx="71" cy="34" r="3.5" fill="#38bdf8" stroke="#ffffff" strokeWidth="1.5"/>
-        <polygon points="50,47 55,53 50,59 45,53" fill="#e0f2fe"/>
-        {/* Crosshair ticks */}
-        <line x1="50" y1="6" x2="50" y2="14" stroke="#7dd3fc" strokeWidth="1.8" strokeLinecap="round"/>
-        <line x1="50" y1="86" x2="50" y2="94" stroke="#7dd3fc" strokeWidth="1.8" strokeLinecap="round"/>
-        <line x1="6" y1="50" x2="14" y2="50" stroke="#7dd3fc" strokeWidth="1.8" strokeLinecap="round"/>
-        <line x1="86" y1="50" x2="94" y2="50" stroke="#7dd3fc" strokeWidth="1.8" strokeLinecap="round"/>
-      </svg>
+      <img
+        src={`images/joker_${jokerStyle}_${safeVariant}.jpg`}
+        alt={`Joker ${jokerStyle} ${safeVariant}`}
+        className="w-full h-full object-cover pointer-events-none select-none"
+        draggable={false}
+      />
     );
-  } else if (jokerStyle === 'cosmic') {
-    if (variant === 0) {
-      // Kosmos 0: Golden Solar Eclipse & Orbital Rings
-      return (
-        <svg viewBox="0 0 100 100" fill="none" className={className} style={{ filter: 'drop-shadow(0px 0px 14px rgba(251,146,60,0.75))' }}>
-          <defs>
-            <radialGradient id="cosV0Corona" cx="50%" cy="50%" r="50%">
-              <stop offset="45%" stopColor="#fef08a" stopOpacity="0.95"/>
-              <stop offset="72%" stopColor="#f97316" stopOpacity="0.65"/>
-              <stop offset="100%" stopColor="#7c2d12" stopOpacity="0"/>
-            </radialGradient>
-            <linearGradient id="cosV0Ring" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#fef08a"/>
-              <stop offset="50%" stopColor="#fb923c"/>
-              <stop offset="100%" stopColor="#f43f5e"/>
-            </linearGradient>
-          </defs>
-          <circle cx="50" cy="50" r="44" fill="url(#cosV0Corona)"/>
-          {/* Rays */}
-          <path d="M50 8 L53 20 L47 20 Z M50 92 L53 80 L47 80 Z M8 50 L20 47 L20 53 Z M92 50 L80 47 L80 53 Z" fill="#fef08a" opacity="0.9"/>
-          {/* Orbital Ring */}
-          <ellipse cx="50" cy="50" rx="44" ry="14" stroke="url(#cosV0Ring)" strokeWidth="2.4" transform="rotate(-22 50 50)"/>
-          {/* Eclipsed Obsidian Core */}
-          <circle cx="50" cy="50" r="24" fill="#090407" stroke="#fde047" strokeWidth="2.4"/>
-          {/* Crescent Corona Highlight */}
-          <path d="M35 34 A22 22 0 0 1 68 38 A20 20 0 0 0 35 34 Z" fill="#fef08a" opacity="0.9"/>
-          <circle cx="79" cy="24" r="2.2" fill="#fef08a"/>
-          <circle cx="21" cy="76" r="1.8" fill="#fdba74"/>
-        </svg>
-      );
-    }
-    if (variant === 1) {
-      // Kosmos 1: Astral Crescent & Celestial Astrolabe
-      return (
-        <svg viewBox="0 0 100 100" fill="none" className={className} style={{ filter: 'drop-shadow(0px 0px 14px rgba(56,189,248,0.75))' }}>
-          <defs>
-            <linearGradient id="cosV1Moon" x1="15%" y1="10%" x2="85%" y2="90%">
-              <stop offset="0%" stopColor="#ffffff"/>
-              <stop offset="50%" stopColor="#7dd3fc"/>
-              <stop offset="100%" stopColor="#0284c7"/>
-            </linearGradient>
-          </defs>
-          {/* Astrolabe Circles */}
-          <circle cx="50" cy="50" r="40" stroke="#38bdf8" strokeWidth="1.5" strokeDasharray="3 4" opacity="0.75"/>
-          <circle cx="50" cy="50" r="32" stroke="#bae6fd" strokeWidth="1.2" opacity="0.5"/>
-          <ellipse cx="50" cy="50" rx="40" ry="16" stroke="#7dd3fc" strokeWidth="1.4" transform="rotate(28 50 50)" opacity="0.65"/>
-          {/* Crisp Crescent Moon */}
-          <path d="M57 22 A28 28 0 1 0 74 68 A22 22 0 1 1 57 22 Z" fill="url(#cosV1Moon)" stroke="#e0f2fe" strokeWidth="1.5" strokeLinejoin="round"/>
-          {/* Guiding North Star */}
-          <path d="M67 30 L69.5 37.5 L77 40 L69.5 42.5 L67 50 L64.5 42.5 L57 40 L64.5 37.5 Z" fill="#fef08a"/>
-          <circle cx="25" cy="24" r="2" fill="#e0f2fe"/>
-          <circle cx="76" cy="75" r="1.8" fill="#7dd3fc"/>
-        </svg>
-      );
-    }
-    // Kosmos 2: Violet Singularity & Star Vortex
-    return (
-      <svg viewBox="0 0 100 100" fill="none" className={className} style={{ filter: 'drop-shadow(0px 0px 15px rgba(217,70,239,0.8))' }}>
-        <defs>
-          <radialGradient id="cosV2Aura" cx="50%" cy="50%" r="50%">
-            <stop offset="25%" stopColor="#1e0530"/>
-            <stop offset="62%" stopColor="#a21caf" stopOpacity="0.65"/>
-            <stop offset="100%" stopColor="#000000" stopOpacity="0"/>
-          </radialGradient>
-          <linearGradient id="cosV2Disk" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#fef08a"/>
-            <stop offset="45%" stopColor="#e879f9"/>
-            <stop offset="100%" stopColor="#38bdf8"/>
-          </linearGradient>
-        </defs>
-        <circle cx="50" cy="50" r="44" fill="url(#cosV2Aura)"/>
-        {/* Spiral Arms */}
-        <path d="M50 50 C52 28 74 20 86 34" stroke="url(#cosV2Disk)" strokeWidth="2.8" strokeLinecap="round" opacity="0.85"/>
-        <path d="M50 50 C48 72 26 80 14 66" stroke="url(#cosV2Disk)" strokeWidth="2.8" strokeLinecap="round" opacity="0.85"/>
-        {/* Accretion Ring */}
-        <ellipse cx="50" cy="50" rx="44" ry="13" stroke="url(#cosV2Disk)" strokeWidth="3.2" transform="rotate(-18 50 50)"/>
-        <ellipse cx="50" cy="50" rx="44" ry="13" stroke="#ffffff" strokeWidth="0.9" transform="rotate(-18 50 50)" opacity="0.75"/>
-        {/* Event Horizon */}
-        <circle cx="50" cy="50" r="18" fill="#05010a" stroke="#f0abfc" strokeWidth="2.2"/>
-        {/* Sparkles */}
-        <path d="M24 24 L25.8 29.2 L31 31 L25.8 32.8 L24 38 L22.2 32.8 L17 31 L22.2 29.2 Z" fill="#fef08a"/>
-        <circle cx="78" cy="70" r="2.2" fill="#e879f9"/>
-        <circle cx="72" cy="20" r="1.6" fill="#ffffff"/>
-      </svg>
-    );
-  } else {
-    // Origami (unverändert belassen)
-    if (variant === 0) {
+  }
+
+  // Origami (unverändert)
+
+  if (safeVariant === 0) {
         return (
           <svg viewBox="0 0 100 100" fill="none" className={className} style={{ filter: 'drop-shadow(2px 5px 4px rgba(0,0,0,0.3))' }}>
             <defs>
@@ -220,7 +57,7 @@ const JokerFaceSVG = ({ className, variant }) => {
           </svg>
         );
       }
-      if (variant === 1) {
+    if (safeVariant === 1) {
         return (
           <svg viewBox="0 0 100 100" fill="none" className={className} style={{ filter: 'drop-shadow(2px 5px 4px rgba(0,0,0,0.3))' }}>
             <defs>
@@ -239,8 +76,8 @@ const JokerFaceSVG = ({ className, variant }) => {
             <polygon points="50,90 43,78 57,78" fill="#1c1917" stroke="#000" strokeWidth="0.5" strokeLinejoin="round"/>
           </svg>
         );
-      }
-      return (
+    }
+    return (
         <svg viewBox="0 0 100 100" fill="none" className={className} style={{ filter: 'drop-shadow(2px 5px 4px rgba(0,0,0,0.3))' }}>
             <defs>
                 <linearGradient id="lt1" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stopColor="#fbcfe8"/><stop offset="100%" stopColor="#be185d"/></linearGradient>
@@ -257,8 +94,7 @@ const JokerFaceSVG = ({ className, variant }) => {
             <polygon points="50,85 40,75 50,95" fill="url(#ltGold)" stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
             <polygon points="50,85 60,75 50,95" fill="url(#ltGold)" stroke="#831843" strokeWidth="0.5" strokeLinejoin="round"/>
         </svg>
-      );
-  }
+    );
 };
 
 const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPile = false, className = "", small = false, style = {} }) => {
@@ -336,40 +172,24 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
   let jFontClass = "drop-shadow-sm";
   let jFontStyle = { fontFamily: "'Brush Script MT', 'Lucida Handwriting', cursive", fontStyle: 'italic' };
 
+  const isArtworkJoker = isJoker && JOKER_ARTWORK_STYLES.includes(jokerStyle);
+
   if (isJoker) {
       if (jokerStyle === 'balatro') {
           textColClass = "text-white";
-          jFontClass = "font-black tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]";
+          jFontClass = "font-black tracking-tight drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]";
           jFontStyle = { fontFamily: "'Inter', sans-serif" };
-
-          if (card.variant === 0) {
-              bgClass = "border-amber-400/70 shadow-[inset_0_0_24px_rgba(245,158,11,0.28)]";
-              customStyle.background = "radial-gradient(circle at 50% 35%, #2e1065 0%, #17102a 55%, #090714 100%)";
-          } else if (card.variant === 1) {
-              bgClass = "border-fuchsia-300/80 shadow-[inset_0_0_26px_rgba(232,121,249,0.38)]";
-              customStyle.background = "linear-gradient(145deg, #312e81 0%, #701a75 45%, #be185d 78%, #1e1b4b 100%)";
-          } else if (card.variant === 2) {
-              bgClass = "border-sky-300/85 shadow-[inset_0_0_24px_rgba(56,189,248,0.35)]";
-              customStyle.backgroundColor = "#0f2957";
-              customStyle.backgroundImage = "linear-gradient(rgba(125,211,252,0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(125,211,252,0.22) 1px, transparent 1px), radial-gradient(circle at 50% 50%, rgba(56,189,248,0.18), transparent 70%)";
-              customStyle.backgroundSize = "14px 14px, 14px 14px, 100% 100%";
-              customStyle.backgroundPosition = "center center";
-          }
+          bgClass = "bg-slate-950 border-amber-300/75 shadow-[inset_0_0_20px_rgba(250,204,21,0.25)]";
       } else if (jokerStyle === 'cosmic') {
           textColClass = "text-yellow-100";
-          jFontClass = "font-black";
-          jFontStyle = { fontFamily: "'Inter', sans-serif", textShadow: '0 0 10px rgba(254,240,138,0.75)' };
-
-          if (card.variant === 0) {
-              bgClass = "border-amber-400/75 shadow-[inset_0_0_32px_rgba(249,115,22,0.35)]";
-              customStyle.background = "radial-gradient(circle at 50% 42%, #451a03 0%, #1a0806 58%, #070204 100%)";
-          } else if (card.variant === 1) {
-              bgClass = "border-sky-400/75 shadow-[inset_0_0_32px_rgba(56,189,248,0.35)]";
-              customStyle.background = "radial-gradient(circle at 50% 42%, #0c4a6e 0%, #071b2e 58%, #030712 100%)";
-          } else if (card.variant === 2) {
-              bgClass = "border-fuchsia-400/75 shadow-[inset_0_0_32px_rgba(217,70,239,0.38)]";
-              customStyle.background = "radial-gradient(circle at 50% 42%, #4a044e 0%, #1b0626 58%, #05010a 100%)";
-          }
+          jFontClass = "font-black drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]";
+          jFontStyle = { fontFamily: "'Inter', sans-serif", textShadow: '0 0 10px rgba(254,240,138,0.85)' };
+          bgClass = "bg-slate-950 border-amber-400/75 shadow-[inset_0_0_20px_rgba(249,115,22,0.25)]";
+      } else if (jokerStyle === 'neon') {
+          textColClass = "text-cyan-200";
+          jFontClass = "font-black drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]";
+          jFontStyle = { fontFamily: "'Inter', sans-serif", textShadow: '0 0 10px rgba(34,211,238,0.9)' };
+          bgClass = "bg-slate-950 border-cyan-400/80 shadow-[inset_0_0_20px_rgba(34,211,238,0.28)]";
       } else {
           bgClass = "bg-origami-joker text-gray-800";
       }
@@ -381,9 +201,12 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
       </div>
   );
 
-  // Dezenter innerer Rahmen für Balatro & Kosmos Joker
-  const jokerInnerFrame = isJoker && jokerStyle !== 'origami' && (
-      <div className={`absolute inset-1 sm:inset-1.5 rounded-lg border pointer-events-none ${jokerStyle === 'balatro' ? 'border-white/20' : 'border-yellow-200/20'}`}></div>
+  // Dezenter innerer Rahmen für digitale Joker-Sets
+  const jokerInnerFrame = isArtworkJoker && (
+      <>
+          <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/45 pointer-events-none z-[5]"></div>
+          <div className={`absolute inset-1 sm:inset-1.5 rounded-lg border pointer-events-none z-[6] ${jokerStyle === 'neon' ? 'border-cyan-300/35' : 'border-yellow-200/30'}`}></div>
+      </>
   );
 
   const cornerWidthClass = small
@@ -401,10 +224,16 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
         ${specialClass} ${className}`}
       style={customStyle}
     >
+      {isArtworkJoker && (
+        <div className="absolute inset-0 pointer-events-none z-0">
+          <JokerFaceSVG className="w-full h-full" variant={card.variant} />
+        </div>
+      )}
+
       {centerWatermark}
       {jokerInnerFrame}
 
-      <div className={`absolute top-1 left-1 sm:top-1.5 sm:left-1.5 flex flex-col items-center leading-none pointer-events-none ${cornerWidthClass}`}>
+      <div className={`absolute top-1 left-1 sm:top-1.5 sm:left-1.5 flex flex-col items-center leading-none pointer-events-none z-10 ${cornerWidthClass}`}>
         {isJoker ? (
           <div className={`${jokerRankText} ${jFontClass}`} style={jFontStyle}>J</div>
         ) : (
@@ -415,7 +244,7 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
         )}
       </div>
 
-      <div className={`absolute bottom-1 right-1 sm:bottom-1.5 sm:right-1.5 flex flex-col items-center leading-none rotate-180 pointer-events-none ${cornerWidthClass}`}>
+      <div className={`absolute bottom-1 right-1 sm:bottom-1.5 sm:right-1.5 flex flex-col items-center leading-none rotate-180 pointer-events-none z-10 ${cornerWidthClass}`}>
         {isJoker ? (
           <div className={`${jokerRankText} ${jFontClass}`} style={jFontStyle}>J</div>
         ) : (
@@ -426,14 +255,14 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
         )}
       </div>
 
-      {isJoker && (
+      {isJoker && !isArtworkJoker && (
         <div className="absolute inset-0 flex flex-col items-center justify-center opacity-95 pointer-events-none">
           <JokerFaceSVG className="w-[66%] max-w-[82px] h-auto drop-shadow-2xl" variant={card.variant} />
         </div>
       )}
 
       {isJoker && card.jokerValue && (
-        <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 bg-black/90 text-yellow-400 px-1.5 py-0.5 rounded shadow-[0_0_10px_rgba(250,204,21,0.5)] border border-yellow-500/50 font-black text-[8px] sm:text-[10px] z-10 leading-none backdrop-blur-sm">
+        <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 bg-black/90 text-yellow-400 px-1.5 py-0.5 rounded shadow-[0_0_10px_rgba(250,204,21,0.5)] border border-yellow-500/50 font-black text-[8px] sm:text-[10px] z-20 leading-none backdrop-blur-sm">
           {card.jokerValue}
         </div>
       )}

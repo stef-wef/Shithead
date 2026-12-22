@@ -78,9 +78,11 @@ const PlayingPhase = ({ gameState, setGameState }) => {
     const [jokerPopup, setJokerPopup] = useState(null);
     const [showRulesModal, setShowRulesModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
+    const [showFaceUpPickupModal, setShowFaceUpPickupModal] = useState(false);
     const [invalidCards, setInvalidCards] = useState([]);
 
-    const [turnTimeLeft, setTurnTimeLeft] = useState(60);
+    const defaultTurnTime = gameState.isBlitz ? 15 : 60;
+    const [turnTimeLeft, setTurnTimeLeft] = useState(defaultTurnTime);
 
     const me = gameState.players.find(p => p.id === 'player');
     const isMyTurn = gameState.players[gameState.currentPlayerIndex]?.id === 'player';
@@ -135,12 +137,16 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
     // Timer Reset & Countdown
     useEffect(() => {
-        setTurnTimeLeft(60);
+        setTurnTimeLeft(gameState.isBlitz ? 15 : 60);
+        setShowFaceUpPickupModal(false);
         clearProcessingLock();
+        if (isMyTurn && gameState.phase === 'playing' && window.ShitheadSFX) {
+            window.ShitheadSFX.yourTurn();
+        }
     }, [gameState.currentPlayerIndex, gameState.turnCounter, gameState.players.length]);
 
     useEffect(() => {
-        if (!gameState.isOnline || gameState.phase !== 'playing') return;
+        if ((!gameState.isOnline && !gameState.isBlitz) || gameState.phase !== 'playing') return;
 
         const interval = setInterval(() => {
             setTurnTimeLeft(prev => {
@@ -154,7 +160,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         }, 1000);
 
         return () => clearInterval(interval);
-    }, [gameState.isOnline, gameState.phase, gameState.currentPlayerIndex, gameState.turnCounter, gameState.players.length, isMyTurn]);
+    }, [gameState.isOnline, gameState.isBlitz, gameState.phase, gameState.currentPlayerIndex, gameState.turnCounter, gameState.players.length, isMyTurn]);
 
     // HIER GEFIXT: Wenn Zeit abläuft wird ein Inaktivitäts-Kick für sich selbst ausgelöst (Online).
     const handleTurnTimeout = () => {
@@ -800,7 +806,11 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     skipCount = 0;
                     isBurn = true;
                     nextState.forcedUnder7 = false;
-                } else if (rankToPlay === '8') {
+                    if (window.ShitheadSFX) window.ShitheadSFX.burn();
+                } else if (window.ShitheadSFX) {
+                    window.ShitheadSFX.playCard();
+                }
+                if (rankToPlay === '8') {
                     nextState.history.unshift(`⏭️ ${pName} ${window.TRANSLATIONS[lang].logSkip} ${cardsToPlay.length}x!`);
                     let activeCount = nextState.players.filter(pl => !pl.finishedRank).length;
                     if (activeCount <= 2) {
@@ -874,15 +884,28 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         }, stateUpdateDelay); 
     };
 
-    const executeTakePile = (playerId) => {
+    const executeTakePile = (playerId, explicitChosenCards = null) => {
         if (playerId === 'player') {
             if (isProcessing.current) return;
+            const faceUpsLeft = (me?.faceUp || []).filter(c => c !== null);
+            const preSelected = explicitChosenCards || [...latestSelectedCards.current];
+            const hasValidPreSelected = preSelected.length > 0 && sourceHasOnlyFaceUpSelected(preSelected, me?.faceUp || []);
+
+            if ((me?.hand?.length || 0) === 0 && faceUpsLeft.length > 1 && !hasValidPreSelected) {
+                setShowFaceUpPickupModal(true);
+                return;
+            }
             startProcessingLock();
         }
 
-        const chosenFaceUpCards = playerId === 'player' ? [...latestSelectedCards.current] : [];
+        if (window.ShitheadSFX) window.ShitheadSFX.take();
+
+        const chosenFaceUpCards = playerId === 'player'
+            ? (explicitChosenCards || [...latestSelectedCards.current])
+            : [];
         if (playerId === 'player') {
             setSelectedCards([]);
+            setShowFaceUpPickupModal(false);
         }
 
         const localAnimDur = playerId === 'player' ? getBaseAnimDuration() : ANIMATION_DURATION;
@@ -1233,9 +1256,42 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 playPile={gameState.playPile}
                 forcedUnder7={gameState.forcedUnder7}
                 localCanPlayCard={localCanPlayCard}
+                validMovesAvailable={validMovesAvailable}
             />
 
             <AnimationsLayer animatingCards={animatingCards} animatingDraws={animatingDraws} burningPile={gameState.burningPile} ANIMATION_DURATION={ANIMATION_DURATION} />
+
+            {showFaceUpPickupModal && !hostLeft && (
+                <div className="fixed inset-0 z-[9999] modal-backdrop-blur flex items-center justify-center p-4 pointer-events-auto" onClick={() => setShowFaceUpPickupModal(false)}>
+                    <div className="modal-velvet rounded-[1.75rem] p-6 sm:p-7 max-w-md w-full text-center animate-pop" onClick={e => e.stopPropagation()}>
+                        <h2 className="text-xl sm:text-2xl font-black text-yellow-400 uppercase tracking-wider mb-2">
+                            {lang === 'de' ? 'Karte mitnehmen' : 'Pick a Table Card'}
+                        </h2>
+                        <p className="text-gray-300/80 text-xs sm:text-sm mb-5">
+                            {lang === 'de'
+                                ? 'Du musst den Stapel aufnehmen. Wähle eine deiner offenen Karten, die du mit auf die Hand nimmst:'
+                                : 'You have to pick up the pile. Choose which face-up card to take into your hand:'}
+                        </p>
+                        <div className="flex items-center justify-center gap-3 sm:gap-4 mb-6">
+                            {(me?.faceUp || []).filter(c => c !== null).map(card => (
+                                <div key={card.id} className="cursor-pointer transition-transform hover:-translate-y-2 hover:scale-105 active:scale-95">
+                                    <window.Card
+                                        card={card}
+                                        onClick={() => executeTakePile('player', [card])}
+                                        className="border-amber-400/70 shadow-[0_0_20px_rgba(245,158,11,0.35)]"
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                        <button
+                            onClick={() => setShowFaceUpPickupModal(false)}
+                            className="btn-back-elegant w-full justify-center py-2.5 text-xs"
+                        >
+                            {window.TRANSLATIONS[lang].cancel}
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {showJokerModal && !hostLeft && (
                 <JokerModal onSelect={confirmJokerPlay} onCancel={() => { setShowJokerModal(false); setSelectedCards([]); setPendingPlay(null); }} effectiveTop={effectiveTop} forcedUnder7={gameState.forcedUnder7} lang={lang} />

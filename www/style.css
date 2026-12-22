@@ -30,6 +30,7 @@ body, html {
 
 body[data-table-bg="green"] .bg-menu { background-color: #052e23; }
 body[data-table-bg="blue"] .bg-menu { background-color: #0b1220; }
+body[data-table-bg="purple"] .bg-menu { background-color: #1f0a33; }
 
 .bg-finished {
     background-color: #16060b;
@@ -39,6 +40,7 @@ body[data-table-bg="blue"] .bg-menu { background-color: #0b1220; }
 }
 body[data-table-bg="green"] .bg-finished { background-color: #05231b; }
 body[data-table-bg="blue"] .bg-finished { background-color: #0b1220; }
+body[data-table-bg="purple"] .bg-finished { background-color: #1b082d; }
 
 .modal-velvet {
     background: linear-gradient(175deg, rgba(66, 12, 22, 0.96) 0%, rgba(16, 4, 8, 0.98) 70%, rgba(8, 2, 5, 0.99) 100%);
@@ -52,6 +54,9 @@ body[data-table-bg="blue"] .modal-velvet {
 }
 body[data-table-bg="green"] .modal-velvet {
     background: linear-gradient(175deg, rgba(7, 56, 42, 0.96) 0%, rgba(4, 24, 18, 0.98) 70%, rgba(2, 12, 9, 0.99) 100%);
+}
+body[data-table-bg="purple"] .modal-velvet {
+    background: linear-gradient(175deg, rgba(48, 16, 78, 0.96) 0%, rgba(18, 6, 32, 0.98) 70%, rgba(9, 3, 16, 0.99) 100%);
 }
 
 .modal-backdrop-blur {
@@ -75,6 +80,7 @@ body[data-table-bg="green"] .modal-velvet {
 body[data-table-bg="red"] .bg-game { background-color: #4a0a14; }
 body[data-table-bg="green"] .bg-game { background-color: #064e3b; }
 body[data-table-bg="blue"] .bg-game { background-color: #0f172a; }
+body[data-table-bg="purple"] .bg-game { background-color: #2e1065; }
 
 .suit-red { color: #dc2626; }
 .suit-black { color: #1f2937; }
@@ -108,6 +114,7 @@ body[data-table-bg="blue"] .bg-game { background-color: #0f172a; }
 body[data-card-design="red"] .card-back-pattern { background-color: #7f1d1d; border-color: #fde047; }
 body[data-card-design="blue"] .card-back-pattern { background-color: #1e3a8a; border-color: #93c5fd; }
 body[data-card-design="green"] .card-back-pattern { background-color: #064e3b; border-color: #fbbf24; }
+body[data-card-design="black"] .card-back-pattern { background-color: #111827; border-color: #f59e0b; }
 
 @keyframes backdropFade {
     0% { opacity: 0; }
@@ -273,7 +280,7 @@ body[data-card-design="green"] .card-back-pattern { background-color: #064e3b; b
         transform: translateY(0) rotate(0deg) !important;
     }
     .mobile-fan-selected {
-        transform: translateY(-25px) scale(1.15) rotate(0deg) !important;
+        transform: translateY(-16px) scale(1.08) rotate(0deg) !important;
     }
     .player-hand-area {
         width: 145vw !important;

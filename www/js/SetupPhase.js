@@ -182,7 +182,7 @@ const SetupPhase = ({ gameState, setGameState }) => {
                 />
             )}
 
-            <div className="modal-velvet p-4 sm:p-8 rounded-[1.75rem] sm:rounded-[2rem] flex flex-col items-center text-center max-w-5xl w-full max-h-[92dvh] overflow-y-auto custom-scrollbar animate-pop transition-all duration-300">
+            <div className="modal-velvet p-4 sm:p-8 rounded-[1.75rem] sm:rounded-[2rem] flex flex-col items-center text-center max-w-6xl w-full max-h-[92dvh] overflow-y-auto custom-scrollbar animate-pop transition-all duration-300">
 
                 {gameState.isWaitingForOthers ? (
                     <div className="flex flex-col items-center justify-center py-10 px-4">
@@ -210,7 +210,7 @@ const SetupPhase = ({ gameState, setGameState }) => {
                             </p>
                         </div>
 
-                        <div className="flex flex-row flex-wrap justify-center gap-2 sm:gap-3 mb-6 sm:mb-8 w-full max-w-[360px] sm:max-w-none mx-auto">
+                        <div className="flex flex-row flex-wrap lg:flex-nowrap justify-center gap-2 sm:gap-3 mb-6 sm:mb-8 w-full max-w-[360px] sm:max-w-none mx-auto">
                             {sortedHand.map(card => {
                                 const isSelected = !!selectedCards.find(c => c.id === card.id);
                                 return (

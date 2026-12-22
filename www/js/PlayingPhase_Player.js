@@ -3,10 +3,11 @@
  */
 const { Card, getEffectiveTopCard } = window; 
 
-const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggleCardSelection, handleDoubleClick, sortedHand, invalidCards, playPile, forcedUnder7, localCanPlayCard }) => {
+const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggleCardSelection, handleDoubleClick, sortedHand, invalidCards, playPile, forcedUnder7, localCanPlayCard, validMovesAvailable }) => {
     const isFaceDownActive = !hasHand && !hasFaceUp && isMyTurn;
     const isFaceUpActive = !hasHand && isMyTurn;
     const isHandActive = hasHand && isMyTurn;
+    const isPickupFaceUpMode = isFaceUpActive && hasFaceUp && !validMovesAvailable && playPile.length > 0;
 
     const effectiveTop = getEffectiveTopCard(playPile);
 
@@ -20,7 +21,7 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
     }
 
     return (
-        <div id="player-node-player" className="player-hand-area absolute bottom-0 sm:bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end pointer-events-none z-30 w-full max-w-5xl px-0 sm:px-2 pb-1 sm:pb-2 portrait:scale-[0.7] portrait:origin-bottom">
+        <div id="player-node-player" className="player-hand-area absolute bottom-0 portrait:bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 flex flex-col items-center justify-end pointer-events-none z-30 w-full max-w-5xl px-0 sm:px-2 pb-1 sm:pb-2 portrait:scale-[0.7] portrait:origin-bottom">
             
             <div className="flex justify-center gap-3 sm:gap-8 mb-1 sm:mb-2 pointer-events-auto relative z-0 transition-all duration-300">
                 {me.faceDown.map((card, i) => {
@@ -28,7 +29,7 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                     const isFaceUpSelected = me.faceUp[i] && !!selectedCards.find(c => c.id === me.faceUp[i].id);
                     
                     let isValidToPlayFaceUp = false;
-                    if (isFaceUpActive && me.faceUp[i]) {
+                    if (isFaceUpActive && me.faceUp[i] && !isPickupFaceUpMode) {
                         isValidToPlayFaceUp = localCanPlayCard(me.faceUp[i], effectiveTop, forcedUnder7, 1);
                     }
                     
@@ -47,14 +48,14 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                         )}
 
                         {me.faceUp[i] && (
-                            <div className={`absolute top-1 left-1 w-full h-full z-30 transition-all duration-300 ease-out origin-bottom ${isFaceUpSelected ? '-translate-y-6 sm:-translate-y-12 scale-110' : (isFaceUpActive ? 'hover:-translate-y-4 sm:hover:-translate-y-8 hover:scale-105 hover:z-50 cursor-pointer' : '')}`}>
+                            <div className={`absolute top-1 left-1 w-full h-full z-30 transition-all duration-300 ease-out origin-bottom ${isFaceUpSelected ? '-translate-y-5 sm:-translate-y-10 scale-105' : (isFaceUpActive ? 'hover:-translate-y-3 sm:hover:-translate-y-6 hover:scale-105 hover:z-50 cursor-pointer' : '')}`}>
                                 <Card 
                                     card={me.faceUp[i]} 
                                     onClick={() => isFaceUpActive && toggleCardSelection(me.faceUp[i], 'faceUp')}
-                                    onDoubleClick={() => isFaceUpActive && handleDoubleClick(me.faceUp[i], 'faceUp')}
+                                    onDoubleClick={() => isFaceUpActive && !isPickupFaceUpMode && handleDoubleClick(me.faceUp[i], 'faceUp')}
                                     selected={isFaceUpSelected} 
                                     disabled={!isFaceUpActive}
-                                    className={`w-full h-full shadow-[4px_4px_20px_rgba(0,0,0,0.8)] ${isValidToPlayFaceUp && !isFaceUpSelected ? 'shadow-[0_0_25px_rgba(250,204,21,0.8)] border-yellow-400 scale-105' : ''}`}
+                                    className={`w-full h-full shadow-[4px_4px_20px_rgba(0,0,0,0.8)] ${isValidToPlayFaceUp && !isFaceUpSelected ? 'shadow-[0_0_25px_rgba(250,204,21,0.8)] border-yellow-400 scale-105' : ''} ${isPickupFaceUpMode && !isFaceUpSelected ? 'border-amber-400/80 shadow-[0_0_16px_rgba(245,158,11,0.45)]' : ''}`}
                                 />
                                 {isFaceUpSelected && (
                                     <div className="absolute -top-4 sm:-top-5 left-1/2 -translate-x-1/2 text-yellow-400 text-[10px] sm:text-sm animate-bounce drop-shadow-md">
@@ -67,8 +68,8 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                 )})}
             </div>
 
-            {/* HIER GEFIXT: Der scrollbare Bereich füllt jetzt perfekt den Bildschirm. portrait:px-[12vw] gibt den Karten am linken und rechten Rand schönen Abstand. */}
-            <div className="relative w-full overflow-x-auto no-scrollbar pt-12 pb-2 -mt-10 pointer-events-auto z-[200]" style={{ WebkitOverflowScrolling: 'touch' }}>
+            {/* Genügend vertikaler Platz im Scroll-Container (pt-16 pb-3 -mt-14), damit angehobene Karten am Handy nie oben abgeschnitten werden */}
+            <div className="relative w-full overflow-x-auto no-scrollbar pt-16 pb-3 -mt-14 pointer-events-auto z-[200]" style={{ WebkitOverflowScrolling: 'touch' }}>
                 {sortedHand.length === 0 ? (
                     <div className="text-gray-400 italic text-sm sm:text-xl font-bold py-2 mb-2 w-full text-center"></div>
                 ) : (

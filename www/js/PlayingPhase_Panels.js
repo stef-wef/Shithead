@@ -3,25 +3,15 @@
  */
 
 const JokerStylePreview = ({ styleId }) => {
-    if (styleId === 'balatro') {
+    if (styleId === 'balatro' || styleId === 'cosmic' || styleId === 'neon') {
+        const borderClass = styleId === 'neon' ? 'border-cyan-400/80' : 'border-amber-300/75';
         return (
-            <div className="w-8 h-10 sm:w-9 sm:h-11 rounded-md border border-fuchsia-300/75 shadow-inner flex items-center justify-center relative overflow-hidden"
-                 style={{ background: 'linear-gradient(145deg, #312e81 0%, #701a75 50%, #be185d 100%)' }}>
-                <svg viewBox="0 0 100 100" className="w-6 h-6 sm:w-7 sm:h-7" fill="none">
-                    <polygon points="50,10 86,50 50,90 14,50" fill="rgba(15,23,42,0.55)" stroke="#f0abfc" strokeWidth="5" strokeLinejoin="round"/>
-                    <path d="M50 28 L55 45 L72 50 L55 55 L50 72 L45 55 L28 50 L45 45 Z" fill="#fef08a"/>
-                </svg>
-            </div>
-        );
-    }
-    if (styleId === 'cosmic') {
-        return (
-            <div className="w-8 h-10 sm:w-9 sm:h-11 rounded-md border border-amber-400/75 shadow-inner flex items-center justify-center relative overflow-hidden"
-                 style={{ background: 'radial-gradient(circle at 50% 45%, #451a03 0%, #1a0806 60%, #070204 100%)' }}>
-                <svg viewBox="0 0 100 100" className="w-6 h-6 sm:w-7 sm:h-7" fill="none">
-                    <ellipse cx="50" cy="50" rx="42" ry="14" stroke="#fb923c" strokeWidth="5" transform="rotate(-22 50 50)"/>
-                    <circle cx="50" cy="50" r="22" fill="#090407" stroke="#fde047" strokeWidth="5"/>
-                </svg>
+            <div className={`w-8 h-10 sm:w-9 sm:h-11 rounded-md border ${borderClass} shadow-inner relative overflow-hidden bg-slate-950`}>
+                <img
+                    src={`images/joker_${styleId}_0.jpg`}
+                    alt={styleId}
+                    className="w-full h-full object-cover"
+                />
             </div>
         );
     }
@@ -86,6 +76,7 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
     const [cardDesign, setCardDesign] = React.useState(() => localStorage.getItem('shithead_card_design') || 'red');
     const [jokerDesign, setJokerDesign] = React.useState(() => localStorage.getItem('shithead_joker_design') || 'origami');
     const [tableBg, setTableBg] = React.useState(() => localStorage.getItem('shithead_table_bg') || 'red');
+    const [soundOn, setSoundOn] = React.useState(() => localStorage.getItem('shithead_sound') !== 'off');
     const [showExitConfirm, setShowExitConfirm] = React.useState(false);
 
     React.useEffect(() => {
@@ -111,6 +102,10 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
         document.body.setAttribute('data-table-bg', tableBg);
         localStorage.setItem('shithead_table_bg', tableBg);
     }, [tableBg]);
+
+    React.useEffect(() => {
+        localStorage.setItem('shithead_sound', soundOn ? 'on' : 'off');
+    }, [soundOn]);
 
     const T = window.TRANSLATIONS[lang] || window.TRANSLATIONS['en'];
 
@@ -157,10 +152,10 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
                         </div>
                     </div>
 
-                    {/* Kartenrücken */}
+                    {/* Kartenrücken (4 Designs) */}
                     <div className="mb-4">
                         <label className="block text-yellow-200/70 text-[11px] font-bold mb-2 uppercase tracking-widest">{T.designLabel}</label>
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-4 gap-2">
                             {[
                                 {
                                     id: 'red',
@@ -179,60 +174,68 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
                                     label: T.designGreen,
                                     boxClass: 'bg-emerald-900 border-yellow-400',
                                     pattern: { backgroundImage: 'repeating-conic-gradient(from 0deg, #facc15 0deg 15deg, transparent 15deg 30deg)', backgroundSize: '10px 10px', opacity: 0.45 }
+                                },
+                                {
+                                    id: 'black',
+                                    label: T.designBlack,
+                                    boxClass: 'bg-gray-900 border-amber-400',
+                                    pattern: { backgroundImage: 'repeating-linear-gradient(45deg, #f59e0b 25%, transparent 25%, transparent 75%, #f59e0b 75%, #f59e0b)', backgroundSize: '5px 5px', opacity: 0.28 }
                                 }
                             ].map(item => (
                                 <button
                                     key={item.id}
                                     onClick={() => setCardDesign(item.id)}
-                                    className={`py-2.5 px-1 flex flex-col items-center gap-1.5 rounded-xl font-bold transition-all border ${cardDesign === item.id ? 'bg-yellow-500/15 text-yellow-200 border-yellow-400 shadow-[0_0_16px_rgba(250,204,21,0.28)]' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.09] text-gray-300'}`}
+                                    className={`py-2 px-1 flex flex-col items-center gap-1.5 rounded-xl font-bold transition-all border ${cardDesign === item.id ? 'bg-yellow-500/15 text-yellow-200 border-yellow-400 shadow-[0_0_16px_rgba(250,204,21,0.28)]' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.09] text-gray-300'}`}
                                 >
-                                    <div className={`w-7 h-10 sm:w-8 sm:h-11 rounded-md border-2 shadow-md relative overflow-hidden ${item.boxClass}`}>
+                                    <div className={`w-6 h-9 sm:w-7 sm:h-10 rounded-md border-2 shadow-md relative overflow-hidden ${item.boxClass}`}>
                                         <div className="absolute inset-0" style={item.pattern}></div>
                                     </div>
-                                    <span className="text-[10px] sm:text-xs text-center leading-tight">{item.label}</span>
+                                    <span className="text-[10px] text-center leading-tight">{item.label}</span>
                                 </button>
                             ))}
                         </div>
                     </div>
 
-                    {/* Joker-Stil */}
+                    {/* Joker-Stil (4 Designs) */}
                     <div className="mb-4">
                         <label className="block text-yellow-200/70 text-[11px] font-bold mb-2 uppercase tracking-widest">{T.jokerDesignLabel}</label>
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-4 gap-2">
                             {[
                                 { id: 'origami', label: T.jokerOrigami },
                                 { id: 'balatro', label: T.jokerBalatro },
-                                { id: 'cosmic', label: T.jokerCosmic }
+                                { id: 'cosmic', label: T.jokerCosmic },
+                                { id: 'neon', label: T.jokerNeon }
                             ].map(item => (
                                 <button
                                     key={item.id}
                                     onClick={() => setJokerDesign(item.id)}
-                                    className={`py-2.5 px-1 flex flex-col items-center gap-1.5 rounded-xl font-bold transition-all border ${jokerDesign === item.id ? 'bg-yellow-500/15 text-yellow-200 border-yellow-400 shadow-[0_0_16px_rgba(250,204,21,0.28)]' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.09] text-gray-300'}`}
+                                    className={`py-2 px-1 flex flex-col items-center gap-1.5 rounded-xl font-bold transition-all border ${jokerDesign === item.id ? 'bg-yellow-500/15 text-yellow-200 border-yellow-400 shadow-[0_0_16px_rgba(250,204,21,0.28)]' : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.09] text-gray-300'}`}
                                 >
                                     <JokerStylePreview styleId={item.id} />
-                                    <span className="text-[10px] sm:text-xs text-center leading-tight">{item.label}</span>
+                                    <span className="text-[10px] text-center leading-tight">{item.label}</span>
                                 </button>
                             ))}
                         </div>
                     </div>
 
-                    {/* Tischfarbe */}
+                    {/* Tischfarbe (4 Farben) */}
                     <div className="mb-4">
                         <label className="block text-yellow-200/70 text-[11px] font-bold mb-2 uppercase tracking-widest">{T.bgLabel}</label>
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-4 gap-2">
                             {[
                                 { id: 'red', label: T.bgRed, hex: '#4a0a14' },
                                 { id: 'blue', label: T.bgBlue, hex: '#0f172a' },
-                                { id: 'green', label: T.bgGreen, hex: '#064e3b' }
+                                { id: 'green', label: T.bgGreen, hex: '#064e3b' },
+                                { id: 'purple', label: T.bgPurple, hex: '#2e1065' }
                             ].map(item => (
                                 <button
                                     key={item.id}
                                     onClick={() => setTableBg(item.id)}
-                                    className={`h-10 sm:h-11 rounded-xl border-2 transition-all flex items-center justify-center gap-1.5 font-bold text-xs ${tableBg === item.id ? 'border-yellow-400 text-white shadow-[0_0_14px_rgba(250,204,21,0.38)] scale-[1.02]' : 'border-white/15 text-white/75 hover:border-white/35'}`}
+                                    className={`h-9 sm:h-10 rounded-xl border-2 transition-all flex items-center justify-center gap-1 font-bold text-[11px] ${tableBg === item.id ? 'border-yellow-400 text-white shadow-[0_0_14px_rgba(250,204,21,0.38)] scale-[1.02]' : 'border-white/15 text-white/75 hover:border-white/35'}`}
                                     style={{ backgroundColor: item.hex }}
                                 >
                                     {tableBg === item.id && (
-                                        <svg className="w-3.5 h-3.5 text-yellow-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
+                                        <svg className="w-3 h-3 text-yellow-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
                                             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                                         </svg>
                                     )}
@@ -242,25 +245,47 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
                         </div>
                     </div>
 
-                    {/* Sprache (optional, wenn Handler übergeben) */}
-                    {onChangeLanguage && (
-                        <div className="mb-4">
+                    {/* Soundeffekte + Sprache */}
+                    <div className={`grid ${onChangeLanguage ? 'grid-cols-2' : 'grid-cols-1'} gap-3 mb-4`}>
+                        <div>
                             <label className="block text-yellow-200/70 text-[11px] font-bold mb-2 uppercase tracking-widest">
-                                {lang === 'de' ? 'Sprache' : 'Language'}
+                                {T.soundLabel}
                             </label>
-                            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-black/35 border border-white/10">
-                                {[{ id: 'de', label: 'Deutsch' }, { id: 'en', label: 'English' }].map(item => (
+                            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/35 border border-white/10">
+                                {[
+                                    { id: true, label: T.soundOn },
+                                    { id: false, label: T.soundOff }
+                                ].map(item => (
                                     <button
-                                        key={item.id}
-                                        onClick={() => onChangeLanguage(item.id)}
-                                        className={`py-1.5 rounded-lg text-xs font-bold transition-all ${lang === item.id ? 'bg-gradient-to-b from-yellow-300 to-yellow-500 text-black' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
+                                        key={String(item.id)}
+                                        onClick={() => setSoundOn(item.id)}
+                                        className={`py-1.5 rounded-lg text-xs font-bold transition-all ${soundOn === item.id ? 'bg-gradient-to-b from-yellow-300 to-yellow-500 text-black' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
                                     >
                                         {item.label}
                                     </button>
                                 ))}
                             </div>
                         </div>
-                    )}
+
+                        {onChangeLanguage && (
+                            <div>
+                                <label className="block text-yellow-200/70 text-[11px] font-bold mb-2 uppercase tracking-widest">
+                                    {lang === 'de' ? 'Sprache' : 'Language'}
+                                </label>
+                                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/35 border border-white/10">
+                                    {[{ id: 'de', label: 'DE' }, { id: 'en', label: 'EN' }].map(item => (
+                                        <button
+                                            key={item.id}
+                                            onClick={() => onChangeLanguage(item.id)}
+                                            className={`py-1.5 rounded-lg text-xs font-bold transition-all ${lang === item.id ? 'bg-gradient-to-b from-yellow-300 to-yellow-500 text-black' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
+                                        >
+                                            {item.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
 
                     {/* Regeln Button */}
                     {setShowRulesModal && (

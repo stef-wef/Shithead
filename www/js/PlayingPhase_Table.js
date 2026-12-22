@@ -86,7 +86,7 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
                     </div>
                 )}
 
-                {isMyTurn && selectedCardsLength > 0 && !isSelectedValid && (
+                {isMyTurn && validMovesAvailable && selectedCardsLength > 0 && !isSelectedValid && (
                     <div className="absolute inset-0 bg-red-600/20 rounded-xl z-[160] pointer-events-none shadow-[inset_0_0_50px_rgba(220,38,38,0.8)] animate-pulse flex items-center justify-center">
                         <span className="text-xs sm:text-sm font-black bg-red-700/90 text-white px-3 py-1.5 rounded shadow-md tracking-wider uppercase drop-shadow-md">{lang === 'de' ? 'GESPERRT' : 'LOCKED'}</span>
                     </div>
@@ -105,7 +105,7 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
                 {lang === 'de' ? 'DEIN ZUG' : 'YOUR TURN'}
             </div>
             
-            {isOnline && (
+            {(isOnline || turnTimeLeft <= 15) && (
                 <div className={`px-3 py-0.5 rounded-full text-xs font-black border backdrop-blur-md transition-all shadow-md whitespace-nowrap ${turnTimeLeft <= 7 ? 'bg-red-600/80 text-white border-red-400 animate-bounce' : 'bg-black/60 text-yellow-400 border-yellow-500/30'}`}>
                     ⏱️ {turnTimeLeft}s
                 </div>
@@ -180,8 +180,8 @@ const BotsArea = ({ bots, currentPlayerId, isTestMode, lang, isOnline, isHost, h
             return (
                 <div key={`bot-${p.id}`} id={`player-node-${p.id}`} className={`${posClass} flex flex-col items-center p-1 transition-all duration-300 z-10 pointer-events-none ${scaleClass}`}>
                     
-                    {!p.finishedRank && p.hand.length > 0 && (
-                        <div className={`relative h-[4.5rem] sm:h-[5.5rem] xl:h-[6.4rem] 2xl:h-[7rem] w-full min-w-[5rem] flex justify-center items-end transition-all duration-300 ${isBotTurn && botHasHand ? 'drop-shadow-[0_0_25px_rgba(250,204,21,0.9)] scale-[1.06]' : ''}`}>
+                    {!p.finishedRank && (
+                        <div className={`relative h-[4.5rem] sm:h-[5.5rem] xl:h-[6.4rem] 2xl:h-[7rem] w-full min-w-[5rem] flex justify-center items-end transition-all duration-300 ${isBotTurn && botHasHand ? 'drop-shadow-[0_0_22px_rgba(250,204,21,0.95)] scale-[1.07]' : ''}`}>
                             {p.hand.map((card, i) => {
                                 const botSpacing = Math.min(12, Math.max(4, 80 / p.hand.length));
                                 const angle = (i - (p.hand.length - 1) / 2) * Math.min(5, 30 / p.hand.length);
@@ -194,18 +194,19 @@ const BotsArea = ({ bots, currentPlayerId, isTestMode, lang, isOnline, isHost, h
                             })}
                         </div>
                     )}
-                    {!p.finishedRank && p.hand.length === 0 && <div className="h-4 flex items-center"></div>}
 
                     {!p.finishedRank && (
-                        <div className={`flex justify-center gap-1.5 -mt-3 mb-0.5 relative z-10 min-w-max transition-all duration-300 ${isBotTurn && !botHasHand && (botHasFaceUp || botHasFaceDown) ? 'drop-shadow-[0_0_25px_rgba(250,204,21,0.9)] scale-[1.08]' : ''}`}>
+                        <div className={`flex justify-center gap-1.5 -mt-3 mb-0.5 relative z-10 min-w-max transition-all duration-300 ${isBotTurn && !botHasHand && (botHasFaceUp || botHasFaceDown) ? 'scale-[1.06]' : ''}`}>
                             {[0, 1, 2].map(i => {
                                 const fd = p.faceDown[i];
                                 const fu = p.faceUp[i];
                                 if (!fd && !fu) return <div key={i} className="bot-card-placeholder border-2 border-dashed border-white/10 bg-black/20 rounded-xl shrink-0"></div>;
+                                const highlightFaceUp = isBotTurn && !botHasHand && botHasFaceUp && !!fu;
+                                const highlightFaceDown = isBotTurn && !botHasHand && !botHasFaceUp && botHasFaceDown && !!fd;
                                 return (
                                     <div key={i} className="relative bot-card-placeholder shrink-0">
-                                        {fd && <window.Card card={fd} hidden={!isTestMode} small={true} className="absolute top-0 left-0 shadow-none border-white/50 w-full h-full" />}
-                                        {fu && <window.Card card={fu} small={true} className="absolute top-1 left-1 shadow-[2px_2px_8px_rgba(0,0,0,0.8)] z-10 w-full h-full" />}
+                                        {fd && <window.Card card={fd} hidden={!isTestMode} small={true} className={`absolute top-0 left-0 shadow-none w-full h-full ${highlightFaceDown ? 'border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.95)]' : 'border-white/50'}`} />}
+                                        {fu && <window.Card card={fu} small={true} className={`absolute top-1 left-1 shadow-[2px_2px_8px_rgba(0,0,0,0.8)] z-10 w-full h-full ${highlightFaceUp ? 'border-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.95)]' : ''}`} />}
                                     </div>
                                 );
                             })}

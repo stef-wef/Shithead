@@ -74,10 +74,16 @@ window.TRANSLATIONS = {
     jokerOrigami: "Origami",
     jokerBalatro: "Balatro",
     jokerCosmic: "Kosmos",
+    jokerNeon: "Neon",
+    designBlack: "Obsidian",
     bgLabel: "Tischfarbe",
     bgRed: "Rot",
     bgGreen: "Grün",
-    bgBlue: "Blau"
+    bgBlue: "Blau",
+    bgPurple: "Violett",
+    soundLabel: "Soundeffekte",
+    soundOn: "An",
+    soundOff: "Aus"
   },
   en: {
     beta: "Beta",
@@ -129,15 +135,21 @@ window.TRANSLATIONS = {
     designLabel: "Card Back",
     designRed: "Classic",
     designBlue: "Royal",
-    designGreen: "Casino", 
+    designGreen: "Casino",
+    designBlack: "Obsidian",
     jokerDesignLabel: "Joker",
     jokerOrigami: "Origami",
     jokerBalatro: "Balatro",
     jokerCosmic: "Cosmic",
+    jokerNeon: "Neon",
     bgLabel: "Table Color",
     bgRed: "Red",
     bgGreen: "Green",
-    bgBlue: "Blue"
+    bgBlue: "Blue",
+    bgPurple: "Purple",
+    soundLabel: "Sound Effects",
+    soundOn: "On",
+    soundOff: "Off"
   }
 };
 
@@ -274,3 +286,41 @@ window.getEffectiveTopCard = getEffectiveTopCard;
 window.canPlayCard = canPlayCard;
 window.sanitizeGameState = sanitizeGameState;
 window.getClientId = getClientId;
+
+window.ShitheadSFX = (() => {
+  let ctx = null;
+  const isEnabled = () => {
+    try { return localStorage.getItem('shithead_sound') !== 'off'; } catch (e) { return true; }
+  };
+  const getCtx = () => {
+    if (!isEnabled()) return null;
+    if (!ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) ctx = new AudioCtx();
+    }
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx;
+  };
+  const playTone = (freq, dur, type = 'sine', vol = 0.05, delay = 0) => {
+    const c = getCtx();
+    if (!c) return;
+    const t = c.currentTime + delay;
+    const osc = c.createOscillator();
+    const gain = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain);
+    gain.connect(c.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.01);
+  };
+  return {
+    playCard: () => { playTone(320, 0.07, 'triangle', 0.055); playTone(520, 0.06, 'sine', 0.035, 0.02); },
+    burn: () => { playTone(220, 0.14, 'sawtooth', 0.04); playTone(440, 0.18, 'triangle', 0.05, 0.05); playTone(660, 0.22, 'sine', 0.045, 0.1); },
+    take: () => { playTone(240, 0.1, 'sine', 0.045); playTone(170, 0.16, 'sine', 0.045, 0.07); },
+    yourTurn: () => { playTone(587.33, 0.12, 'sine', 0.04); playTone(880, 0.18, 'sine', 0.035, 0.08); },
+    win: () => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.25, 'triangle', 0.05, i * 0.07)); }
+  };
+})();
