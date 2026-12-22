@@ -135,8 +135,8 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
     const currentRoomCode = inviteCode || joinCodeInput;
     const fullInviteLink = `${window.location.origin}${window.location.pathname}?room=${currentRoomCode}`;
     const shareText = lang === 'de'
-        ? `Lass uns eine Runde Shithead spielen! 💩🃏\nKomm in meine Lobby (Code: ${currentRoomCode}):`
-        : `Let's play a round of Shithead! 💩🃏\nJoin my lobby (Code: ${currentRoomCode}):`;
+        ? `Lass uns eine Runde Shithead spielen!\nKomm in meine Lobby (Code: ${currentRoomCode}):`
+        : `Let's play a round of Shithead!\nJoin my lobby (Code: ${currentRoomCode}):`;
 
     // Refs gegen stale Closures in Socket-Callbacks
     const onStartGameRef = useRef(onStartGame);
@@ -674,8 +674,11 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                                 )}
                             </div>
                             {p.isHost && (
-                                <span className="px-2 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-400/45 text-yellow-300 text-[10px] font-black uppercase tracking-wider shrink-0">
-                                    👑 Host
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-400/45 text-yellow-300 text-[10px] font-black uppercase tracking-wider shrink-0">
+                                    <svg className="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.3">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 17h14l1-9-4.5 3.5L12 5l-3.5 6.5L4 8l1 9z" />
+                                    </svg>
+                                    Host
                                 </span>
                             )}
                         </div>
@@ -775,6 +778,18 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         }, 40);
     };
 
+    const GlobeIcon = ({ className = "w-3.5 h-3.5 shrink-0" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+        </svg>
+    );
+
+    const LockIcon = ({ className = "w-3.5 h-3.5 shrink-0" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+    );
+
     const renderVisibilityToggle = (compact = false) => (
         <div className={`grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/50 border border-white/10 ${compact ? 'mb-3' : 'mb-2.5'}`}>
             <button
@@ -784,7 +799,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
                     : 'bg-transparent text-gray-400 border-transparent hover:text-gray-200 hover:bg-white/[0.04]'}`}
             >
-                <span aria-hidden="true">🌐</span>
+                <GlobeIcon />
                 <span>{lang === 'de' ? 'Öffentlich' : 'Public'}</span>
             </button>
             <button
@@ -794,7 +809,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                     ? 'bg-amber-500/20 text-amber-200 border-amber-400/50 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
                     : 'bg-transparent text-gray-400 border-transparent hover:text-gray-200 hover:bg-white/[0.04]'}`}
             >
-                <span aria-hidden="true">🔒</span>
+                <LockIcon />
                 <span>{lang === 'de' ? 'Privat' : 'Private'}</span>
             </button>
         </div>
@@ -920,8 +935,9 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
 
                                     {privateHintHost && (
                                         <div className="mb-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[11px] font-bold flex items-center justify-between gap-2 animate-fade-in">
-                                            <span className="truncate">
-                                                🔒 {lang === 'de' ? `Code für ${privateHintHost}s Lobby eingeben` : `Enter code for ${privateHintHost}'s lobby`}
+                                            <span className="truncate inline-flex items-center gap-1.5">
+                                                <LockIcon className="w-3 h-3 shrink-0" />
+                                                <span className="truncate">{lang === 'de' ? `Code für ${privateHintHost}s Lobby eingeben` : `Enter code for ${privateHintHost}'s lobby`}</span>
                                             </span>
                                             <button
                                                 type="button"
@@ -1027,8 +1043,8 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                                                     <div className="flex items-center gap-3 min-w-0">
                                                         <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${avatarStyle} flex items-center justify-center text-xs font-black shrink-0 shadow-md relative`}>
                                                             {getPlayerInitials(room.hostName)}
-                                                            <span className="absolute -bottom-1 -right-1 text-[10px] leading-none bg-black/85 rounded-full p-0.5 border border-white/20">
-                                                                {room.isPublic ? '🌐' : '🔒'}
+                                                            <span className={`absolute -bottom-1 -right-1 bg-black/90 rounded-full p-0.5 border border-white/25 ${room.isPublic ? 'text-emerald-300' : 'text-amber-300'}`}>
+                                                                {room.isPublic ? <GlobeIcon className="w-2.5 h-2.5" /> : <LockIcon className="w-2.5 h-2.5" />}
                                                             </span>
                                                         </div>
 
@@ -1084,9 +1100,9 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleSelectPrivateRoom(room)}
-                                                                className="px-3 py-2 rounded-xl bg-amber-500/18 hover:bg-amber-500/28 border border-amber-400/45 text-amber-200 text-xs font-black uppercase tracking-wider active:scale-95 transition-all flex items-center gap-1"
+                                                                className="px-3 py-2 rounded-xl bg-amber-500/18 hover:bg-amber-500/28 border border-amber-400/45 text-amber-200 text-xs font-black uppercase tracking-wider active:scale-95 transition-all flex items-center gap-1.5"
                                                             >
-                                                                <span aria-hidden="true">🔒</span>
+                                                                <LockIcon className="w-3.5 h-3.5 shrink-0" />
                                                                 <span>Code</span>
                                                             </button>
                                                         )}

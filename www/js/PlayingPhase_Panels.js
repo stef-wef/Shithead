@@ -375,45 +375,138 @@ const TopOverlays = ({ jokerPopup }) => (
     </>
 );
 
-const getLogTone = (raw) => {
-    if (!raw) return { dot: 'bg-white/40', text: 'text-gray-300' };
-    if (raw.includes('🔥') || raw.includes('Vierling') || raw.includes('verbrennt') || raw.includes('burn')) {
-        return { dot: 'bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.8)]', text: 'text-orange-200' };
+const getLogMeta = (raw) => {
+    const text = String(raw || '');
+    const lower = text.toLowerCase();
+    if (lower.includes('joker')) {
+        return {
+            kind: 'joker',
+            badge: 'bg-fuchsia-500/18 text-fuchsia-300 border-fuchsia-400/35',
+            accent: 'border-l-fuchsia-400/80',
+            text: 'text-fuchsia-100'
+        };
     }
-    if (raw.includes('🏆') || raw.includes('alle Karten') || raw.includes('finished')) {
-        return { dot: 'bg-yellow-400 shadow-[0_0_8px_rgba(250,204,21,0.8)]', text: 'text-yellow-200' };
+    if (lower.includes('vierling') || lower.includes('verbrennt') || lower.includes('verbrannt') || lower.includes('burn') || lower.includes('4-of-a-kind') || lower.includes('nochmal dran') || lower.includes('plays again')) {
+        return {
+            kind: 'burn',
+            badge: 'bg-orange-500/18 text-orange-300 border-orange-400/35',
+            accent: 'border-l-orange-400/85',
+            text: 'text-orange-100'
+        };
     }
-    if (raw.includes('⏭️') || raw.includes('überspringt') || raw.includes('skips')) {
-        return { dot: 'bg-purple-400', text: 'text-purple-200' };
+    if (lower.includes('fertig') || lower.includes('alle karten') || lower.includes('finished')) {
+        return {
+            kind: 'finish',
+            badge: 'bg-yellow-500/18 text-yellow-300 border-yellow-400/35',
+            accent: 'border-l-yellow-400/85',
+            text: 'text-yellow-100'
+        };
     }
-    if (raw.includes('🤦') || raw.includes('aufnehmen') || raw.includes('nimmt') || raw.includes('picks up') || raw.includes('takes') || raw.includes('❌')) {
-        return { dot: 'bg-red-400', text: 'text-red-200' };
+    if (lower.includes('überspringt') || lower.includes('skips')) {
+        return {
+            kind: 'skip',
+            badge: 'bg-purple-500/18 text-purple-300 border-purple-400/35',
+            accent: 'border-l-purple-400/80',
+            text: 'text-purple-100'
+        };
     }
-    if (raw.includes('💤') || raw.includes('🏃') || raw.includes('verlassen') || raw.includes('entfernt')) {
-        return { dot: 'bg-amber-400', text: 'text-amber-200' };
+    if (lower.includes('aufnehmen') || lower.includes('nimmt') || lower.includes('picks up') || lower.includes('takes') || lower.includes('spezialkarte') || lower.includes('special card') || lower.includes('falsch') || lower.includes('missed')) {
+        return {
+            kind: 'take',
+            badge: 'bg-red-500/18 text-red-300 border-red-400/35',
+            accent: 'border-l-red-400/80',
+            text: 'text-red-100'
+        };
     }
-    return { dot: 'bg-white/45', text: 'text-gray-200' };
+    if (lower.includes('verlassen') || lower.includes('entfernt') || lower.includes('left the game') || lower.includes('inactivity') || lower.includes('karten verteilt') || lower.includes('cards dealt') || lower.includes('fängt an') || lower.includes('starts')) {
+        return {
+            kind: 'system',
+            badge: 'bg-amber-500/15 text-amber-300 border-amber-400/30',
+            accent: 'border-l-amber-400/70',
+            text: 'text-amber-100/90'
+        };
+    }
+    return {
+        kind: 'play',
+        badge: 'bg-white/[0.08] text-yellow-200/85 border-white/15',
+        accent: 'border-l-yellow-400/55',
+        text: 'text-gray-200'
+    };
 };
 
-const ActionPanel = ({ me, history, lang, simulationSpeed, setSimulationSpeed, isOnline }) => {
+const LogCategoryIcon = ({ kind }) => {
+    switch (kind) {
+        case 'joker':
+            return (
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3z" />
+                </svg>
+            );
+        case 'burn':
+            return (
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.5 3 5 5.6 5 9.2A5 5 0 017 12.2C7 9.8 8.3 7.8 9.6 6.4c.1 1.4.8 2.4 1.8 2.9C11.2 7 11.4 4.8 12 3z" />
+                </svg>
+            );
+        case 'finish':
+            return (
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 17h14l1-9-4.5 3.5L12 5l-3.5 6.5L4 8l1 9z" />
+                </svg>
+            );
+        case 'skip':
+            return (
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.3">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                </svg>
+            );
+        case 'take':
+            return (
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.3">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4M4 19h16" />
+                </svg>
+            );
+        case 'system':
+            return (
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l2.5 2.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            );
+        default:
+            return (
+                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                    <rect x="6" y="4" width="12" height="16" rx="2" />
+                    <path strokeLinecap="round" d="M9.5 9h5" />
+                </svg>
+            );
+    }
+};
+
+const ActionPanel = ({ me, history, lang, simulationSpeed, setSimulationSpeed, isOnline, roundNumber = 1 }) => {
     const [isCollapsed, setIsCollapsed] = React.useState(false);
     const [showMobileHistory, setShowMobileHistory] = React.useState(false);
-    const removeLogEmojis = (text) => text.replace(/[\u{1F300}-\u{1F9FF}]|[\u{2700}-\u{27BF}]|[\u{1F600}-\u{1F64F}]|➡️|⏭️|🎲/gu, '').trim();
+    const removeLogEmojis = (text) => String(text || '').replace(/[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{27BF}]|\uFE0F|\u200D/gu, '').trim();
 
-    const entries = history.slice(0, 18);
+    const entries = history.slice(0, 20);
+    const roundLabel = (window.TRANSLATIONS[lang] && window.TRANSLATIONS[lang].roundLabel) || (lang === 'en' ? 'Round' : 'Runde');
 
     return (
         <>
-            {/* Kompakter Verlauf-Button nur im Handy-Hochformat (oben links, symmetrisch zum Zahnrad) */}
-            <div className="hidden portrait:flex absolute z-[240] pointer-events-auto"
+            {/* Top-Left HUD: Runden-Anzeige + Verlauf-Button im Handy-Hochformat */}
+            <div className="hidden portrait:flex items-center gap-2 absolute z-[240] pointer-events-auto"
                  style={{ top: 'max(16px, env(safe-area-inset-top, 16px))', left: 'max(16px, env(safe-area-inset-left, 16px))' }}>
+                <div className="bg-black/75 px-2.5 py-2 rounded-xl backdrop-blur-md border border-yellow-500/30 shadow-md flex items-center gap-1.5 select-none">
+                    <span className="text-[9px] font-black uppercase tracking-[0.14em] text-yellow-200/75">{roundLabel}</span>
+                    <span className="text-xs font-black text-yellow-300 tabular-nums leading-none">{roundNumber}</span>
+                </div>
+
                 <button
                     onClick={() => setShowMobileHistory(true)}
                     aria-label={window.TRANSLATIONS[lang].actions}
-                    className="bg-black/75 px-3 py-2 rounded-xl backdrop-blur-md border border-yellow-500/30 shadow-md text-yellow-400 hover:border-yellow-400 active:scale-95 transition-all flex items-center gap-1.5"
+                    className="bg-black/75 px-2.5 py-2 rounded-xl backdrop-blur-md border border-yellow-500/30 shadow-md text-yellow-400 hover:border-yellow-400 active:scale-95 transition-all flex items-center gap-1.5"
                 >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h12M4 18h8" />
                     </svg>
                     {history.length > 0 && (
                         <span className="text-[10px] font-black text-yellow-200/90 tabular-nums">{history.length}</span>
@@ -421,14 +514,28 @@ const ActionPanel = ({ me, history, lang, simulationSpeed, setSimulationSpeed, i
                 </button>
             </div>
 
-            {/* Verlauf-Drawer für Handy-Hochformat */}
+            {/* Top-Left HUD: Runden-Anzeige am PC / Landscape */}
+            <div className="portrait:hidden flex items-center absolute z-[240] pointer-events-none"
+                 style={{ top: 'max(16px, env(safe-area-inset-top, 16px))', left: 'max(16px, env(safe-area-inset-left, 16px))' }}>
+                <div className="bg-black/65 px-3.5 py-2 rounded-xl backdrop-blur-md border border-yellow-500/30 shadow-[0_8px_22px_rgba(0,0,0,0.45)] flex items-center gap-2 select-none">
+                    <svg className="w-4 h-4 text-yellow-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span className="text-[10px] sm:text-xs font-black uppercase tracking-[0.16em] text-yellow-200/80">{roundLabel}</span>
+                    <span className="text-sm sm:text-base font-black text-yellow-300 tabular-nums leading-none">{roundNumber}</span>
+                </div>
+            </div>
+
+            {/* Aktionen-Drawer für Handy-Hochformat */}
             {showMobileHistory && (
                 <div className="hidden portrait:flex fixed inset-0 z-[99990] items-end justify-center p-3 modal-backdrop-blur pointer-events-auto" onClick={() => setShowMobileHistory(false)}>
-                    <div className="modal-velvet rounded-2xl p-4 w-full max-w-md max-h-[58dvh] flex flex-col animate-pop" onClick={e => e.stopPropagation()}>
+                    <div className="modal-velvet rounded-2xl p-4 w-full max-w-md max-h-[60dvh] flex flex-col animate-pop" onClick={e => e.stopPropagation()}>
                         <div className="flex items-center justify-between border-b border-white/10 pb-2.5 mb-2.5">
                             <div className="flex items-center gap-2">
                                 <h3 className="font-black text-yellow-400 text-sm uppercase tracking-wider">{window.TRANSLATIONS[lang].actions}</h3>
-                                <span className="px-1.5 py-0.5 rounded-full bg-white/10 text-gray-300 text-[10px] font-bold tabular-nums">{history.length}</span>
+                                <span className="px-2 py-0.5 rounded-full bg-yellow-500/15 border border-yellow-400/30 text-yellow-300 text-[10px] font-black uppercase tracking-wider tabular-nums">
+                                    {roundLabel} {roundNumber}
+                                </span>
                             </div>
                             <button onClick={() => setShowMobileHistory(false)} aria-label={window.TRANSLATIONS[lang].rulesClose} className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-gray-300 flex items-center justify-center transition-colors">
                                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
@@ -438,11 +545,14 @@ const ActionPanel = ({ me, history, lang, simulationSpeed, setSimulationSpeed, i
                         </div>
                         <div className="flex flex-col gap-1.5 overflow-y-auto custom-scrollbar pr-1">
                             {entries.map((log, i) => {
-                                const tone = getLogTone(log);
+                                const clean = removeLogEmojis(log);
+                                const meta = getLogMeta(clean);
                                 return (
-                                    <div key={i} className={`flex items-start gap-2 rounded-lg px-2.5 py-1.5 text-xs leading-snug ${i === 0 ? 'bg-yellow-500/10 border border-yellow-500/20' : 'bg-white/[0.03] border border-white/[0.04]'}`}>
-                                        <span className={`w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${tone.dot}`}></span>
-                                        <span className={`${i === 0 ? 'font-bold text-white' : tone.text}`}>{removeLogEmojis(log)}</span>
+                                    <div key={i} className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs leading-snug border-l-2 ${meta.accent} ${i === 0 ? 'bg-yellow-500/12 border border-yellow-500/25' : 'bg-white/[0.03] border border-white/[0.05]'}`}>
+                                        <span className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 ${meta.badge}`}>
+                                            <LogCategoryIcon kind={meta.kind} />
+                                        </span>
+                                        <span className={`${i === 0 ? 'font-bold text-white' : meta.text}`}>{clean}</span>
                                     </div>
                                 );
                             })}
@@ -451,39 +561,42 @@ const ActionPanel = ({ me, history, lang, simulationSpeed, setSimulationSpeed, i
                 </div>
             )}
 
-            <div className="action-panel-container absolute z-[250] pointer-events-none transition-all duration-300 w-44 sm:w-72 flex flex-col gap-2"
+            <div className="action-panel-container absolute z-[250] pointer-events-none transition-all duration-300 w-52 sm:w-80 flex flex-col gap-2"
                  style={{ bottom: 'max(16px, env(safe-area-inset-bottom, 16px))', left: 'max(12px, env(safe-area-inset-left, 12px))' }}>
                 
-                {/* Desktop / Landscape Verlauf */}
-                <div className="portrait:hidden flex p-3 sm:p-4 rounded-2xl flex-col h-auto w-full backdrop-blur-md border border-yellow-500/20 bg-black/50 shadow-[0_14px_34px_rgba(0,0,0,0.55)] pointer-events-auto transition-all duration-300">
+                {/* Desktop / Landscape Aktionsleiste */}
+                <div className="portrait:hidden flex p-3 sm:p-3.5 rounded-2xl flex-col h-auto w-full backdrop-blur-md border border-yellow-500/25 bg-black/60 shadow-[0_14px_34px_rgba(0,0,0,0.6)] pointer-events-auto transition-all duration-300">
                     <div
-                        className={`flex justify-between items-center w-full cursor-pointer group ${!isCollapsed ? 'border-b border-white/10 pb-2 mb-2' : ''}`}
+                        className={`flex justify-between items-center w-full cursor-pointer group ${!isCollapsed ? 'border-b border-white/10 pb-2 mb-2.5' : ''}`}
                         onClick={() => setIsCollapsed(!isCollapsed)}
                     >
-                        <div className="flex items-center gap-2">
-                            <h3 className="font-black text-yellow-400 text-[10px] sm:text-xs tracking-[0.14em] uppercase select-none group-hover:text-yellow-300 transition-colors">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <h3 className="font-black text-yellow-400 text-[10px] sm:text-xs tracking-[0.16em] uppercase select-none group-hover:text-yellow-300 transition-colors">
                                 {window.TRANSLATIONS[lang].actions}
                             </h3>
-                            <span className="px-1.5 py-0.5 rounded-full bg-white/10 text-gray-300 text-[9px] font-bold tabular-nums leading-none">
-                                {history.length}
+                            <span className="px-1.5 py-0.5 rounded-md bg-yellow-500/12 border border-yellow-400/25 text-yellow-200 text-[9px] font-black uppercase tracking-wider tabular-nums leading-none">
+                                {roundLabel} {roundNumber}
                             </span>
                         </div>
-                        <svg className={`w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400 group-hover:text-white transition-transform duration-300 ${isCollapsed ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                        <svg className={`w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400 group-hover:text-white transition-transform duration-300 shrink-0 ${isCollapsed ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                         </svg>
                     </div>
                     {!isCollapsed && (
-                        <div className="flex flex-col gap-1.5 overflow-y-auto custom-scrollbar pr-1 max-h-28 sm:max-h-44 text-left">
+                        <div className="flex flex-col gap-1.5 overflow-y-auto custom-scrollbar pr-1 max-h-32 sm:max-h-48 text-left">
                             {entries.map((log, i) => {
-                                const tone = getLogTone(log);
+                                const clean = removeLogEmojis(log);
+                                const meta = getLogMeta(clean);
                                 return (
                                     <div
                                         key={`${history.length - i}-${i}`}
-                                        className={`flex items-start gap-2 rounded-lg px-2 py-1 text-[10px] sm:text-xs leading-snug ${i === 0 ? 'bg-yellow-500/10 border border-yellow-500/20 animate-log-in' : 'border border-transparent hover:bg-white/[0.04]'}`}
+                                        className={`flex items-center gap-2 rounded-xl px-2 py-1.5 text-[10px] sm:text-xs leading-snug border-l-2 ${meta.accent} ${i === 0 ? 'bg-yellow-500/12 border border-yellow-500/25 animate-log-in' : 'bg-white/[0.025] border border-transparent hover:bg-white/[0.05]'}`}
                                     >
-                                        <span className={`w-1.5 h-1.5 rounded-full mt-[5px] shrink-0 ${tone.dot}`}></span>
-                                        <span className={`${i === 0 ? 'font-bold text-white' : `${tone.text} opacity-85`}`}>
-                                            {removeLogEmojis(log)}
+                                        <span className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${meta.badge}`}>
+                                            <LogCategoryIcon kind={meta.kind} />
+                                        </span>
+                                        <span className={`${i === 0 ? 'font-bold text-white' : `${meta.text} opacity-85`}`}>
+                                            {clean}
                                         </span>
                                     </div>
                                 );

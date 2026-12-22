@@ -557,9 +557,12 @@ const AppContent = () => {
                         <button
                             type="button"
                             onClick={() => setIsBlitz(true)}
-                            className={`py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 ${isBlitz ? 'bg-gradient-to-b from-amber-400 to-orange-500 text-black shadow-sm' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
+                            className={`py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${isBlitz ? 'bg-gradient-to-b from-amber-400 to-orange-500 text-black shadow-sm' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
                         >
-                            <span>⚡ {lang === 'de' ? 'Blitz (15s)' : 'Blitz (15s)'}</span>
+                            <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
+                            </svg>
+                            <span>{lang === 'de' ? 'Blitz (15s)' : 'Blitz (15s)'}</span>
                         </button>
                     </div>
                 </div>
@@ -860,7 +863,10 @@ const AppContent = () => {
                                                 onClick={() => setIsBlitz(true)}
                                                 className={`py-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 ${isBlitz ? 'bg-gradient-to-b from-amber-400 to-orange-500 text-black shadow-md' : 'text-gray-300 hover:bg-white/10 hover:text-white'}`}
                                             >
-                                                <span>⚡ {lang === 'de' ? 'Blitz (15s)' : 'Blitz (15s)'}</span>
+                                                <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
+                                                </svg>
+                                                <span>{lang === 'de' ? 'Blitz (15s)' : 'Blitz (15s)'}</span>
                                             </button>
                                         </div>
                                     </div>
@@ -911,8 +917,15 @@ const AppContent = () => {
                                             {difficulty === 'easy' ? (lang === 'de' ? 'Leicht' : 'Easy') : difficulty === 'hard' ? (lang === 'de' ? 'Schwer' : 'Hard') : 'Normal'}
                                         </span>
                                         <span className="text-white/25">•</span>
-                                        <span className={`text-xs font-black uppercase tracking-wider ${isBlitz ? 'text-amber-400' : 'text-gray-200'}`}>
-                                            {isBlitz ? '⚡ Blitz 15s' : (lang === 'de' ? 'Klassik' : 'Classic')}
+                                        <span className={`text-xs font-black uppercase tracking-wider inline-flex items-center gap-1 ${isBlitz ? 'text-amber-400' : 'text-gray-200'}`}>
+                                            {isBlitz ? (
+                                                <>
+                                                    <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />
+                                                    </svg>
+                                                    <span>Blitz 15s</span>
+                                                </>
+                                            ) : (lang === 'de' ? 'Klassik' : 'Classic')}
                                         </span>
                                     </div>
 
@@ -1136,8 +1149,10 @@ const AppContent = () => {
                 <div className="modal-velvet p-5 sm:p-8 rounded-[1.75rem] max-w-md w-full text-center relative animate-pop max-h-[92dvh] flex flex-col overflow-hidden">
 
                     <div className="shrink-0">
-                        <div className="inline-flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-yellow-500/15 border border-yellow-400/40 mb-2.5 shadow-[0_0_26px_rgba(250,204,21,0.28)]">
-                            <span className="text-2xl sm:text-3xl leading-none">🏆</span>
+                        <div className="inline-flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-yellow-500/15 border border-yellow-400/40 mb-2.5 shadow-[0_0_26px_rgba(250,204,21,0.28)] text-yellow-300">
+                            <svg className="w-7 h-7 sm:w-8 sm:h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M8 21h8m-4-4v4m-5-9a5 5 0 0010 0V5H7v7zm10-5h2a2 2 0 012 2v1a3 3 0 01-3 3h-1M7 7H5a2 2 0 00-2 2v1a3 3 0 003 3h1" />
+                            </svg>
                         </div>
 
                         <h2 className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 to-yellow-500 mb-4 sm:mb-5 drop-shadow-md uppercase tracking-tight">
@@ -1178,7 +1193,7 @@ const AppContent = () => {
                                     <span className={`font-black flex items-center gap-2 ${rankClass}`}>
                                         {isShithead
                                             ? window.TRANSLATIONS[lang].shithead
-                                            : `${isFirst ? '🥇 ' : isSecond ? '🥈 ' : isThird ? '🥉 ' : ''}${p.finishedRank}${window.TRANSLATIONS[lang].place}`}
+                                            : `${p.finishedRank}${window.TRANSLATIONS[lang].place}`}
                                     </span>
                                     <span className="font-bold text-white flex items-center gap-1.5">
                                         {p.name}

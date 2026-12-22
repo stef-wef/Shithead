@@ -285,12 +285,12 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     const fallbackName = lang === 'en' ? 'A player' : 'Ein Spieler';
                     if (data.reason === 'timeout') {
                         next.history.unshift(lang === 'en'
-                            ? `💤 ${data.name || fallbackName} was removed for inactivity.`
-                            : `💤 ${data.name || fallbackName} wurde wegen Inaktivität entfernt.`);
+                            ? `${data.name || fallbackName} was removed for inactivity.`
+                            : `${data.name || fallbackName} wurde wegen Inaktivität entfernt.`);
                     } else {
                         next.history.unshift(lang === 'en'
-                            ? `🏃 ${data.name || fallbackName} left the game.`
-                            : `🏃 ${data.name || fallbackName} hat das Spiel verlassen.`);
+                            ? `${data.name || fallbackName} left the game.`
+                            : `${data.name || fallbackName} hat das Spiel verlassen.`);
                     }
 
                     const removedPlayer = prev.players[leftIndex];
@@ -784,7 +784,9 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     }
 
                     if (!isValidPlay || isBlocked) {
-                        nextState.history.unshift(`🙈 ${pName} ${window.TRANSLATIONS[lang].logTake}`);
+                        nextState.history.unshift(lang === 'de'
+                            ? `${pName} deckt falsch auf und nimmt den Stapel.`
+                            : `${pName} missed blind card and picks up.`);
                         const pileToTake = nextState.playPile.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
                         const resetCards = cardsToPlay.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
                         p.hand = [...pileToTake, ...resetCards];
@@ -809,7 +811,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 const isSpecialFinish = cardsToPlay.every(c => specialRanks.includes(c.rank)) || specialRanks.includes(rankToPlay);
 
                 if (totalLeft === 0 && isSpecialFinish && !specialBypass) {
-                    nextState.history.unshift(`❌ ${pName} ${lang === 'de' ? 'darf nicht mit einer Spezialkarte beenden!' : 'cannot finish with a special card!'}`);
+                    nextState.history.unshift(`${pName} ${lang === 'de' ? 'darf nicht mit einer Spezialkarte beenden!' : 'cannot finish with a special card!'}`);
                     const pileToTake = nextState.playPile.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
                     const resetCards = cardsToPlay.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
                     p.hand = [...pileToTake, ...resetCards];
@@ -827,7 +829,28 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 }
 
                 nextState.playPile = [...nextState.playPile, ...cardsToPlay];
-                nextState.history.unshift(`➡️ ${pName} ${window.TRANSLATIONS[lang].logPlays} ${cardsToPlay.length > 1 ? cardsToPlay.length + 'x ' : ''}${rankToPlay}.`);
+                const rankDisplayMap = lang === 'de'
+                    ? { 'J': 'Bube', 'Q': 'Dame', 'K': 'König', 'A': 'Ass' }
+                    : { 'J': 'Jack', 'Q': 'Queen', 'K': 'King', 'A': 'Ace' };
+                const rankDisplay = rankDisplayMap[rankToPlay] || rankToPlay;
+                const jokerCount = cardsToPlay.filter(c => c.rank === 'Joker').length;
+                const normalCount = cardsToPlay.length - jokerCount;
+                const under7Suffix = rankToPlay === '7' ? (lang === 'de' ? ' (≤ 7)' : ' (≤ 7)') : '';
+                let playLogText;
+                if (jokerCount > 0 && normalCount === 0) {
+                    playLogText = lang === 'de'
+                        ? `${pName} hat ${jokerCount > 1 ? jokerCount + 'x ' : ''}Joker als ${rankDisplay} gelegt${under7Suffix}.`
+                        : `${pName} played ${jokerCount > 1 ? jokerCount + 'x ' : ''}Joker as ${rankDisplay}${under7Suffix}.`;
+                } else if (jokerCount > 0 && normalCount > 0) {
+                    playLogText = lang === 'de'
+                        ? `${pName} hat ${normalCount}x ${rankDisplay} + ${jokerCount}x Joker gelegt${under7Suffix}.`
+                        : `${pName} played ${normalCount}x ${rankDisplay} + ${jokerCount}x Joker${under7Suffix}.`;
+                } else {
+                    playLogText = lang === 'de'
+                        ? `${pName} hat ${cardsToPlay.length > 1 ? cardsToPlay.length + 'x ' : ''}${rankDisplay} gelegt${under7Suffix}.`
+                        : `${pName} played ${cardsToPlay.length > 1 ? cardsToPlay.length + 'x ' : ''}${rankDisplay}${under7Suffix}.`;
+                }
+                nextState.history.unshift(playLogText);
 
                 while (p.hand.length < 4 && nextState.deck && nextState.deck.length > 0) {
                     p.hand.push(nextState.deck.pop());
@@ -836,7 +859,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 let justFinished = false;
                 if (totalLeft === 0) {
                     p.finishedRank = nextState.players.filter(pl => pl.finishedRank).length + 1;
-                    nextState.history.unshift(`🏆 ${pName} ${window.TRANSLATIONS[lang].logFinished} (${p.finishedRank}${window.TRANSLATIONS[lang].place})!`);
+                    nextState.history.unshift(`${pName} ${window.TRANSLATIONS[lang].logFinished} (${p.finishedRank}${window.TRANSLATIONS[lang].place})!`);
                     justFinished = true;
                     if (nextState.players.filter(pl => !pl.finishedRank).length <= 1) {
                         nextState.phase = 'finished';
@@ -855,7 +878,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 let isBurn = false;
 
                 if (rankToPlay === '10') {
-                    nextState.history.unshift(`🔥 ${pName} ${window.TRANSLATIONS[lang].logBurn}`);
+                    nextState.history.unshift(`${pName} ${window.TRANSLATIONS[lang].logBurn}`);
                     nextState.burningPile = [...nextState.playPile];
                     nextState.playPile = [];
                     skipCount = 0;
@@ -866,7 +889,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     window.ShitheadSFX.playCard();
                 }
                 if (rankToPlay === '8') {
-                    nextState.history.unshift(`⏭️ ${pName} ${window.TRANSLATIONS[lang].logSkip} ${cardsToPlay.length}x!`);
+                    nextState.history.unshift(`${pName} ${window.TRANSLATIONS[lang].logSkip} ${cardsToPlay.length}x!`);
                     let activeCount = nextState.players.filter(pl => !pl.finishedRank).length;
                     if (activeCount <= 2) {
                         skipCount = 2; 
@@ -917,7 +940,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 if (skipCount > 0) nextState.currentPlayerIndex = getNextPlayerIndex(nextState, skipCount);
                 else {
                     if (justFinished) nextState.currentPlayerIndex = getNextPlayerIndex(nextState, 1);
-                    else nextState.history.unshift(`🔥 ${pName} ${window.TRANSLATIONS[lang].logAgain}`);
+                    else nextState.history.unshift(`${pName} ${window.TRANSLATIONS[lang].logAgain}`);
                 }
                 nextState.turnCounter = (nextState.turnCounter || 0) + 1;
                 
@@ -1027,9 +1050,9 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                         const idx = p.faceUp.findIndex(fuc => fuc && fuc.id === c.id);
                         if (idx !== -1) p.faceUp[idx] = null;
                     });
-                    nextState.history.unshift(`🤦‍♂️ ${pName} ${window.TRANSLATIONS[lang].logTakeFaceUp}`);
+                    nextState.history.unshift(`${pName} ${window.TRANSLATIONS[lang].logTakeFaceUp}`);
                 } else {
-                    nextState.history.unshift(`🤦‍♂️ ${pName} ${window.TRANSLATIONS[lang].logTake}`);
+                    nextState.history.unshift(`${pName} ${window.TRANSLATIONS[lang].logTake}`);
                 }
 
                 p.hand = [...p.hand, ...pileToTake, ...faceUpToTake];
@@ -1259,7 +1282,16 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
             <TopOverlays jokerPopup={jokerPopup} lang={lang} />
             
-            <ActionPanel isMyTurn={isMyTurn} me={me} history={gameState.history} lang={lang} simulationSpeed={simulationSpeed} setSimulationSpeed={setSimulationSpeed} isOnline={gameState.isOnline} />
+            <ActionPanel
+                isMyTurn={isMyTurn}
+                me={me}
+                history={gameState.history}
+                lang={lang}
+                simulationSpeed={simulationSpeed}
+                setSimulationSpeed={setSimulationSpeed}
+                isOnline={gameState.isOnline}
+                roundNumber={Math.floor((gameState.turnCounter || 0) / Math.max(1, gameState.players.length)) + 1}
+            />
             
             <RulesButton setShowSettings={setShowSettingsModal} lang={lang} />
             
