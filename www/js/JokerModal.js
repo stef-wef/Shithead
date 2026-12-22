@@ -2,12 +2,15 @@
  * SHITHEAD GAME - JOKER MODAL
  */
 
-const JokerModal = ({ onSelect, onCancel, effectiveTop, forcedUnder7, lang }) => {
+const JokerModal = ({ onSelect, onCancel, effectiveTop, forcedUnder7, lang, allowCancel = true }) => {
     // Die 10 ist laut deinen Regeln beim Joker blockiert, daher nicht in der Liste
     const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', 'J', 'Q', 'K', 'A'];
     
     const title = lang === 'de' ? 'JOKER WERT WÄHLEN' : 'CHOOSE JOKER VALUE';
     const closeText = lang === 'de' ? 'SCHLIESSEN' : 'CLOSE';
+    const forcedHint = lang === 'de'
+        ? 'Verdeckter Joker aufgedeckt — wähle einen Wert!'
+        : 'Face-down Joker revealed — choose a value!';
 
     // Fallback-Werte, absolut sicher als Zahlen (Integer) konvertiert
     const getRankValue = (r) => {
@@ -19,19 +22,28 @@ const JokerModal = ({ onSelect, onCancel, effectiveTop, forcedUnder7, lang }) =>
     };
 
     React.useEffect(() => {
+        if (!allowCancel) return;
         const onKey = (e) => { if (e.key === 'Escape' && onCancel) onCancel(); };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [onCancel]);
+    }, [onCancel, allowCancel]);
 
     return (
-        <div className="fixed inset-0 flex items-center justify-center z-[9999] p-3 sm:p-4 modal-backdrop-blur pointer-events-auto" onClick={onCancel}>
+        <div
+            className="fixed inset-0 flex items-center justify-center z-[9999] p-3 sm:p-4 modal-backdrop-blur pointer-events-auto"
+            onClick={() => { if (allowCancel && onCancel) onCancel(); }}
+        >
             <div className="modal-velvet rounded-[1.5rem] p-4 sm:p-6 max-w-sm w-full max-h-[92dvh] overflow-y-auto custom-scrollbar animate-pop flex flex-col" onClick={e => e.stopPropagation()}>
-                <h2 className="text-lg sm:text-2xl font-black text-yellow-400 mb-4 sm:mb-5 text-center uppercase tracking-widest drop-shadow-md shrink-0">
+                <h2 className="text-lg sm:text-2xl font-black text-yellow-400 mb-2 text-center uppercase tracking-widest drop-shadow-md shrink-0">
                     {title}
                 </h2>
+                {!allowCancel && (
+                    <p className="text-yellow-200/80 text-xs text-center mb-3 font-semibold">
+                        {forcedHint}
+                    </p>
+                )}
                 
-                <div className="grid grid-cols-4 gap-2 sm:gap-3 mb-4 sm:mb-6">
+                <div className={`grid grid-cols-4 gap-2 sm:gap-3 ${allowCancel ? 'mb-4 sm:mb-6' : 'mt-2 mb-1'}`}>
                     {ranks.map(val => {
                         let isValid = true;
                         const myValue = getRankValue(val);
@@ -85,12 +97,14 @@ const JokerModal = ({ onSelect, onCancel, effectiveTop, forcedUnder7, lang }) =>
                     })}
                 </div>
 
-                <button 
-                    onClick={onCancel} 
-                    className="w-full py-2.5 sm:py-3 bg-red-900/40 text-red-400 font-black rounded-xl hover:bg-red-900/60 hover:text-red-300 transition-all border border-red-900 hover:border-red-500 uppercase tracking-widest text-xs sm:text-sm shrink-0"
-                >
-                    {closeText}
-                </button>
+                {allowCancel && (
+                    <button 
+                        onClick={onCancel} 
+                        className="w-full py-2.5 sm:py-3 bg-red-900/40 text-red-400 font-black rounded-xl hover:bg-red-900/60 hover:text-red-300 transition-all border border-red-900 hover:border-red-500 uppercase tracking-widest text-xs sm:text-sm shrink-0"
+                    >
+                        {closeText}
+                    </button>
+                )}
             </div>
         </div>
     );

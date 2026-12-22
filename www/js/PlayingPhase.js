@@ -79,6 +79,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
     const [showRulesModal, setShowRulesModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
     const [showFaceUpPickupModal, setShowFaceUpPickupModal] = useState(false);
+    const [pickupSelection, setPickupSelection] = useState([]);
     const [invalidCards, setInvalidCards] = useState([]);
 
     const defaultTurnTime = gameState.isBlitz ? 15 : 60;
@@ -142,6 +143,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         timeoutFiredKeyRef.current = null;
         setTurnTimeLeft(gameState.isBlitz ? 15 : 60);
         setShowFaceUpPickupModal(false);
+        setPickupSelection([]);
         clearProcessingLock();
         if (isMyTurn && gameState.phase === 'playing' && window.ShitheadSFX) {
             window.ShitheadSFX.yourTurn();
@@ -351,10 +353,23 @@ const PlayingPhase = ({ gameState, setGameState }) => {
     const ANIMATION_DURATION = simulationSpeed === 'skip' ? 0 : getBaseAnimDuration() / speedMultiplier;
     const BOT_DELAY = simulationSpeed === 'skip' ? 0 : (getBaseAnimDuration() * 3) / speedMultiplier;
 
+    const SPECIAL_FINISH_RANKS = ['2', '5', '7', '8', '10', 'Joker'];
+
+    const totalMyCards = me
+        ? (me.hand?.length || 0) + (me.faceUp || []).filter(c => c !== null).length + (me.faceDown || []).filter(c => c !== null).length
+        : 0;
+
     const validMovesAvailable = useMemo(() => {
         if (!me) return false;
-        if (gameState.playPile.length === 0) return true; 
         let activeCards = me.hand.length > 0 ? me.hand : (me.faceUp.filter(c => c !== null).length > 0 ? me.faceUp.filter(c => c !== null) : null);
+
+        // Softlock-Schutz: Wenn die allerletzte offene/Hand-Karte eine Spezialkarte ist (Deck leer, Stapel > 0),
+        // darf man damit nicht beenden -> Stapel muss aufgenommen werden können!
+        if (activeCards && activeCards.length === 1 && totalMyCards === 1 && (gameState.deck?.length || 0) === 0 && SPECIAL_FINISH_RANKS.includes(activeCards[0].rank)) {
+            return gameState.playPile.length === 0;
+        }
+
+        if (gameState.playPile.length === 0) return true; 
         if (!activeCards) return me.faceDown.some(c => c !== null); 
         
         const rankCounts = {};
@@ -370,7 +385,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
              if (localCanPlayCard(card, effectiveTop, gameState.forcedUnder7, potentialPlayCount >= 4 ? 4 : 1) && !isBlockedBy7(card.rank, gameState.forcedUnder7)) return true;
         }
         return false;
-    }, [me?.hand, me?.faceUp, me?.faceDown, gameState.playPile, effectiveTop, gameState.forcedUnder7]);
+    }, [me?.hand, me?.faceUp, me?.faceDown, totalMyCards, gameState.deck?.length, gameState.playPile, effectiveTop, gameState.forcedUnder7]);
 
     let isSelectedValid = false;
     if (selectedCards.length > 0) {
@@ -384,6 +399,16 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             if (!targetRank) targetRank = 'Joker';
             const testCard = selectedCards[0].rank === 'Joker' ? { ...selectedCards[0], jokerValue: targetRank } : selectedCards[0];
             isSelectedValid = localCanPlayCard(testCard, effectiveTop, gameState.forcedUnder7, selectedCards.length) && !isBlockedBy7(targetRank, gameState.forcedUnder7);
+        }
+
+        // Wenn diese Auswahl das Spiel mit einer Spezialkarte beenden würde (Deck leer & Stapel liegt), sperren damit der Spieler den Stapel aufnimmt
+        const wouldFinishOnSpecial =
+            (gameState.deck?.length || 0) === 0 &&
+            selectedCards.length >= totalMyCards &&
+            gameState.playPile.length > 0 &&
+            (selectedCards.every(c => SPECIAL_FINISH_RANKS.includes(c.rank)) || (targetRank && SPECIAL_FINISH_RANKS.includes(targetRank)));
+        if (wouldFinishOnSpecial) {
+            isSelectedValid = false;
         }
     }
 
@@ -440,6 +465,12 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 const pick = availableDown[Math.floor(Math.random() * availableDown.length)];
                 executePlay(bot.id, [pick.card], 'faceDown', pick.index);
             }
+            return;
+        }
+
+        // Wenn Bot nur noch 1 Spezialkarte übrig hat (Deck leer & Stapel liegt), nimmt er den Stapel sauber auf
+        if (totalCardsLeft === 1 && (gameState.deck?.length || 0) === 0 && specialRanks.includes(activeCards[0].rank) && gameState.playPile.length > 0) {
+            executeTakePile(bot.id);
             return;
         }
 
@@ -775,8 +806,9 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 const totalLeft = p.hand.length + p.faceUp.filter(c=>c).length + p.faceDown.filter(c=>c).length;
                 const specialRanks = ['2', '5', '7', '8', '10', 'Joker'];
                 const specialBypass = (source === 'faceDown' && rankToPlay === '10' && totalLeft === 0 && !nextState.forcedUnder7);
+                const isSpecialFinish = cardsToPlay.every(c => specialRanks.includes(c.rank)) || specialRanks.includes(rankToPlay);
 
-                if (totalLeft === 0 && specialRanks.includes(cardsToPlay[0].rank) && !specialBypass) {
+                if (totalLeft === 0 && isSpecialFinish && !specialBypass) {
                     nextState.history.unshift(`❌ ${pName} ${lang === 'de' ? 'darf nicht mit einer Spezialkarte beenden!' : 'cannot finish with a special card!'}`);
                     const pileToTake = nextState.playPile.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
                     const resetCards = cardsToPlay.map(c => c.rank === 'Joker' ? { ...c, jokerValue: null } : c);
@@ -1284,40 +1316,101 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
             <AnimationsLayer animatingCards={animatingCards} animatingDraws={animatingDraws} burningPile={gameState.burningPile} ANIMATION_DURATION={ANIMATION_DURATION} />
 
-            {showFaceUpPickupModal && !hostLeft && (
-                <div className="fixed inset-0 z-[9999] modal-backdrop-blur flex items-center justify-center p-3 sm:p-4 pointer-events-auto" onClick={() => setShowFaceUpPickupModal(false)}>
-                    <div className="modal-velvet rounded-[1.5rem] sm:rounded-[1.75rem] p-5 sm:p-7 max-w-md w-full max-h-[92dvh] overflow-y-auto custom-scrollbar text-center animate-pop" onClick={e => e.stopPropagation()}>
-                        <h2 className="text-xl sm:text-2xl font-black text-yellow-400 uppercase tracking-wider mb-2">
-                            {lang === 'de' ? 'Karte mitnehmen' : 'Pick a Table Card'}
-                        </h2>
-                        <p className="text-gray-300/80 text-xs sm:text-sm mb-5">
-                            {lang === 'de'
-                                ? 'Du musst den Stapel aufnehmen. Wähle eine deiner offenen Karten, die du mit auf die Hand nimmst:'
-                                : 'You have to pick up the pile. Choose which face-up card to take into your hand:'}
-                        </p>
-                        <div className="flex items-center justify-center gap-3 sm:gap-4 mb-6">
-                            {(me?.faceUp || []).filter(c => c !== null).map(card => (
-                                <div key={card.id} className="cursor-pointer transition-transform hover:-translate-y-2 hover:scale-105 active:scale-95">
-                                    <window.Card
-                                        card={card}
-                                        onClick={() => executeTakePile('player', [card])}
-                                        className="border-amber-400/70 shadow-[0_0_20px_rgba(245,158,11,0.35)]"
-                                    />
-                                </div>
-                            ))}
+            {showFaceUpPickupModal && !hostLeft && (() => {
+                const faceUpCards = (me?.faceUp || []).filter(c => c !== null);
+                const togglePickupCard = (card) => {
+                    setPickupSelection(prev => {
+                        if (prev.some(c => c.id === card.id)) {
+                            return prev.filter(c => c.id !== card.id);
+                        }
+                        if (prev.length > 0 && prev[0].rank !== card.rank) {
+                            return [card];
+                        }
+                        return [...prev, card];
+                    });
+                };
+                const hasDuplicates = faceUpCards.some((c, idx) => faceUpCards.findIndex(x => x.rank === c.rank) !== idx);
+                const closePickup = () => { setShowFaceUpPickupModal(false); setPickupSelection([]); };
+                const selRankLabel = pickupSelection.length > 0
+                    ? (pickupSelection[0].rank === 'Joker' ? 'Joker' : pickupSelection[0].rank)
+                    : '';
+
+                return (
+                    <div className="fixed inset-0 z-[9999] modal-backdrop-blur flex items-center justify-center p-3 sm:p-4 pointer-events-auto" onClick={closePickup}>
+                        <div className="modal-velvet rounded-[1.5rem] sm:rounded-[1.75rem] p-5 sm:p-7 max-w-md w-full max-h-[92dvh] overflow-y-auto custom-scrollbar text-center animate-pop" onClick={e => e.stopPropagation()}>
+                            <h2 className="text-xl sm:text-2xl font-black text-yellow-400 uppercase tracking-wider mb-1.5">
+                                {lang === 'de' ? 'Karte(n) mitnehmen' : 'Pick Table Card(s)'}
+                            </h2>
+                            <p className="text-gray-300/80 text-xs sm:text-sm mb-4">
+                                {hasDuplicates
+                                    ? (lang === 'de'
+                                        ? 'Wähle eine offene Karte — oder mehrere Karten mit gleichem Wert — die du mit dem Stapel aufnimmst:'
+                                        : 'Choose a face-up card — or multiple cards of the same rank — to pick up with the pile:')
+                                    : (lang === 'de'
+                                        ? 'Du musst den Stapel aufnehmen. Wähle eine deiner offenen Karten:'
+                                        : 'You have to pick up the pile. Choose one of your face-up cards:')}
+                            </p>
+                            <div className="flex items-center justify-center gap-3 sm:gap-4 mb-5 pt-3">
+                                {faceUpCards.map(card => {
+                                    const isPicked = pickupSelection.some(c => c.id === card.id);
+                                    return (
+                                        <div
+                                            key={card.id}
+                                            className={`relative cursor-pointer transition-all duration-200 ${isPicked ? '-translate-y-3 scale-105' : 'hover:-translate-y-1.5 hover:scale-103 opacity-85 hover:opacity-100'}`}
+                                            onClick={() => togglePickupCard(card)}
+                                        >
+                                            {isPicked && (
+                                                <div className="absolute -top-5 left-1/2 -translate-x-1/2 text-yellow-400 text-xs sm:text-sm animate-bounce drop-shadow-md">
+                                                    ▼
+                                                </div>
+                                            )}
+                                            <window.Card
+                                                card={card}
+                                                selected={isPicked}
+                                                className={isPicked ? 'border-yellow-400 shadow-[0_0_24px_rgba(250,204,21,0.55)]' : 'border-amber-400/50 shadow-[0_0_16px_rgba(245,158,11,0.25)]'}
+                                            />
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            <div className="flex flex-col gap-2">
+                                <button
+                                    onClick={() => {
+                                        if (pickupSelection.length === 0) return;
+                                        const chosen = [...pickupSelection];
+                                        setPickupSelection([]);
+                                        executeTakePile('player', chosen);
+                                    }}
+                                    disabled={pickupSelection.length === 0}
+                                    className={`w-full py-3 rounded-xl font-black uppercase tracking-wider text-xs sm:text-sm transition-all ${pickupSelection.length > 0 ? 'btn-gold' : 'bg-white/5 text-gray-500 border border-white/10 cursor-not-allowed'}`}
+                                >
+                                    {pickupSelection.length > 0
+                                        ? (lang === 'de'
+                                            ? `Mit Stapel aufnehmen (${pickupSelection.length}× ${selRankLabel})`
+                                            : `Take with Pile (${pickupSelection.length}× ${selRankLabel})`)
+                                        : (lang === 'de' ? 'Karte(n) auswählen' : 'Select card(s)')}
+                                </button>
+                                <button
+                                    onClick={closePickup}
+                                    className="btn-back-elegant w-full justify-center py-2 text-xs"
+                                >
+                                    {window.TRANSLATIONS[lang].cancel}
+                                </button>
+                            </div>
                         </div>
-                        <button
-                            onClick={() => setShowFaceUpPickupModal(false)}
-                            className="btn-back-elegant w-full justify-center py-2.5 text-xs"
-                        >
-                            {window.TRANSLATIONS[lang].cancel}
-                        </button>
                     </div>
-                </div>
-            )}
+                );
+            })()}
 
             {showJokerModal && !hostLeft && (
-                <JokerModal onSelect={confirmJokerPlay} onCancel={() => { setShowJokerModal(false); setSelectedCards([]); setPendingPlay(null); }} effectiveTop={effectiveTop} forcedUnder7={gameState.forcedUnder7} lang={lang} />
+                <JokerModal
+                    onSelect={confirmJokerPlay}
+                    onCancel={() => { setShowJokerModal(false); setSelectedCards([]); setPendingPlay(null); }}
+                    effectiveTop={effectiveTop}
+                    forcedUnder7={gameState.forcedUnder7}
+                    lang={lang}
+                    allowCancel={!(Array.isArray(pendingPlay) && pendingPlay[0]?.source === 'faceDown')}
+                />
             )}
         </div>
     );
