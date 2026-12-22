@@ -462,7 +462,7 @@ const TopOverlays = ({ tableBanner }) => {
     const isRedSuit = cardSuit === '♥' || cardSuit === '♦';
 
     return (
-        <div className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-[500] pointer-events-none px-3 w-full max-w-md flex justify-center">
+        <div className="fixed top-[33%] sm:top-[35%] left-1/2 -translate-x-1/2 z-[500] pointer-events-none px-3 w-full max-w-md flex justify-center">
             <div className={`animate-pop flex items-center gap-3 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl border backdrop-blur-xl shadow-[0_14px_40px_rgba(0,0,0,0.6)] ${
                 isBurn
                     ? 'bg-gradient-to-r from-[#2c1208]/95 via-[#3d1607]/95 to-[#2c1208]/95 border-orange-400/65 shadow-[0_0_30px_rgba(249,115,22,0.35)]'

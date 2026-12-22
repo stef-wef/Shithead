@@ -77,6 +77,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
     const [activeTableBanner, setActiveTableBanner] = useState(null);
     const lastBannerIdRef = useRef(null);
+    const bannerTimerRef = useRef(null);
     const [showRulesModal, setShowRulesModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
     const [showFaceUpPickupModal, setShowFaceUpPickupModal] = useState(false);
@@ -441,13 +442,20 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         if (b && b.id && b.id !== lastBannerIdRef.current) {
             lastBannerIdRef.current = b.id;
             setActiveTableBanner(b);
-            const dur = b.kind === 'blind_fail' ? 3200 : 2500;
-            const timer = setTimeout(() => {
+            if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+            const dur = b.kind === 'blind_fail' ? 3000 : 2400;
+            bannerTimerRef.current = setTimeout(() => {
                 setActiveTableBanner(curr => (curr && curr.id === b.id ? null : curr));
+                bannerTimerRef.current = null;
             }, dur);
-            return () => clearTimeout(timer);
         }
     }, [gameState.tableBanner?.id]);
+
+    useEffect(() => {
+        return () => {
+            if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+        };
+    }, []);
 
     useEffect(() => {
         if (animatingCards.length > 0) {
