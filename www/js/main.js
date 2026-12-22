@@ -74,7 +74,7 @@ const AppContent = () => {
 
     const lang = gameState.language || 'de';
     const normalizedName = playerName.trim().toLowerCase();
-    const isVIP = normalizedName === 'stef' || normalizedName === 'steffi';
+    const isVIP = normalizedName === 'stef';
 
     React.useEffect(() => {
         if (!isVIP && isTestMode) {
@@ -564,7 +564,7 @@ const AppContent = () => {
                     </div>
                 </div>
 
-                {/* Entwicklermodus (nur für Stef & Steffi) */}
+                {/* Entwicklermodus (nur für Stef) */}
                 {isVIP && (
                     <button
                         type="button"
@@ -887,7 +887,7 @@ const AppContent = () => {
                                         </div>
                                     </div>
 
-                                    {/* Entwicklermodus (nur für Stef & Steffi) */}
+                                    {/* Entwicklermodus (nur für Stef) */}
                                     {isVIP && (
                                         <button
                                             type="button"
