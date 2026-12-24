@@ -278,6 +278,55 @@ const getClientId = () => {
   }
 };
 
+// Drehung einer Karte auf dem Ablagestapel (auch Ziel-Drehung der Wurf-Animation)
+const getPileRotation = (index) => (index * 17) % 24 - 12;
+
+/**
+ * Taktik-Zuschlag für Bots auf "Schwer": stört Gegner kurz vor dem Ziel, vollendet Vierlinge
+ * auf dem Stapel und behält für das Ende eine normale Karte (Spezialkarten dürfen nicht beenden).
+ */
+const getTacticalBonus = ({ rank, group, activeCards, state, botId }) => {
+  let bonus = 0;
+  const count = (p) => p.hand.length + p.faceUp.filter(Boolean).length + p.faceDown.filter(Boolean).length;
+  const n = state.players.length;
+  const start = state.players.findIndex(p => p.id === botId);
+  let next = null;
+  for (let s = 1; s < n && !next; s++) {
+    const p = state.players[(start + s) % n];
+    if (!p.finishedRank) next = p;
+  }
+
+  // Vierling zusammen mit den obersten Stapelkarten -> Burn und nochmal dran (5er sind unsichtbar)
+  let onPile = 0;
+  for (let i = state.playPile.length - 1; i >= 0; i--) {
+    const c = state.playPile[i];
+    const r = c.rank === 'Joker' ? c.jokerValue : c.rank;
+    if (r === rank) onPile++;
+    else if (r !== '5' || rank === '5') break;
+  }
+  if (onPile > 0 && onPile + group.length >= 4) bonus += 70;
+
+  // Nächster Gegner fast fertig -> aussetzen lassen, runterzwingen oder hoch legen
+  if (next && count(next) <= 4) {
+    if (rank === '8') bonus += 65;
+    else if (rank === '7') bonus += 35;
+    else bonus += RANK_VALUES[rank];
+  }
+
+  // Endspiel: Spezialkarten loswerden, solange noch normale Karten übrig sind
+  if ((state.deck?.length || 0) === 0) {
+    const rest = activeCards.filter(c => !group.some(g => g.id === c.id));
+    if (rest.length > 0 && rest.every(c => SPECIAL_CARDS.includes(c.rank))) bonus -= 40;
+    if (SPECIAL_CARDS.includes(rank) && rest.some(c => !SPECIAL_CARDS.includes(c.rank))) bonus += 25;
+  }
+
+  // Großen Stapel lieber verbrennen als ihn später aufnehmen zu müssen
+  if (rank === '10' && state.playPile.length >= 8) bonus += 35;
+  return bonus;
+};
+
+window.getPileRotation = getPileRotation;
+window.getTacticalBonus = getTacticalBonus;
 window.SUITS = SUITS;
 window.RANKS = RANKS;
 window.RANK_VALUES = RANK_VALUES;
@@ -738,4 +787,31 @@ window.ShitheadSFX = (() => {
       });
     }
   };
+})();
+
+// Skaliert den Spieltisch im Querformat passend zur Fensterhöhe (siehe style.css, --table-fit)
+(function() {
+  // Unskalierte Höhen je Tailwind-Breakpoint: eigener Bereich, oberer Gegner, Stapel inkl. Beschriftung
+  const SIZES = [
+    { minWidth: 1536, player: 393, bot: 325, pile: 254 },
+    { minWidth: 1280, player: 359, bot: 285, pile: 231 },
+    { minWidth: 1024, player: 333, bot: 235, pile: 213 },
+    { minWidth: 0, player: 298, bot: 180, pile: 189 }
+  ];
+  const BOTTOM_MARGIN = 12;
+
+  const updateTableFit = () => {
+    const h = window.innerHeight;
+    const size = SIZES.find(s => window.innerWidth >= s.minWidth);
+    const top = h * 0.04;
+    const fit = Math.max(0.4, Math.min(1, (h - top - BOTTOM_MARGIN) / (size.player + size.bot + size.pile)));
+    const gapTop = top + size.bot * fit;
+    const gapBottom = h - BOTTOM_MARGIN - size.player * fit;
+    const root = document.documentElement.style;
+    root.setProperty('--table-fit', fit.toFixed(3));
+    root.setProperty('--table-center-y', `${Math.round((gapTop + gapBottom) / 2 - 8 * fit)}px`);
+  };
+
+  window.addEventListener('resize', updateTableFit);
+  updateTableFit();
 })();

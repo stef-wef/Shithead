@@ -494,6 +494,7 @@ io.on('connection', (socket) => {
 
     if (room.players.length === 0) {
       rooms.delete(code);
+      broadcastRoomList();
     } else {
       emitRoomStateToLobby(code, room);
       io.to(code).emit('player_left_game', {

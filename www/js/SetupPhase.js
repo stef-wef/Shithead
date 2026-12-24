@@ -1,11 +1,12 @@
 /**
  * SHITHEAD GAME - SETUP PHASE
  */
-const { useState, useEffect, useMemo, Card, RulesButton, RulesModalBox, SettingsModalBox, JokerFaceSVG } = window;
+const { useState, useEffect, useMemo, useRef, Card, RulesButton, RulesModalBox, SettingsModalBox, JokerFaceSVG } = window;
 
 const SetupPhase = ({ gameState, setGameState }) => {
     const [selectedCards, setSelectedCards] = useState([]);
     const [hostLeft, setHostLeft] = useState(false);
+    const sentSetupRef = useRef(null);
     const [setupProgress, setSetupProgress] = useState(null); // { readyCount, totalCount }
 
     const [showRulesModal, setShowRulesModal] = useState(false);
@@ -66,11 +67,21 @@ const SetupPhase = ({ gameState, setGameState }) => {
                 });
             };
 
+            // Ging die Kartenwahl bei einem Verbindungsabbruch verloren, nach dem Rejoin erneut senden
+            const onRejoined = (data) => {
+                const mine = (data.players || []).find(p => p.id === data.newSocketId);
+                if (data.roomPhase === 'setup' && sentSetupRef.current && mine && !mine.isSetupReady) {
+                    window.gameSocket.emit("setup_ready", sentSetupRef.current);
+                }
+            };
+
+            window.gameSocket.on("rejoin_success", onRejoined);
             window.gameSocket.on("all_setup_ready", onAllSetupReady);
             window.gameSocket.on("setup_progress", onSetupProgress);
             window.gameSocket.on("player_left_game", onPlayerLeftSetup);
 
             return () => {
+                window.gameSocket.off("rejoin_success", onRejoined);
                 window.gameSocket.off("all_setup_ready", onAllSetupReady);
                 window.gameSocket.off("setup_progress", onSetupProgress);
                 window.gameSocket.off("player_left_game", onPlayerLeftSetup);
@@ -111,7 +122,8 @@ const SetupPhase = ({ gameState, setGameState }) => {
         if (selectedCards.length !== 3) return;
         if (gameState.isOnline && window.gameSocket) {
             const remainingHand = me.hand.filter(c => !selectedCards.find(sc => sc.id === c.id));
-            window.gameSocket.emit("setup_ready", { roomCode: gameState.roomCode, faceUpCards: selectedCards, handCards: remainingHand });
+            sentSetupRef.current = { roomCode: gameState.roomCode, faceUpCards: selectedCards, handCards: remainingHand };
+            window.gameSocket.emit("setup_ready", sentSetupRef.current);
             setGameState(prev => ({ ...prev, isWaitingForOthers: true }));
         } else {
             setGameState(prev => {

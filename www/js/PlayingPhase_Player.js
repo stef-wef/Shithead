@@ -3,7 +3,7 @@
  */
 const { Card, getEffectiveTopCard } = window; 
 
-const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggleCardSelection, handleDoubleClick, sortedHand, invalidCards, playPile, forcedUnder7, localCanPlayCard, validMovesAvailable }) => {
+const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggleCardSelection, handleDoubleClick, sortedHand, invalidCards, playPile, forcedUnder7, localCanPlayCard, validMovesAvailable, flyingIds, arrivals }) => {
     const isFaceDownActive = !hasHand && !hasFaceUp && isMyTurn;
     const isFaceUpActive = !hasHand && isMyTurn;
     const isHandActive = hasHand && isMyTurn;
@@ -37,7 +37,7 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                     <div key={`td-${i}`} className={`relative w-[4.5rem] h-[6.5rem] sm:w-[5.5rem] sm:h-[8rem] md:w-[5.8rem] md:h-[8.4rem] lg:w-[6.2rem] lg:h-[8.9rem] xl:w-[6.8rem] xl:h-[9.8rem] 2xl:w-[7.5rem] 2xl:h-[10.8rem] shrink-0 ${isInvalid ? 'animate-shake' : ''}`}>
                         
                         {card && (
-                            <div className={`absolute top-0 left-0 w-full h-full z-20 transition-all duration-300 ease-out origin-bottom ${isFaceDownActive && !selectedCards.some(c => c.id === card.id) ? 'hover:-translate-y-4 sm:hover:-translate-y-8 hover:scale-105 hover:z-50 cursor-pointer drop-shadow-[0_0_20px_rgba(250,204,21,0.8)]' : ''}`}>
+                            <div data-cid={card.id} className={`${flyingIds.has(card.id) ? 'invisible' : ''} absolute top-0 left-0 w-full h-full z-20 transition-all duration-300 ease-out origin-bottom ${isFaceDownActive && !selectedCards.some(c => c.id === card.id) ? 'hover:-translate-y-4 sm:hover:-translate-y-8 hover:scale-105 hover:z-50 cursor-pointer drop-shadow-[0_0_20px_rgba(250,204,21,0.8)]' : ''}`}>
                                 <Card 
                                     card={card} hidden={true} 
                                     onClick={() => isFaceDownActive && toggleCardSelection(card, 'faceDown')}
@@ -48,7 +48,7 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                         )}
 
                         {me.faceUp[i] && (
-                            <div className={`absolute top-1 left-1 w-full h-full z-30 transition-all duration-300 ease-out origin-bottom ${isFaceUpSelected ? '-translate-y-5 sm:-translate-y-10 scale-105' : (isFaceUpActive ? 'hover:-translate-y-3 sm:hover:-translate-y-6 hover:scale-105 hover:z-50 cursor-pointer' : '')}`}>
+                            <div data-cid={me.faceUp[i].id} className={`${flyingIds.has(me.faceUp[i].id) ? 'invisible' : ''} absolute top-1 left-1 w-full h-full z-30 transition-all duration-300 ease-out origin-bottom ${isFaceUpSelected ? '-translate-y-5 sm:-translate-y-10 scale-105' : (isFaceUpActive ? 'hover:-translate-y-3 sm:hover:-translate-y-6 hover:scale-105 hover:z-50 cursor-pointer' : '')}`}>
                                 <Card 
                                     card={me.faceUp[i]} 
                                     onClick={() => isFaceUpActive && toggleCardSelection(me.faceUp[i], 'faceUp')}
@@ -69,7 +69,7 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
             </div>
 
             {/* Genügend vertikaler Platz im Scroll-Container (pt-16 pb-3 -mt-14), damit angehobene Karten am Handy nie oben abgeschnitten werden */}
-            <div className="relative w-full overflow-x-auto no-scrollbar pt-16 pb-3 -mt-14 pointer-events-auto z-[200]" style={{ WebkitOverflowScrolling: 'touch' }}>
+            <div id="player-hand-player" className="relative w-full overflow-x-auto no-scrollbar pt-16 pb-3 -mt-14 pointer-events-auto z-[200]" style={{ WebkitOverflowScrolling: 'touch' }}>
                 {sortedHand.length === 0 ? (
                     <div className="text-gray-400 italic text-sm sm:text-xl font-bold py-2 mb-2 w-full text-center"></div>
                 ) : (
@@ -103,9 +103,9 @@ const PlayerHandArea = ({ me, isMyTurn, hasHand, hasFaceUp, selectedCards, toggl
                             const fanY = Math.abs(fanAngle) * 0.75;
 
                             return (
-                                <div key={card.id} 
-                                    className={`relative transition-all duration-300 ease-out group ${mlClass} shrink-0 ${isInvalid ? 'animate-shake' : ''}`} 
-                                    style={{ zIndex: isSelected ? 150 : i }}>
+                                <div key={card.id} data-cid={card.id}
+                                    className={`${flyingIds.has(card.id) ? 'invisible' : ''} ${arrivals.has(card.id) ? 'animate-card-arrive' : ''} relative transition-all duration-300 ease-out group ${mlClass} shrink-0 ${isInvalid ? 'animate-shake' : ''}`} 
+                                    style={{ zIndex: isSelected ? 150 : i, animationDelay: `${arrivals.get(card.id) || 0}ms` }}>
 
                                     <div className={`transition-all duration-300 ease-out origin-bottom mobile-fan cursor-pointer
                                         ${isSelected ? 'mobile-fan-selected' : (isMyTurn ? 'hover:-translate-y-4 sm:hover:-translate-y-8 hover:scale-105' : '')}

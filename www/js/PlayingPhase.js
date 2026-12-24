@@ -31,6 +31,9 @@ const PlayingPhase = ({ gameState, setGameState }) => {
     const isProcessing = useRef(false);
     const processingTimeoutRef = useRef(null);
     const lastEmittedTurnRef = useRef(-1);
+    const lastEmittedBurnRef = useRef(null);
+    const gameStateRef = useRef(gameState);
+    gameStateRef.current = gameState;
 
     const clearProcessingLock = () => {
         if (processingTimeoutRef.current) {
@@ -51,16 +54,22 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         }, 2500);
     };
 
-    const emitOnlineStateOnce = (nextState, actionPayload = null) => {
+    const emitOnlineStateOnce = (nextState) => {
         if (!nextState.isOnline || !window.gameSocket) return;
         const turnKey = `${nextState.phase}_${nextState.turnCounter}`;
         if (lastEmittedTurnRef.current === turnKey) return;
         lastEmittedTurnRef.current = turnKey;
-        const stateToEmit = { ...nextState, burningPile: nextState.burningPile || [] };
-        window.gameSocket.emit("update_gamestate", { newState: stateToEmit });
-        if (actionPayload) {
-            window.gameSocket.emit("game_action", actionPayload);
-        }
+        // Einen Burn nur einmal übertragen, sonst startet er bei den Mitspielern beim nächsten Zug erneut
+        const burn = nextState.burningPile || [];
+        const isNewBurn = burn.length > 0 && burn !== lastEmittedBurnRef.current;
+        if (isNewBurn) lastEmittedBurnRef.current = burn;
+        window.gameSocket.emit("update_gamestate", { newState: { ...nextState, burningPile: isNewBurn ? burn : [] } });
+    };
+
+    // Kündigt den Zug sofort an, damit die Karte bei den Mitspielern fliegt, BEVOR der neue Spielstand eintrifft
+    const emitOnlineAction = (payload) => {
+        if (!gameState.isOnline || !window.gameSocket) return;
+        window.gameSocket.emit("game_action", { roomCode: gameState.roomCode, playerId: window.gameSocket.id, ...payload });
     };
 
     const [selectedCards, setSelectedCards] = useState([]);
@@ -228,50 +237,25 @@ const PlayingPhase = ({ gameState, setGameState }) => {
     useEffect(() => {
         if (gameState.isOnline && window.gameSocket) {
             const onActionReceived = (data) => {
-                if (data.type === 'play_cards') {
-                    const remoteId = data.playerId === window.gameSocket.id ? 'player' : data.playerId;
-                    if (remoteId === 'player') return;
+                if (!data || data.playerId === window.gameSocket.id) return;
+                const dur = Math.max(100, Math.min(1000, Number(data.dur) || getBaseAnimDuration()));
+                const sfx = window.ShitheadSFX;
 
-                    const jokerCard = data.cards && data.cards.find(c => c.rank === 'Joker');
-                    if (jokerCard) {
-                        const jokerName = window.TRANSLATIONS[lang].jokerNames[jokerCard.variant] || 'Joker';
-                        const rankPlayed = data.cards[0].rank === 'Joker' ? data.cards[0].jokerValue : data.cards[0].rank;
-                        setJokerPopup({ value: jokerCard.jokerValue || rankPlayed, name: jokerName });
-                        setTimeout(() => setJokerPopup(null), 1500);
-                    }
-
-                    const suffixes = ['-mob-land', '-mobile', ''];
-                    let coords = { x: 0, y: -300 };
-                    for (let suf of suffixes) {
-                        const el = document.getElementById(`player-node-${remoteId}${suf}`);
-                        if (el && window.getComputedStyle(el).display !== 'none') {
-                            const rect = el.getBoundingClientRect();
-                            if (rect.width > 0 && rect.height > 0) {
-                                coords.x = rect.left + rect.width / 2 - window.innerWidth / 2;
-                                coords.y = rect.top + rect.height / 2 - window.innerHeight / 2;
-                                break;
-                            }
-                        }
-                    }
-
-                    const speed = localStorage.getItem('shithead_anim_speed') || 'normal';
-                    let animDur = 450; 
-                    if (speed === 'fast') animDur = 250;
-                    if (speed === 'slow') animDur = 800;
-
-                    const animCards = data.cards.map((c, i) => ({
-                        ...c,
-                        animationStyle: {
-                            '--throw-from-x': `${coords.x}px`, '--throw-from-y': `${coords.y}px`, '--throw-from-rot': `0deg`,
-                            '--throw-from-scale': `0.6`,
-                            '--throw-mid-x': `${coords.x * 0.3}px`, '--throw-mid-y': `${coords.y * 0.3 - 40}px`, '--throw-mid-rot': `${(i * 15) - 10}deg`,
-                            '--throw-to-rot': `${(Math.random() * 20 - 10)}deg`,
-                            '--anim-duration': `${animDur}ms`,
-                            animationDelay: `${i * 30}ms`
-                        }
-                    }));
-
-                    setAnimatingCards(prev => [...prev, ...animCards]);
+                if (data.type === 'play_cards' && Array.isArray(data.cards) && data.cards.length > 0) {
+                    setAnimatingCards(buildThrowAnims(data.cards, data.playerId, dur, 30));
+                    const drawn = gameStateRef.current.deck.slice(-(data.drawCount || 0)).reverse();
+                    setTimeout(() => {
+                        if (data.drawCount > 0) setAnimatingDraws(buildDrawAnims(drawn, data.playerId, dur));
+                        const first = data.cards[0];
+                        const rank = first.rank === 'Joker' ? first.jokerValue : first.rank;
+                        if (!sfx || rank === '10') return; // Burn-Sound kommt mit dem Spielstand
+                        if (data.cards.some(c => c.rank === 'Joker')) sfx.joker();
+                        else if (rank === '8') sfx.skip();
+                        else sfx.playCard(true);
+                    }, dur * 0.85);
+                } else if (data.type === 'take_pile') {
+                    if (sfx) sfx.take();
+                    setAnimatingDraws(buildTakeAnims(gameStateRef.current.playPile, data.playerId, dur));
                 }
             };
             
@@ -328,10 +312,18 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 });
             };
 
+            // Nach einem Verbindungsabbruch kann derselbe Zug erneut nötig sein -> Sende-Sperre lösen
+            const onRejoined = () => {
+                lastEmittedTurnRef.current = -1;
+                clearProcessingLock();
+            };
+
+            window.gameSocket.on('rejoin_success', onRejoined);
             window.gameSocket.on('action_received', onActionReceived);
             window.gameSocket.on('player_left_game', onPlayerLeftGame);
             
             return () => {
+                window.gameSocket.off('rejoin_success', onRejoined);
                 window.gameSocket.off('action_received', onActionReceived);
                 window.gameSocket.off('player_left_game', onPlayerLeftGame);
             };
@@ -459,14 +451,14 @@ const PlayingPhase = ({ gameState, setGameState }) => {
 
     useEffect(() => {
         if (animatingCards.length > 0) {
-            const timer = setTimeout(() => setAnimatingCards([]), getBaseAnimDuration() + 600);
+            const timer = setTimeout(() => setAnimatingCards([]), (animatingCards[0].animDur || getBaseAnimDuration()) + 250);
             return () => clearTimeout(timer);
         }
     }, [animatingCards]);
 
     useEffect(() => {
         if (animatingDraws.length > 0) {
-            const timer = setTimeout(() => setAnimatingDraws([]), getBaseAnimDuration() + 600);
+            const timer = setTimeout(() => setAnimatingDraws([]), (animatingDraws[0].animDur || getBaseAnimDuration()) + 600);
             return () => clearTimeout(timer);
         }
     }, [animatingDraws]);
@@ -586,6 +578,9 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                     score -= val; 
                     score += group.length * 10; 
                     if (canBurn && !groupValid) score += 100;
+                    if (botDifficulty === 'hard') {
+                        score += window.getTacticalBonus({ rank, group, activeCards, state: gameState, botId: bot.id });
+                    }
 
                     if (score > bestScore) {
                         bestScore = score;
@@ -637,39 +632,85 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         }
     };
 
+    // --- Animations-Geometrie: alle Werte relativ zur Bildschirmmitte, gemessen an den echten Elementen ---
+    const measure = (el) => {
+        if (!el) return null;
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return null;
+        return {
+            x: rect.left + rect.width / 2 - window.innerWidth / 2,
+            y: rect.top + rect.height / 2 - window.innerHeight / 2,
+            layoutScale: el.offsetWidth ? rect.width / el.offsetWidth : 1
+        };
+    };
+
+    const getPileCoords = (id = 'play-pile') => {
+        const m = measure(document.getElementById(id));
+        if (!m) return { x: 0, y: 0, scale: 1 };
+        // Skalierung über den Tisch-Container messen, damit der Hover-Effekt des Stapels nicht hineinspielt
+        const center = measure(document.getElementById('player-node-center'));
+        return { x: m.x, y: m.y, scale: center ? center.layoutScale : m.layoutScale };
+    };
+
     const getPlayerCoords = (playerId) => {
-        if (playerId === 'player') {
-            const el = document.getElementById('player-node-player');
-            if (el) {
-                const rect = el.getBoundingClientRect();
-                return { x: rect.left + rect.width / 2 - window.innerWidth / 2, y: rect.top + rect.height / 2 - window.innerHeight / 2 };
-            }
-            return { x: 0, y: 300 };
-        }
+        const node = measure(document.getElementById(`player-node-${playerId}`));
+        if (!node) return { x: 0, y: playerId === 'player' ? 300 : -300, scale: playerId === 'player' ? 1 : 0.6 };
+        const hand = measure(document.getElementById(`player-hand-${playerId}`)) || node;
+        const cardW = document.getElementById('play-pile')?.offsetWidth || 1;
+        const smallW = document.querySelector('.bot-card-placeholder')?.offsetWidth || cardW * 0.65;
+        return { x: hand.x, y: hand.y, scale: node.layoutScale * (playerId === 'player' ? 1 : smallW / cardW) };
+    };
 
-        const suffixes = ['-mob-land', '-mobile', ''];
-        for (let suf of suffixes) {
-            const el = document.getElementById(`player-node-${playerId}${suf}`);
-            if (el && window.getComputedStyle(el).display !== 'none') {
-                const rect = el.getBoundingClientRect();
-                if (rect.width > 0 && rect.height > 0) {
-                    const x = rect.left + rect.width / 2 - window.innerWidth / 2;
-                    const y = rect.top + rect.height / 2 - window.innerHeight / 2;
-                    return { x, y };
+    const buildThrowAnims = (cards, playerId, dur, stagger) => {
+        const origin = getPlayerCoords(playerId);
+        const pile = getPileCoords();
+        const pileLength = gameStateRef.current.playPile.length;
+        return cards.map((c, i) => {
+            const from = measure(document.querySelector(`[data-cid="${c.id}"]`)) || origin;
+            return {
+                ...c,
+                animDur: dur + i * stagger,
+                animationStyle: {
+                    '--throw-from-x': `${from.x}px`, '--throw-from-y': `${from.y}px`, '--throw-from-rot': '0deg',
+                    '--throw-from-scale': `${origin.scale}`,
+                    '--throw-mid-x': `${pile.x + (from.x - pile.x) * 0.42}px`,
+                    '--throw-mid-y': `${pile.y + (from.y - pile.y) * 0.42 - 28}px`,
+                    '--throw-mid-rot': `${(i - (cards.length - 1) / 2) * 9}deg`,
+                    '--throw-mid-scale': `${(origin.scale + pile.scale) / 2 * 1.12}`,
+                    '--throw-to-x': `${pile.x}px`, '--throw-to-y': `${pile.y}px`,
+                    '--throw-to-scale': `${pile.scale}`,
+                    // Gleiche Drehung wie die liegende Karte -> kein Sprung beim Übergang auf den Stapel
+                    '--throw-to-rot': `${window.getPileRotation(pileLength + i)}deg`,
+                    '--anim-duration': `${dur}ms`,
+                    animationDelay: `${i * stagger}ms`
                 }
-            }
-        }
-        return { x: 0, y: -300 };
+            };
+        });
     };
 
-    const getDrawPileCoords = () => {
-        const el = document.getElementById('draw-pile');
-        if (el) {
-            const rect = el.getBoundingClientRect();
-            return { x: rect.left + rect.width / 2 - window.innerWidth / 2, y: rect.top + rect.height / 2 - window.innerHeight / 2 };
-        }
-        return { x: -40, y: 0 };
+    const buildFlyAnims = (cards, playerId, from, flyDur, delayOf, elapsed, extra) => {
+        const target = getPlayerCoords(playerId);
+        return cards.map((c, i) => ({
+            ...c,
+            ...extra,
+            arriveMs: Math.max(0, delayOf(i) + flyDur * 0.82 - elapsed),
+            animationStyle: {
+                '--draw-from-x': `${from.x}px`, '--draw-from-y': `${from.y}px`, '--draw-from-scale': `${from.scale}`,
+                '--draw-to-x': `${target.x}px`, '--draw-to-y': `${target.y}px`, '--draw-to-scale': `${target.scale}`,
+                '--draw-rot': `${Math.random() * 20 - 10}deg`,
+                '--anim-duration': `${flyDur}ms`,
+                animationDelay: `${delayOf(i)}ms`
+            }
+        }));
     };
+
+    // Nachziehen: Karten liegen im State bereits auf der Hand -> erscheinen dort erst bei Ankunft (arriveMs)
+    const buildDrawAnims = (cards, playerId, dur) =>
+        buildFlyAnims(cards, playerId, getPileCoords('draw-pile'), dur * 0.75, i => i * 60, 0, { animDur: dur });
+
+    // Aufnehmen: startet, bevor der State nach 60 % der Dauer umschaltet
+    const buildTakeAnims = (cards, playerId, dur) =>
+        buildFlyAnims(cards, playerId, getPileCoords(), dur * 0.8, i => Math.min(i * 15, 400), dur * 0.6, { animDur: dur, showFace: true });
 
     const triggerShake = (cards) => {
         setInvalidCards(cards.map(c => c.id));
@@ -678,7 +719,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
     };
 
     const executePlay = (playerId, cardsToPlay, source, faceDownIndex = -1) => {
-        const coords = getPlayerCoords(playerId);
         const top = getEffectiveTopCard(gameState.playPile);
         let pTemp = gameState.players.find(pl => pl.id === playerId);
 
@@ -691,7 +731,6 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         const rankToPlay = cardsToPlay[0].rank === 'Joker' ? cardsToPlay[0].jokerValue : cardsToPlay[0].rank;
         
         const localAnimDur = playerId === 'player' ? getBaseAnimDuration() : ANIMATION_DURATION;
-        const playerScale = playerId === 'player' ? 1 : 0.6;
 
         let isValidPlay = localCanPlayCard(cardsToPlay[0], top, gameState.forcedUnder7, cardsToPlay.length);
         let isBlocked = isBlockedBy7(rankToPlay, gameState.forcedUnder7);
@@ -709,45 +748,22 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         }
 
         if (localAnimDur > 0) {
-            const animCards = cardsToPlay.map((c, i) => ({
-                ...c,
-                animationStyle: {
-                    '--throw-from-x': `${coords.x}px`, '--throw-from-y': `${coords.y}px`, '--throw-from-rot': `0deg`,
-                    '--throw-from-scale': `${playerScale}`,
-                    '--throw-mid-x': `${coords.x * 0.3}px`, '--throw-mid-y': `${coords.y * 0.3 - 40}px`, '--throw-mid-rot': `${(i * 15) - 10}deg`,
-                    '--throw-to-rot': `${(Math.random() * 20 - 10)}deg`,
-                    '--anim-duration': `${localAnimDur}ms`,
-                    animationDelay: `${i * (30 / (playerId === 'player' ? 1 : speedMultiplier))}ms`
-                }
-            }));
-            setAnimatingCards(animCards);
+            setAnimatingCards(buildThrowAnims(cardsToPlay, playerId, localAnimDur, 30 / (playerId === 'player' ? 1 : speedMultiplier)));
         }
 
         if (playerId === 'player') {
             setSelectedCards([]);
         }
 
+        if (playerId === 'player') {
+            emitOnlineAction({ type: 'play_cards', cards: cardsToPlay, dur: localAnimDur, drawCount: newlyDrawn.length });
+        }
+
         const stateUpdateDelay = localAnimDur > 0 ? localAnimDur * 0.85 : 0;
 
         setTimeout(() => {
             if (newlyDrawn.length > 0 && localAnimDur > 0) {
-                const targetCoords = getPlayerCoords(playerId);
-                const drawPileCoords = getDrawPileCoords();
-                
-                const anims = newlyDrawn.map((c, i) => ({
-                    ...c,
-                    animationStyle: {
-                        '--draw-from-x': `${drawPileCoords.x}px`,
-                        '--draw-from-y': `${drawPileCoords.y}px`,
-                        '--draw-to-x': `${targetCoords.x}px`,
-                        '--draw-to-y': `${targetCoords.y}px`,
-                        '--draw-to-scale': `${playerScale}`,
-                        '--draw-rot': `${Math.random() * 30 - 15}deg`,
-                        '--anim-duration': `${localAnimDur * 0.75}ms`,
-                        animationDelay: `${i * 60}ms`
-                    }
-                }));
-                setAnimatingDraws(anims);
+                setAnimatingDraws(buildDrawAnims(newlyDrawn, playerId, localAnimDur));
             }
 
             setGameState(prev => {
@@ -1052,12 +1068,7 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 
                 if (window.sanitizeGameState) nextState = window.sanitizeGameState(nextState);
                 if (nextState.isOnline && window.gameSocket && (playerId === 'player' || (p.isBot && me.isHost))) {
-                    emitOnlineStateOnce(nextState, {
-                        roomCode: nextState.roomCode,
-                        type: 'play_cards',
-                        playerId: p.realId || window.gameSocket.id,
-                        cards: cardsToPlay
-                    });
+                    emitOnlineStateOnce(nextState);
                 }
                 
                 return nextState;
@@ -1097,24 +1108,10 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         const localAnimDur = playerId === 'player' ? getBaseAnimDuration() : ANIMATION_DURATION;
 
         if (localAnimDur > 0 && gameState.playPile.length > 0) {
-            const targetCoords = getPlayerCoords(playerId);
-            const scale = playerId === 'player' ? 1 : 0.6;
-            
-            const takeAnims = gameState.playPile.map((c, i) => ({
-                ...c,
-                animationStyle: {
-                    '--draw-from-x': `0px`,
-                    '--draw-from-y': `0px`,
-                    '--draw-to-x': `${targetCoords.x}px`,
-                    '--draw-to-y': `${targetCoords.y}px`,
-                    '--draw-to-scale': `${scale}`,
-                    '--draw-rot': `${Math.random() * 40 - 20}deg`,
-                    '--anim-duration': `${localAnimDur * 0.8}ms`,
-                    animationDelay: `${Math.min(i * 15, 400)}ms` 
-                }
-            }));
-            setAnimatingDraws(takeAnims);
+            setAnimatingDraws(buildTakeAnims(gameState.playPile, playerId, localAnimDur));
         }
+
+        if (playerId === 'player') emitOnlineAction({ type: 'take_pile', dur: localAnimDur });
 
         setTimeout(() => {
             setGameState(prev => {
@@ -1378,6 +1375,11 @@ const PlayingPhase = ({ gameState, setGameState }) => {
         });
     }, [me?.hand]);
 
+    // Karten in der Luft an ihrer Quelle ausblenden bzw. am Ziel erst bei Ankunft einblenden (keine doppelten Karten)
+    const flyingIds = new Set(animatingCards.map(c => c.id));
+    const arrivals = new Map(animatingDraws.map(c => [c.id, c.arriveMs]));
+    const liftedIds = new Set(animatingDraws.filter(c => c.showFace).map(c => c.id));
+
     if (!me) return null;
 
     return (
@@ -1438,11 +1440,12 @@ const PlayingPhase = ({ gameState, setGameState }) => {
             )}
 
             {/* HIER GEFIXT: Der Kick Button wurde restlos entfernt, es gibt nur noch Auto-Kick (siehe Z.214-239 in PlayingPhase_Table) */}
-            <BotsArea bots={bots} currentPlayerId={gameState.players[gameState.currentPlayerIndex]?.id} isTestMode={gameState.isTestMode} lang={lang} isOnline={gameState.isOnline} turnTimeLeft={turnTimeLeft} />
+            <BotsArea bots={bots} currentPlayerId={gameState.players[gameState.currentPlayerIndex]?.id} isTestMode={gameState.isTestMode} lang={lang} isOnline={gameState.isOnline} turnTimeLeft={turnTimeLeft} flyingIds={flyingIds} arrivals={arrivals} />
 
             <CenterPlayArea 
                 deckLength={gameState.deck.length} 
                 playPile={gameState.playPile} 
+                liftedIds={liftedIds}
                 isMyTurn={isMyTurn} 
                 selectedCardsLength={selectedCards.length} 
                 validMovesAvailable={validMovesAvailable} 
@@ -1470,10 +1473,12 @@ const PlayingPhase = ({ gameState, setGameState }) => {
                 playPile={gameState.playPile}
                 forcedUnder7={gameState.forcedUnder7}
                 localCanPlayCard={localCanPlayCard}
+                flyingIds={flyingIds}
+                arrivals={arrivals}
                 validMovesAvailable={validMovesAvailable}
             />
 
-            <AnimationsLayer animatingCards={animatingCards} animatingDraws={animatingDraws} burningPile={gameState.burningPile} ANIMATION_DURATION={ANIMATION_DURATION} />
+            <AnimationsLayer animatingCards={animatingCards} animatingDraws={animatingDraws} burningPile={gameState.burningPile} ANIMATION_DURATION={ANIMATION_DURATION} getPileCoords={getPileCoords} />
 
             {showFaceUpPickupModal && !hostLeft && (() => {
                 const faceUpCards = (me?.faceUp || []).filter(c => c !== null);

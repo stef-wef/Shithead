@@ -3,7 +3,7 @@
  */
 const { Card } = window; 
 
-const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, isSelectedValid, validMovesAvailable, handlePlayClick, executeTakePile, topConsecutiveCount, topRankLabel, lang, isMaxBots, turnTimeLeft, isOnline }) => (
+const CenterPlayArea = ({ deckLength, playPile, liftedIds, isMyTurn, selectedCardsLength, isSelectedValid, validMovesAvailable, handlePlayClick, executeTakePile, topConsecutiveCount, topRankLabel, lang, isMaxBots, turnTimeLeft, isOnline }) => (
     // HIER GEFIXT: z-40 wurde auf z-[300] erhöht, damit der mittlere Stapel NIEMALS vom unsichtbaren Scroll-Feld der Handkarten verdeckt wird!
     <div id="player-node-center" className="center-play-area absolute top-[50%] portrait:top-[48%] left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center z-[300] w-max px-2 pointer-events-none portrait:scale-[0.70]">
         <div className="relative flex flex-row items-center justify-center gap-6 sm:gap-10 w-max pointer-events-none">
@@ -49,7 +49,7 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
                 ) : (
                     playPile.map((card, i) => {
                         if (i < playPile.length - 8) return null; 
-                        const rotation = (i * 17) % 24 - 12;
+                        const rotation = window.getPileRotation(i);
                         const isTopCard = i === playPile.length - 1;
                         
                         let underCardIndicator = null;
@@ -66,7 +66,7 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
                         }
 
                         return (
-                            <div key={`pile-${i}`} className="absolute top-0 left-0 transition-transform pointer-events-none" style={{ transform: `rotate(${rotation}deg)` }}>
+                            <div key={`pile-${card.id}`} className={`absolute top-0 left-0 pointer-events-none ${liftedIds.has(card.id) ? 'invisible' : ''}`} style={{ transform: `rotate(${rotation}deg)` }}>
                                 <Card card={card} isOnPile={true} className="shadow-[0_10px_25px_-5px_rgba(0,0,0,0.6)] saturate-[1.1]" />
                                 {underCardIndicator}
                             </div>
@@ -100,7 +100,7 @@ const CenterPlayArea = ({ deckLength, playPile, isMyTurn, selectedCardsLength, i
             </div>
         </div>
 
-        <div className={`mt-10 xl:mt-0 xl:absolute xl:left-full xl:top-1/2 xl:-translate-y-1/2 xl:ml-6 w-max flex flex-col items-center gap-1.5 pointer-events-none transition-all duration-300 ${isMyTurn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>
+        <div className={`mt-10 xl:mt-0 xl:absolute xl:left-full xl:top-1/2 xl:-translate-y-1/2 xl:ml-6 landscape:mt-0 landscape:absolute landscape:left-full landscape:top-1/2 landscape:-translate-y-1/2 landscape:ml-6 w-max flex flex-col items-center gap-1.5 pointer-events-none transition-all duration-300 ${isMyTurn ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}>
             <div className="bg-gradient-to-r from-yellow-600/90 via-yellow-500/90 to-yellow-600/90 border border-yellow-300 text-black px-5 sm:px-6 py-1.5 sm:py-2 rounded-full font-black text-xs sm:text-sm tracking-[0.18em] shadow-[0_0_20px_rgba(250,204,21,0.6)] animate-pulse whitespace-nowrap">
                 {lang === 'de' ? 'DEIN ZUG' : 'YOUR TURN'}
             </div>
@@ -210,33 +210,38 @@ const BurnParticlesCanvas = ({ active }) => {
     return <canvas ref={canvasRef} className="fixed inset-0 w-full h-full pointer-events-none z-[9960]" />;
 };
 
-const AnimationsLayer = ({ animatingCards, animatingDraws, burningPile, ANIMATION_DURATION }) => {
+const AnimationsLayer = ({ animatingCards, animatingDraws, burningPile, ANIMATION_DURATION, getPileCoords }) => {
     const isBurning = Array.isArray(burningPile) && burningPile.length > 0;
+    const pile = isBurning ? getPileCoords() : null;
     return (
         <div className="absolute inset-0 pointer-events-none overflow-visible flex items-center justify-center z-[9900]">
             <BurnParticlesCanvas active={isBurning} />
             {isBurning && (
                 <div
+                    style={{ marginLeft: `${pile.x}px`, marginTop: `${pile.y}px` }}
                     className="fixed left-1/2 top-1/2 w-36 h-36 sm:w-44 sm:h-44 rounded-full border-orange-400/90 shadow-[0_0_50px_rgba(249,115,22,0.85),inset_0_0_30px_rgba(250,204,21,0.5)] animate-burn-ring pointer-events-none z-[9950]"
                 />
             )}
             {animatingCards.map((card, i) => (
-                <div key={`anim-${card.id}-${i}`} className="absolute shadow-2xl animate-throw" style={card.animationStyle}>
+                <div key={`anim-${card.id}-${i}`} className="absolute rounded-xl animate-throw" style={card.animationStyle}>
                     <Card card={card} />
                 </div>
             ))}
-            {burningPile && burningPile.map((card, i) => {
-                if (i < burningPile.length - 8) return null;
-                const rotation = (i * 17) % 24 - 12; 
-                return (
-                    <div key={`burn-${card.id}-${i}`} className="absolute shadow-2xl force-animate-burn" style={{ '--rot': `${rotation}deg`, '--anim-duration': `${ANIMATION_DURATION + 200}ms` }}>
-                        <Card card={card} />
-                    </div>
-                )
-            })}
+            {isBurning && (
+                <div className="absolute flex items-center justify-center w-0 h-0" style={{ transform: `translate(${pile.x}px, ${pile.y}px) scale(${pile.scale})` }}>
+                    {burningPile.map((card, i) => {
+                        if (i < burningPile.length - 8) return null;
+                        return (
+                            <div key={`burn-${card.id}-${i}`} className="absolute rounded-xl force-animate-burn" style={{ '--rot': `${window.getPileRotation(i)}deg`, '--anim-duration': `${Math.min(1100, ANIMATION_DURATION + 350)}ms` }}>
+                                <Card card={card} />
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
             {animatingDraws.map((card, i) => (
-                <div key={`draw-${card.id || i}-${i}`} className="absolute shadow-2xl animate-draw" style={{ zIndex: 1000 + i, ...card.animationStyle }}>
-                    <Card card={card} hidden={true} />
+                <div key={`draw-${card.id || i}-${i}`} className="absolute rounded-xl shadow-2xl animate-draw" style={{ zIndex: 1000 + i, ...card.animationStyle }}>
+                    <Card card={card} hidden={!card.showFace} />
                 </div>
             ))}
         </div>
@@ -263,7 +268,7 @@ const getBotPositionClass = (index, totalBots) => {
     return `absolute ${baseClass} bot-pos-${index}-${totalBots} bot-container origin-top`; 
 };
 
-const BotsArea = ({ bots, currentPlayerId, isTestMode, lang, isOnline, isHost, handleKick, turnTimeLeft }) => (
+const BotsArea = ({ bots, currentPlayerId, isTestMode, lang, isOnline, isHost, handleKick, turnTimeLeft, flyingIds, arrivals }) => (
     <>
         {bots.map((p, idx) => {
             const posClass = getBotPositionClass(idx, bots.length);
@@ -290,13 +295,13 @@ const BotsArea = ({ bots, currentPlayerId, isTestMode, lang, isOnline, isHost, h
                 <div key={`bot-${p.id}`} id={`player-node-${p.id}`} className={`${posClass} flex flex-col items-center p-1 transition-all duration-300 z-10 pointer-events-none ${scaleClass}`}>
                     
                     {!p.finishedRank && (
-                        <div className={`relative z-20 h-[4.5rem] sm:h-[5.5rem] xl:h-[6.4rem] 2xl:h-[7rem] w-full min-w-[5rem] flex justify-center items-end transition-all duration-300 ${highlightHand ? 'drop-shadow-[0_0_24px_rgba(250,204,21,0.98)] scale-[1.1] -translate-y-1' : ''}`}>
+                        <div id={`player-hand-${p.id}`} className={`relative z-20 h-[4.5rem] sm:h-[5.5rem] xl:h-[6.4rem] 2xl:h-[7rem] w-full min-w-[5rem] flex justify-center items-end transition-all duration-300 ${highlightHand ? 'drop-shadow-[0_0_24px_rgba(250,204,21,0.98)] scale-[1.1] -translate-y-1' : ''}`}>
                             {p.hand.map((card, i) => {
                                 const botSpacing = Math.min(12, Math.max(4, 80 / p.hand.length));
                                 const angle = (i - (p.hand.length - 1) / 2) * Math.min(5, 30 / p.hand.length);
                                 const yOffset = Math.abs(angle) * 0.35; 
                                 return (
-                                    <div key={i} className="absolute bottom-0 origin-bottom" style={{ transform: `translateX(-50%) rotate(${angle}deg) translateY(${yOffset}px)`, left: `calc(50% + ${(i - (p.hand.length - 1) / 2) * botSpacing}px)` }}>
+                                    <div key={card.id} data-cid={card.id} className={`absolute bottom-0 origin-bottom ${flyingIds.has(card.id) ? 'invisible' : ''} ${arrivals.has(card.id) ? 'animate-card-arrive' : ''}`} style={{ animationDelay: `${arrivals.get(card.id) || 0}ms`, transform: `translateX(-50%) rotate(${angle}deg) translateY(${yOffset}px)`, left: `calc(50% + ${(i - (p.hand.length - 1) / 2) * botSpacing}px)` }}>
                                         <window.Card card={card} hidden={!isTestMode} small={true} className={`shadow-lg transition-all duration-300 ${highlightHand ? 'border-yellow-300 ring-1 ring-yellow-400/70' : 'border-white/40'}`} />
                                     </div>
                                 );
@@ -314,8 +319,8 @@ const BotsArea = ({ bots, currentPlayerId, isTestMode, lang, isOnline, isHost, h
                                 const highlightFaceDown = highlightTableFaceDown && !!fd;
                                 return (
                                     <div key={i} className="relative bot-card-placeholder shrink-0">
-                                        {fd && <window.Card card={fd} hidden={!isTestMode} small={true} className={`absolute top-0 left-0 shadow-none w-full h-full transition-all duration-300 ${highlightFaceDown ? 'border-yellow-400 ring-2 ring-yellow-400/70 shadow-[0_0_22px_rgba(250,204,21,0.95)]' : 'border-white/50'}`} />}
-                                        {fu && <window.Card card={fu} small={true} className={`absolute top-1 left-1 shadow-[2px_2px_8px_rgba(0,0,0,0.8)] z-10 w-full h-full transition-all duration-300 ${highlightFaceUp ? 'border-yellow-400 ring-2 ring-yellow-400/70 shadow-[0_0_22px_rgba(250,204,21,0.95)]' : ''}`} />}
+                                        {fd && !flyingIds.has(fd.id) && <window.Card card={fd} hidden={!isTestMode} small={true} className={`absolute top-0 left-0 shadow-none w-full h-full transition-all duration-300 ${highlightFaceDown ? 'border-yellow-400 ring-2 ring-yellow-400/70 shadow-[0_0_22px_rgba(250,204,21,0.95)]' : 'border-white/50'}`} />}
+                                        {fu && !flyingIds.has(fu.id) && <window.Card card={fu} small={true} className={`absolute top-1 left-1 shadow-[2px_2px_8px_rgba(0,0,0,0.8)] z-10 w-full h-full transition-all duration-300 ${highlightFaceUp ? 'border-yellow-400 ring-2 ring-yellow-400/70 shadow-[0_0_22px_rgba(250,204,21,0.95)]' : ''}`} />}
                                     </div>
                                 );
                             })}

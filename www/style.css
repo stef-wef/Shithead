@@ -142,20 +142,26 @@ body[data-card-design="black"] .card-back-pattern { background-color: #111827; b
     100% { transform: translateX(220%); }
 }
 
+/* Flug vom echten Kartenplatz auf den Stapel. Easing pro Abschnitt, damit die Karte in der Mitte nicht stockt */
 @keyframes throwCard { 
-    0% { opacity: 0; transform: perspective(800px) translate(var(--throw-from-x), var(--throw-from-y)) rotate(var(--throw-from-rot)) rotateX(18deg) scale(var(--throw-from-scale, 1)); } 
-    12% { opacity: 1; }
-    50% { transform: perspective(800px) translate(var(--throw-mid-x), var(--throw-mid-y)) rotate(var(--throw-mid-rot)) rotateX(10deg) scale(1.18); box-shadow: 0 32px 64px rgba(0,0,0,0.48); } 
-    88% { opacity: 1; transform: perspective(800px) translate(0, 0) rotate(var(--throw-to-rot)) rotateX(0deg) scale(1.03); box-shadow: 0 8px 18px rgba(0,0,0,0.32); }
-    100% { opacity: 0; transform: perspective(800px) translate(0, 0) rotate(var(--throw-to-rot)) rotateX(0deg) scale(1); box-shadow: 0 2px 5px rgba(0,0,0,0.2); } 
+    0% { transform: translate(var(--throw-from-x), var(--throw-from-y)) rotate(var(--throw-from-rot)) scale(var(--throw-from-scale, 1)); box-shadow: 0 4px 10px rgba(0,0,0,0.35); animation-timing-function: cubic-bezier(0.4, 0.1, 0.75, 0.75); } 
+    48% { transform: translate(var(--throw-mid-x), var(--throw-mid-y)) rotate(var(--throw-mid-rot)) scale(var(--throw-mid-scale, 1)); box-shadow: 0 26px 44px rgba(0,0,0,0.45); animation-timing-function: cubic-bezier(0.25, 0.35, 0.3, 1); } 
+    85% { opacity: 1; transform: translate(var(--throw-to-x), var(--throw-to-y)) rotate(var(--throw-to-rot)) scale(var(--throw-to-scale, 1)); box-shadow: 0 6px 14px rgba(0,0,0,0.3); }
+    100% { opacity: 0; transform: translate(var(--throw-to-x), var(--throw-to-y)) rotate(var(--throw-to-rot)) scale(var(--throw-to-scale, 1)); box-shadow: 0 2px 5px rgba(0,0,0,0.2); } 
 }
 
 @keyframes drawCard { 
-    0% { opacity: 0; transform: translate(var(--draw-from-x), var(--draw-from-y)) scale(1) rotate(0deg); } 
-    12% { opacity: 1; }
-    88% { opacity: 1; transform: translate(var(--draw-to-x), var(--draw-to-y)) scale(calc(var(--draw-to-scale, 1) + 0.05)) rotate(var(--draw-rot)); }
+    0% { opacity: 1; transform: translate(var(--draw-from-x), var(--draw-from-y)) scale(var(--draw-from-scale, 1)) rotate(0deg); animation-timing-function: cubic-bezier(0.35, 0, 0.2, 1); } 
+    82% { opacity: 1; transform: translate(var(--draw-to-x), var(--draw-to-y)) scale(var(--draw-to-scale, 1)) rotate(var(--draw-rot)); }
     100% { opacity: 0; transform: translate(var(--draw-to-x), var(--draw-to-y)) scale(var(--draw-to-scale, 1)) rotate(var(--draw-rot)); } 
 }
+
+/* Gezogene/aufgenommene Karte erscheint auf der Hand erst, wenn ihr Flug endet */
+@keyframes cardArrive {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+}
+.animate-card-arrive { animation: cardArrive 0.14s ease-out both; }
 
 /* Feuer-/Verkohlungs-Effekt beim Burn */
 @keyframes forceBurnFly { 
@@ -286,8 +292,8 @@ body[data-card-design="black"] .card-back-pattern { background-color: #111827; b
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-.animate-throw { animation: throwCard var(--anim-duration, 0.45s) cubic-bezier(0.175, 0.885, 0.32, 1.1) forwards; z-index: 9999 !important; pointer-events: none; }
-.animate-draw { animation: drawCard var(--anim-duration, 0.45s) cubic-bezier(0.175, 0.885, 0.32, 1.1) forwards; z-index: 9999 !important; pointer-events: none; }
+.animate-throw { animation: throwCard var(--anim-duration, 0.45s) linear both; z-index: 9999 !important; pointer-events: none; }
+.animate-draw { animation: drawCard var(--anim-duration, 0.45s) linear both; z-index: 9999 !important; pointer-events: none; }
 .force-animate-burn { animation: forceBurnFly var(--anim-duration, 1.2s) ease-in-out forwards; z-index: 9999 !important; pointer-events: none; }
 
 .animate-fade-in { animation: fadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
@@ -473,15 +479,26 @@ body[data-card-design="black"] .card-back-pattern { background-color: #111827; b
     }
 }
 
+/* Querformat: Tisch passt sich der Fensterhöhe an, damit sich Gegner, Stapel und eigene Karten nicht überlappen.
+   --table-fit und --table-center-y setzt updateTableFit() in config.js. */
+@media screen and (orientation: landscape) {
+    .center-play-area {
+        top: var(--table-center-y, 48%) !important;
+        transform: translate(-50%, -50%) scale(var(--table-fit, 1)) !important;
+    }
+    .player-hand-area {
+        bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important;
+        padding-bottom: 0 !important;
+        transform: translateX(-50%) scale(var(--table-fit, 1)) !important;
+        transform-origin: bottom center !important;
+    }
+    .bot-container {
+        transform: translate(var(--tw-translate-x, 0), var(--tw-translate-y, 0)) scale(calc(var(--tw-scale-x, 1) * var(--table-fit, 1))) !important;
+    }
+}
+
 /* Kompakteres Landscape-Layout nur bei flachen Bildschirmen (Handy-Querformat / kleine Laptops), NICHT auf Desktop-Monitoren */
 @media screen and (orientation: landscape) and (max-height: 760px) {
-    .center-play-area { top: 48% !important; transform: translate(-50%, -50%) scale(0.84) !important; }
-    .player-hand-area { 
-        bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important; 
-        padding-bottom: 0 !important; 
-        transform: translateX(-50%) scale(0.82) !important; 
-        transform-origin: bottom center !important; 
-    }
     .action-panel-container { 
         bottom: max(18px, env(safe-area-inset-bottom, 18px)) !important; 
         left: max(18px, env(safe-area-inset-left, 18px)) !important; 
@@ -500,11 +517,6 @@ body[data-card-design="black"] .card-back-pattern { background-color: #111827; b
 }
 
 @media screen and (orientation: landscape) and (max-height: 580px) {
-    .center-play-area { top: 47% !important; transform: translate(-50%, -50%) scale(0.72) !important; }
-    .player-hand-area { 
-        bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important; 
-        transform: translateX(-50%) scale(0.7) !important; 
-    }
     .action-panel-container { transform: scale(0.78) !important; }
     .rules-panel-container { transform: scale(0.82) !important; }
 }

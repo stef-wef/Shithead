@@ -161,7 +161,10 @@ const AppContent = () => {
         }
     }, [urlRoomCode]);
 
-    // Automatische Wiederverbindung nach Seiten-Reload (F5) im Online-Spiel
+    const latestGameStateRef = useRef(gameState);
+    latestGameStateRef.current = gameState;
+
+    // Automatische Wiederverbindung nach Seiten-Reload (F5) UND nach Verbindungsabbrüchen im Online-Spiel
     React.useEffect(() => {
         if (!gameState.isOnline || !gameState.roomCode || gameState.phase === 'menu') return;
         if (window.location.protocol === 'file:' || !window.io) return;
@@ -177,7 +180,8 @@ const AppContent = () => {
         const s = window.gameSocket;
         const attemptRejoin = () => {
             const cid = window.getClientId ? window.getClientId() : null;
-            const mePlayer = gameState.players?.find(p => p.id === 'player');
+            const current = latestGameStateRef.current;
+            const mePlayer = current.players?.find(p => p.id === 'player');
             s.emit('rejoin_active_game', {
                 roomCode: gameState.roomCode,
                 clientId: cid,
@@ -185,20 +189,27 @@ const AppContent = () => {
             });
         };
 
-        if (s.connected) {
+        if (s.connected) attemptRejoin();
+
+        // Bei jedem Reconnect bekommt der Socket eine neue ID -> Platz am Tisch erneut beanspruchen
+        let isFirstConnect = !s.connected;
+        const onConnect = () => {
+            const isReconnect = !isFirstConnect;
+            isFirstConnect = false;
+            if (isReconnect && latestGameStateRef.current.phase === 'finished') return; // Endstand stehen lassen
             attemptRejoin();
-        } else {
-            s.once('connect', attemptRejoin);
-        }
+        };
+        s.on('connect', onConnect);
 
         return () => {
-            s.off('connect', attemptRejoin);
+            s.off('connect', onConnect);
         };
     }, [gameState.isOnline, gameState.roomCode]);
 
     React.useEffect(() => {
         if (gameState.isOnline && window.gameSocket) {
             const onGameStateUpdate = (newState) => {
+                if (newState.burningPile?.length > 0 && window.ShitheadSFX) window.ShitheadSFX.burn();
                 setGameState(prev => {
                     if (
                         prev.phase === 'playing' &&
@@ -217,7 +228,14 @@ const AppContent = () => {
                         if (newP.realId === window.gameSocket.id) newP.id = 'player';
                         return newP;
                     });
-                    const merged = { ...prev, ...mappedState };
+                    // Sprache ist eine lokale Einstellung und darf nicht vom Mitspieler überschrieben werden
+                    const hasBurn = Array.isArray(newState.burningPile) && newState.burningPile.length > 0;
+                    const merged = {
+                        ...prev,
+                        ...mappedState,
+                        language: prev.language,
+                        burningPile: hasBurn ? newState.burningPile : (prev.burningPile || [])
+                    };
                     return window.sanitizeGameState ? window.sanitizeGameState(merged) : merged;
                 });
             };
@@ -242,7 +260,7 @@ const AppContent = () => {
                             }
                             return newP;
                         });
-                        const merged = { ...prev, ...mapped, isOnline: true, roomCode: data.roomCode };
+                        const merged = { ...prev, ...mapped, language: prev.language, burningPile: [], isOnline: true, roomCode: data.roomCode };
                         return window.sanitizeGameState ? window.sanitizeGameState(merged) : merged;
                     });
                 } else {
