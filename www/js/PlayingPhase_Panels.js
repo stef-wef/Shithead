@@ -277,6 +277,7 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
                                         onClick={() => {
                                             const next = !soundOn;
                                             setSoundOn(next);
+                                            if (next && sfxVolume === 0) setSfxVolume(75);
                                             if (next && window.ShitheadSFX) {
                                                 setTimeout(() => window.ShitheadSFX.playCard(), 20);
                                             }
@@ -324,7 +325,10 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
                                 <div className="flex items-center justify-between gap-1.5">
                                     <button
                                         type="button"
-                                        onClick={() => setMusicOn(!musicOn)}
+                                        onClick={() => {
+                                            if (!musicOn && musicVolume === 0) setMusicVolume(45);
+                                            setMusicOn(!musicOn);
+                                        }}
                                         aria-label={lang === 'de' ? 'Lobby-Musik' : 'Lobby Music'}
                                         className="flex items-center gap-1.5 min-w-0 group"
                                     >
@@ -455,52 +459,24 @@ const SettingsModalBox = ({ onClose, lang, onBackToMenu, setShowRulesModal, isOn
 window.SettingsModalBox = SettingsModalBox;
 
 const TopOverlays = ({ tableBanner }) => {
-    if (!tableBanner) return null;
-    const isBurn = tableBanner.kind === 'burn';
-    const isBlindFail = tableBanner.kind === 'blind_fail';
-    const cardSuit = tableBanner.card?.suit;
-    const isRedSuit = cardSuit === '♥' || cardSuit === '♦';
+    if (!tableBanner || tableBanner.kind !== 'burn') return null;
 
     return (
-        <div className="fixed top-[33%] sm:top-[35%] left-1/2 -translate-x-1/2 z-[500] pointer-events-none px-3 w-full max-w-md flex justify-center">
-            <div className={`animate-pop flex items-center gap-3 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl border backdrop-blur-xl shadow-[0_14px_40px_rgba(0,0,0,0.6)] ${
-                isBurn
-                    ? 'bg-gradient-to-r from-[#2c1208]/95 via-[#3d1607]/95 to-[#2c1208]/95 border-orange-400/65 shadow-[0_0_30px_rgba(249,115,22,0.35)]'
-                    : isBlindFail
-                        ? 'bg-gradient-to-r from-[#280c12]/95 via-[#381018]/95 to-[#280c12]/95 border-red-400/60 shadow-[0_0_28px_rgba(239,68,68,0.3)]'
-                        : 'bg-[#1a1414]/95 border-yellow-400/50'
-            }`}>
-                {isBurn && (
-                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-orange-500/20 border border-orange-400/50 flex items-center justify-center shrink-0 text-orange-300">
-                        <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.5 3 5 5.6 5 9.2A5 5 0 017 12.2C7 9.8 8.3 7.8 9.6 6.4c.1 1.4.8 2.4 1.8 2.9C11.2 7 11.4 4.8 12 3z" />
-                        </svg>
-                    </div>
-                )}
-
-                {isBlindFail && tableBanner.card && (
-                    <div className="w-9 h-12 sm:w-10 sm:h-14 rounded-lg bg-gradient-to-br from-white via-slate-50 to-slate-200 border-2 border-red-400/80 shadow-md flex flex-col items-center justify-center shrink-0 leading-none">
-                        <span className={`text-xs sm:text-sm font-black ${tableBanner.card.rank === 'Joker' ? 'text-fuchsia-700' : (isRedSuit ? 'text-red-600' : 'text-slate-900')}`}>
-                            {tableBanner.card.rank === 'Joker' ? 'JOK' : tableBanner.card.rank}
-                        </span>
-                        {cardSuit && (
-                            <span className={`text-sm sm:text-base mt-0.5 ${isRedSuit ? 'text-red-600' : 'text-slate-900'}`}>
-                                {cardSuit}
-                            </span>
-                        )}
-                    </div>
-                )}
-
+        <div className="fixed top-[33%] sm:top-[35%] left-1/2 -translate-x-1/2 z-[9970] pointer-events-none px-3 w-full max-w-md flex justify-center">
+            <div key={tableBanner.id} style={{ animationDelay: '0.45s' }} className="animate-pop relative overflow-hidden flex items-center gap-3.5 pl-4 pr-6 py-3 rounded-2xl border border-orange-300/30 bg-gradient-to-b from-[#2a130b]/95 to-[#120705]/95 shadow-[0_18px_44px_rgba(0,0,0,0.65),0_0_32px_rgba(249,115,22,0.2),inset_0_1px_0_rgba(255,255,255,0.08)]">
+                <div className="absolute inset-x-6 bottom-0 h-px bg-gradient-to-r from-transparent via-orange-400/80 to-transparent"></div>
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-b from-amber-400/25 to-orange-600/15 border border-orange-300/35 flex items-center justify-center shrink-0 text-amber-300">
+                    <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z" />
+                    </svg>
+                </div>
                 <div className="min-w-0 text-left">
-                    <div className={`text-sm sm:text-base font-black uppercase tracking-wider leading-tight ${
-                        isBurn ? 'text-transparent bg-clip-text bg-gradient-to-r from-yellow-200 via-orange-300 to-amber-400' : 'text-white'
-                    }`}>
+                    <div className="text-base sm:text-lg font-black tracking-wide leading-tight text-transparent bg-clip-text bg-gradient-to-b from-amber-100 to-orange-400">
                         {tableBanner.title}
                     </div>
                     {tableBanner.sub && (
-                        <div className={`text-[11px] sm:text-xs font-semibold leading-snug mt-0.5 ${
-                            isBurn ? 'text-orange-200/85' : 'text-red-200/85'
-                        }`}>
+                        <div className="text-[11px] sm:text-xs font-medium leading-snug mt-0.5 text-orange-100/70 truncate">
                             {tableBanner.sub}
                         </div>
                     )}
@@ -510,63 +486,32 @@ const TopOverlays = ({ tableBanner }) => {
     );
 };
 
+const LOG_STYLES = {
+    system: { badge: 'bg-amber-500/15 text-amber-300 border-amber-400/30', accent: 'border-l-amber-400/70', text: 'text-amber-100/90' },
+    take: { badge: 'bg-red-500/20 text-red-300 border-red-400/35', accent: 'border-l-red-400/80', text: 'text-red-100' },
+    finish: { badge: 'bg-yellow-500/20 text-yellow-300 border-yellow-400/35', accent: 'border-l-yellow-400/80', text: 'text-yellow-100' },
+    burn: { badge: 'bg-orange-500/20 text-orange-300 border-orange-400/35', accent: 'border-l-orange-400/80', text: 'text-orange-100' },
+    skip: { badge: 'bg-purple-500/20 text-purple-300 border-purple-400/35', accent: 'border-l-purple-400/80', text: 'text-purple-100' },
+    joker: { badge: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/35', accent: 'border-l-fuchsia-400/80', text: 'text-fuchsia-100' },
+    play: { badge: 'bg-white/[0.08] text-yellow-200/85 border-white/15', accent: 'border-l-yellow-400/55', text: 'text-gray-200' }
+};
+
+// Ganze Satzteile aus PlayingPhase.js / config.js (de + en), damit Spielernamen nichts auslösen.
+// "take" steht vor "joker", weil ein aufgenommener Joker eine Aufnahme ist.
+const LOG_PATTERNS = [
+    ['system', /hat das spiel verlassen|wegen inaktivität|left the game|for inactivity|karten verteilt|cards dealt|(fängt|fängst) an!|\bstarts?!/],
+    ['take', /nimmt (den )?stapel|picks up (the )?pile|takes pile|spezialkarte beenden|with a special card/],
+    ['finish', /ist fertig \(|finished \(/],
+    ['burn', /[- ]burn!|verbrennt den stapel|burns the pile|vierling!|4-of-a-kind!|ist nochmal dran|plays again/],
+    ['skip', /überspringt \d+x|skips \d+x/],
+    ['joker', /(hat|played) (\d+x )?joker|\d+x joker/]
+];
+
 const getLogMeta = (raw) => {
-    const text = String(raw || '');
-    const lower = text.toLowerCase();
-    if (lower.includes('joker')) {
-        return {
-            kind: 'joker',
-            badge: 'bg-fuchsia-500/18 text-fuchsia-300 border-fuchsia-400/35',
-            accent: 'border-l-fuchsia-400/80',
-            text: 'text-fuchsia-100'
-        };
-    }
-    if (lower.includes('vierling') || lower.includes('verbrennt') || lower.includes('verbrannt') || lower.includes('burn') || lower.includes('4-of-a-kind') || lower.includes('nochmal dran') || lower.includes('plays again')) {
-        return {
-            kind: 'burn',
-            badge: 'bg-orange-500/18 text-orange-300 border-orange-400/35',
-            accent: 'border-l-orange-400/85',
-            text: 'text-orange-100'
-        };
-    }
-    if (lower.includes('fertig') || lower.includes('alle karten') || lower.includes('finished')) {
-        return {
-            kind: 'finish',
-            badge: 'bg-yellow-500/18 text-yellow-300 border-yellow-400/35',
-            accent: 'border-l-yellow-400/85',
-            text: 'text-yellow-100'
-        };
-    }
-    if (lower.includes('überspringt') || lower.includes('skips')) {
-        return {
-            kind: 'skip',
-            badge: 'bg-purple-500/18 text-purple-300 border-purple-400/35',
-            accent: 'border-l-purple-400/80',
-            text: 'text-purple-100'
-        };
-    }
-    if (lower.includes('aufnehmen') || lower.includes('nimmt') || lower.includes('picks up') || lower.includes('takes') || lower.includes('spezialkarte') || lower.includes('special card') || lower.includes('falsch') || lower.includes('missed')) {
-        return {
-            kind: 'take',
-            badge: 'bg-red-500/18 text-red-300 border-red-400/35',
-            accent: 'border-l-red-400/80',
-            text: 'text-red-100'
-        };
-    }
-    if (lower.includes('verlassen') || lower.includes('entfernt') || lower.includes('left the game') || lower.includes('inactivity') || lower.includes('karten verteilt') || lower.includes('cards dealt') || lower.includes('fängt an') || lower.includes('starts')) {
-        return {
-            kind: 'system',
-            badge: 'bg-amber-500/15 text-amber-300 border-amber-400/30',
-            accent: 'border-l-amber-400/70',
-            text: 'text-amber-100/90'
-        };
-    }
-    return {
-        kind: 'play',
-        badge: 'bg-white/[0.08] text-yellow-200/85 border-white/15',
-        accent: 'border-l-yellow-400/55',
-        text: 'text-gray-200'
-    };
+    const text = String(raw || '').toLowerCase();
+    const match = LOG_PATTERNS.find(([, pattern]) => pattern.test(text));
+    const kind = match ? match[0] : 'play';
+    return { kind, ...LOG_STYLES[kind] };
 };
 
 const LogCategoryIcon = ({ kind }) => {
@@ -620,7 +565,8 @@ const LogCategoryIcon = ({ kind }) => {
 const ActionPanel = ({ me, history, lang, simulationSpeed, setSimulationSpeed, isOnline, roundNumber = 1 }) => {
     const [isCollapsed, setIsCollapsed] = React.useState(false);
     const [showMobileHistory, setShowMobileHistory] = React.useState(false);
-    const removeLogEmojis = (text) => String(text || '').replace(/[\u{1F300}-\u{1FAFF}]|[\u{2600}-\u{27BF}]|\uFE0F|\u200D/gu, '').trim();
+    // Kartensymbole (♠♣♥♦) bleiben erhalten
+    const removeLogEmojis = (text) => String(text || '').replace(/[\u{1F300}-\u{1FAFF}]|(?![\u2660\u2663\u2665\u2666])[\u{2600}-\u{27BF}]|\uFE0F|\u200D/gu, '').trim();
 
     const entries = history.slice(0, 20);
     const roundLabel = (window.TRANSLATIONS[lang] && window.TRANSLATIONS[lang].roundLabel) || (lang === 'en' ? 'Round' : 'Runde');
@@ -724,7 +670,7 @@ const ActionPanel = ({ me, history, lang, simulationSpeed, setSimulationSpeed, i
                                 const meta = getLogMeta(clean);
                                 return (
                                     <div
-                                        key={`${history.length - i}-${i}`}
+                                        key={history.length - i}
                                         className={`flex items-center gap-2 rounded-xl px-2 py-1.5 text-[10px] sm:text-xs leading-snug border-l-2 ${meta.accent} ${i === 0 ? 'bg-yellow-500/12 border border-yellow-500/25 animate-log-in' : 'bg-white/[0.025] border border-transparent hover:bg-white/[0.05]'}`}
                                     >
                                         <span className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${meta.badge}`}>
@@ -747,7 +693,7 @@ const ActionPanel = ({ me, history, lang, simulationSpeed, setSimulationSpeed, i
                         <div className="flex justify-between gap-1.5">
                             <button onClick={() => setSimulationSpeed(5)} className={`flex-1 py-2 rounded-lg text-[10px] sm:text-xs font-black transition-all ${simulationSpeed === 5 ? 'bg-yellow-400 text-black shadow-[0_0_12px_rgba(250,204,21,0.45)]' : 'bg-white/10 text-white hover:bg-white/20'}`}>5x</button>
                             <button onClick={() => setSimulationSpeed(10)} className={`flex-1 py-2 rounded-lg text-[10px] sm:text-xs font-black transition-all ${simulationSpeed === 10 ? 'bg-yellow-400 text-black shadow-[0_0_12px_rgba(250,204,21,0.45)]' : 'bg-white/10 text-white hover:bg-white/20'}`}>10x</button>
-                            <button onClick={() => setSimulationSpeed('skip')} className={`flex-1 py-2 rounded-lg text-[10px] sm:text-xs font-black transition-all ${simulationSpeed === 'skip' ? 'bg-red-500 text-white shadow-[0_0_12px_rgba(239,68,68,0.45)]' : 'bg-red-500/20 text-red-200 border border-red-500/30 hover:bg-red-500/40'}`}>Skip</button>
+                            <button onClick={() => setSimulationSpeed('skip')} className={`flex-1 py-2 rounded-lg text-[10px] sm:text-xs font-black transition-all ${simulationSpeed === 'skip' ? 'bg-red-500 text-white shadow-[0_0_12px_rgba(239,68,68,0.45)]' : 'bg-red-500/20 text-red-200 border border-red-500/30 hover:bg-red-500/40'}`}>{lang === 'de' ? 'Sofort' : 'Skip'}</button>
                         </div>
                     </div>
                 )}
@@ -884,7 +830,7 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => {
                                 title: 'Reset',
                                 tag: '2',
                                 tagClass: 'bg-yellow-400/15 text-yellow-300 border-yellow-400/35',
-                                desc: lang === 'en' ? 'Playable on any card. Resets the pile value.' : 'Auf alles spielbar. Startet den Stapel neu.'
+                                desc: lang === 'en' ? 'Playable on any card. The next player may play anything.' : 'Auf alles spielbar. Danach darf jede Karte folgen.'
                             },
                             {
                                 id: '5',
@@ -892,7 +838,7 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => {
                                 title: lang === 'en' ? 'Invisible' : 'Unsichtbar',
                                 tag: '5',
                                 tagClass: 'bg-slate-400/15 text-slate-200 border-slate-300/35',
-                                desc: lang === 'en' ? 'Transparent — next player beats the card below.' : 'Durchsichtig — der Nächste überbietet die Karte darunter.'
+                                desc: lang === 'en' ? 'Playable on any card. Transparent: the card below still counts (including a 7).' : 'Auf alles spielbar. Durchsichtig: Es zählt weiter die Karte darunter (auch eine 7).'
                             },
                             {
                                 id: '7',
@@ -900,7 +846,7 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => {
                                 title: lang === 'en' ? 'Lower (≤ 7)' : 'Runter (≤ 7)',
                                 tag: '7',
                                 tagClass: 'bg-sky-500/15 text-sky-300 border-sky-400/35',
-                                desc: lang === 'en' ? 'Next card MUST be 7 or lower.' : 'Die nächste Karte MUSS 7 oder kleiner sein.'
+                                desc: lang === 'en' ? 'Playable on any card. The next card MUST be 7 or lower.' : 'Auf alles spielbar. Die nächste Karte MUSS 7 oder kleiner sein.'
                             },
                             {
                                 id: '8',
@@ -908,7 +854,7 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => {
                                 title: lang === 'en' ? 'Skip' : 'Aussetzen',
                                 tag: '8',
                                 tagClass: 'bg-purple-500/15 text-purple-300 border-purple-400/35',
-                                desc: lang === 'en' ? 'Skips the next player (multiple 8s skip multiple).' : 'Überspringt den nächsten Spieler.'
+                                desc: lang === 'en' ? 'Skips the next player; multiple 8s skip multiple. With two players you go again.' : 'Überspringt den nächsten Spieler, mehrere 8er entsprechend mehrere. Zu zweit bist du nochmal dran.'
                             },
                             {
                                 id: '10',
@@ -916,7 +862,7 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => {
                                 title: 'Burn',
                                 tag: '10',
                                 tagClass: 'bg-orange-500/15 text-orange-300 border-orange-400/35',
-                                desc: lang === 'en' ? 'Burns the entire pile and you play again!' : 'Verbrennt den Stapel und du bist nochmal dran!'
+                                desc: lang === 'en' ? 'Burns the pile and you play again. Not playable while 7 or lower applies.' : 'Verbrennt den Stapel und du bist nochmal dran. Nicht spielbar, solange 7 oder kleiner gilt.'
                             },
                             {
                                 id: '4x',
@@ -924,7 +870,7 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => {
                                 title: lang === 'en' ? '4-of-a-Kind' : 'Vierling',
                                 tag: '4×',
                                 tagClass: 'bg-amber-500/15 text-amber-300 border-amber-400/35',
-                                desc: lang === 'en' ? 'Four matching ranks in a row also burn the pile!' : 'Vier gleiche Karten am Stück verbrennen den Stapel ebenfalls!'
+                                desc: lang === 'en' ? 'Four of the same rank in a row burn the pile too. Jokers count, 5s in between do not matter.' : 'Vier gleiche Werte am Stück verbrennen den Stapel ebenfalls. Joker zählen mit, 5er dazwischen stören nicht.'
                             },
                             {
                                 id: 'joker',
@@ -932,7 +878,7 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => {
                                 title: 'Joker',
                                 tag: lang === 'en' ? 'Wild' : 'Wunsch',
                                 tagClass: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-400/35',
-                                desc: lang === 'en' ? 'Wild card — choose any valid rank (except 10). Cannot be your final winning card.' : 'Wunschkarte — wähle jeden gültigen Wert (ausser 10). Kann nicht als letzte Karte beendet werden.'
+                                desc: lang === 'en' ? 'Wild card — choose any valid rank (except 10). Can also be added to matching cards.' : 'Wunschkarte — wähle jeden gültigen Wert (ausser 10). Lässt sich auch zu gleichen Karten dazulegen.'
                             }
                         ].map((rule, idx) => (
                             <div
@@ -953,6 +899,21 @@ const RulesModalBox = ({ setShowRulesModal, lang }) => {
                                 </div>
                             </div>
                         ))}
+                    </div>
+
+                    <div className="mt-2.5 lg:mt-3 rounded-2xl border border-yellow-400/20 bg-black/30 p-3 space-y-1.5 text-[11px] sm:text-xs leading-snug text-gray-300/90">
+                        <p>
+                            <span className="font-black text-yellow-300">{lang === 'en' ? 'Last card: ' : 'Letzte Karte: '}</span>
+                            {lang === 'en'
+                                ? 'You cannot finish with 2, 5, 7, 8, 10 or a Joker, otherwise you pick up the pile. Exception: a 10 flipped from your face-down cards, unless 7 or lower applies.'
+                                : 'Mit 2, 5, 7, 8, 10 oder Joker kannst du nicht beenden, sonst nimmst du den Stapel auf. Ausnahme: eine blind aufgedeckte 10, solange nicht 7 oder kleiner gilt.'}
+                        </p>
+                        <p>
+                            <span className="font-black text-yellow-300">{lang === 'en' ? 'Picking up: ' : 'Aufnehmen: '}</span>
+                            {lang === 'en'
+                                ? 'If your hand is empty, you also take one of your face-up cards (or several of the same rank).'
+                                : 'Ist deine Hand leer, nimmst du zusätzlich eine deiner offenen Karten mit (oder mehrere gleiche).'}
+                        </p>
                     </div>
                 </div>
 

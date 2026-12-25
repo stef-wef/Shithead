@@ -5,9 +5,9 @@ const { useState, useEffect, useMemo, useRef, Card, RulesButton, RulesModalBox, 
 
 const SetupPhase = ({ gameState, setGameState }) => {
     const [selectedCards, setSelectedCards] = useState([]);
-    const [hostLeft, setHostLeft] = useState(false);
     const sentSetupRef = useRef(null);
-    const [setupProgress, setSetupProgress] = useState(null); // { readyCount, totalCount }
+    const [readyCount, setReadyCount] = useState(null);
+    const [serverCount, setServerCount] = useState(Infinity); // Spielerzahl laut Server
 
     const [showRulesModal, setShowRulesModal] = useState(false);
     const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -15,78 +15,106 @@ const SetupPhase = ({ gameState, setGameState }) => {
     const me = gameState.players.find(p => p.id === 'player');
     const lang = gameState.language || 'de';
 
+    const isWaiting = !!(gameState.isOnline && gameState.isWaitingForOthers);
+    const tooFewPlayers = !!gameState.isOnline && Math.min(gameState.players.length, serverCount) < 2;
+
+    // Warte-Zustand aus einer abgebrochenen Runde verwerfen (nach F5 existiert hier noch kein Socket, dann bleibt er gültig)
     useEffect(() => {
-        if (gameState.isOnline && window.gameSocket) {
-            const onAllSetupReady = (data) => {
-                setGameState(prev => {
-                    const nextState = { ...prev };
-                    nextState.players = data.players.map(p => {
-                        let mappedId = p.id;
-                        if (p.id === window.gameSocket.id) mappedId = 'player';
-
-                        const oldPlayer = prev.players.find(oldP => oldP.realId === p.id || oldP.id === mappedId);
-
-                        return {
-                            ...p,
-                            id: mappedId,
-                            realId: p.id,
-                            isBot: false,
-                            finishedRank: oldPlayer?.finishedRank ?? null,
-                            faceDown: oldPlayer?.faceDown || [],
-                            faceUp: p.faceUp || [],
-                            hand: p.hand || []
-                        };
-                    });
-                    nextState.currentPlayerIndex = data.startIndex;
-                    nextState.phase = 'playing';
-                    nextState.isWaitingForOthers = false;
-                    const starter = nextState.players[data.startIndex];
-                    if (starter) {
-                        const starterLog = starter.id === 'player'
-                            ? window.TRANSLATIONS[lang].logYouTurn
-                            : `${starter.name} ${window.TRANSLATIONS[lang].logTurn}`;
-                        nextState.history = [starterLog, ...(prev.history || [])];
-                    }
-                    return window.sanitizeGameState ? window.sanitizeGameState(nextState) : nextState;
-                });
-            };
-
-            const onSetupProgress = (data) => {
-                if (data && typeof data.readyCount === 'number' && typeof data.totalCount === 'number') {
-                    setSetupProgress(data);
-                }
-            };
-
-            const onPlayerLeftSetup = (data) => {
-                setGameState(prev => {
-                    const remaining = prev.players.filter(p => (p.realId || p.id) !== data.playerId);
-                    if (remaining.length < 2) {
-                        setHostLeft(true);
-                    }
-                    return { ...prev, players: remaining };
-                });
-            };
-
-            // Ging die Kartenwahl bei einem Verbindungsabbruch verloren, nach dem Rejoin erneut senden
-            const onRejoined = (data) => {
-                const mine = (data.players || []).find(p => p.id === data.newSocketId);
-                if (data.roomPhase === 'setup' && sentSetupRef.current && mine && !mine.isSetupReady) {
-                    window.gameSocket.emit("setup_ready", sentSetupRef.current);
-                }
-            };
-
-            window.gameSocket.on("rejoin_success", onRejoined);
-            window.gameSocket.on("all_setup_ready", onAllSetupReady);
-            window.gameSocket.on("setup_progress", onSetupProgress);
-            window.gameSocket.on("player_left_game", onPlayerLeftSetup);
-
-            return () => {
-                window.gameSocket.off("rejoin_success", onRejoined);
-                window.gameSocket.off("all_setup_ready", onAllSetupReady);
-                window.gameSocket.off("setup_progress", onSetupProgress);
-                window.gameSocket.off("player_left_game", onPlayerLeftSetup);
-            };
+        if (gameState.isWaitingForOthers && window.gameSocket) {
+            setGameState(prev => ({ ...prev, isWaitingForOthers: false }));
         }
+    }, []);
+
+    useEffect(() => {
+        if (!gameState.isOnline) return;
+
+        const onAllSetupReady = (data) => {
+            setGameState(prev => {
+                if (prev.phase !== 'setup') return prev;
+                const nextState = { ...prev };
+                nextState.players = data.players.map(p => {
+                    const mappedId = p.id === window.gameSocket.id ? 'player' : p.id;
+                    const oldPlayer = prev.players.find(oldP => oldP.realId === p.id || oldP.id === mappedId);
+
+                    return {
+                        ...p,
+                        id: mappedId,
+                        realId: p.id,
+                        isBot: false,
+                        finishedRank: oldPlayer?.finishedRank ?? null,
+                        faceDown: oldPlayer?.faceDown || [],
+                        faceUp: p.faceUp || [],
+                        hand: p.hand || []
+                    };
+                });
+                nextState.currentPlayerIndex = data.startIndex;
+                nextState.phase = 'playing';
+                nextState.isWaitingForOthers = false;
+                nextState.tableBanner = null;
+                nextState.burningPile = [];
+                const starter = nextState.players[data.startIndex];
+                if (starter) {
+                    const starterLog = starter.id === 'player'
+                        ? window.TRANSLATIONS[lang].logYouTurn
+                        : `${starter.name} ${window.TRANSLATIONS[lang].logTurn}`;
+                    nextState.history = [starterLog, ...(prev.history || [])];
+                }
+                return window.sanitizeGameState ? window.sanitizeGameState(nextState) : nextState;
+            });
+        };
+
+        const onSetupProgress = (data) => {
+            if (!data || typeof data.readyCount !== 'number' || typeof data.totalCount !== 'number') return;
+            setReadyCount(data.readyCount);
+            setServerCount(data.totalCount);
+        };
+
+        const onPlayerLeftSetup = (data) => {
+            setGameState(prev => ({
+                ...prev,
+                players: prev.players.filter(p => p.id === 'player' || (p.realId || p.id) !== data.playerId)
+            }));
+        };
+
+        // Nach dem Rejoin gilt der Server-Stand: verlorene Kartenwahl erneut senden oder neu wählen lassen
+        const onRejoined = (data) => {
+            const mine = (data.players || []).find(p => p.id === data.newSocketId);
+            if (data.roomPhase !== 'setup' || !mine) return;
+            let isReady = !!mine.isSetupReady;
+            if (!isReady && sentSetupRef.current) {
+                window.gameSocket.emit("setup_ready", sentSetupRef.current);
+                isReady = true;
+            }
+            setGameState(prev => prev.phase === 'setup' ? { ...prev, isWaitingForOthers: isReady } : prev);
+        };
+
+        const handlers = {
+            rejoin_success: onRejoined,
+            all_setup_ready: onAllSetupReady,
+            setup_progress: onSetupProgress,
+            player_left_game: onPlayerLeftSetup
+        };
+        let socket = null;
+        const detach = () => {
+            if (socket) Object.entries(handlers).forEach(([name, fn]) => socket.off(name, fn));
+        };
+        const attach = () => {
+            detach();
+            socket = window.gameSocket || null;
+            if (socket) Object.entries(handlers).forEach(([name, fn]) => socket.on(name, fn));
+            return !!socket;
+        };
+
+        // main.js legt den Socket nach F5 erst nach diesem Effekt an und räumt dort 'rejoin_success' ab -> danach (erneut) anmelden
+        attach();
+        let timer = null;
+        const attachLater = () => { if (!attach()) timer = setTimeout(attachLater, 100); };
+        timer = setTimeout(attachLater, 0);
+
+        return () => {
+            clearTimeout(timer);
+            detach();
+        };
     }, [gameState.isOnline, setGameState, lang]);
 
     const sortedHand = useMemo(() => {
@@ -110,7 +138,7 @@ const SetupPhase = ({ gameState, setGameState }) => {
     }
 
     const toggleSelection = (card) => {
-        if (gameState.isWaitingForOthers || hostLeft) return;
+        if (isWaiting || tooFewPlayers) return;
         if (selectedCards.find(c => c.id === card.id)) {
             setSelectedCards(selectedCards.filter(c => c.id !== card.id));
         } else if (selectedCards.length < 3) {
@@ -119,41 +147,48 @@ const SetupPhase = ({ gameState, setGameState }) => {
     };
 
     const confirmSetup = () => {
-        if (selectedCards.length !== 3) return;
-        if (gameState.isOnline && window.gameSocket) {
-            const remainingHand = me.hand.filter(c => !selectedCards.find(sc => sc.id === c.id));
-            sentSetupRef.current = { roomCode: gameState.roomCode, faceUpCards: selectedCards, handCards: remainingHand };
+        if (selectedCards.length !== 3 || isWaiting || tooFewPlayers) return;
+        const isChosen = (c) => selectedCards.some(sc => sc.id === c.id);
+
+        if (gameState.isOnline) {
+            if (!window.gameSocket || sentSetupRef.current) return;
+            sentSetupRef.current = {
+                roomCode: gameState.roomCode,
+                faceUpCards: selectedCards,
+                handCards: me.hand.filter(c => !isChosen(c))
+            };
             window.gameSocket.emit("setup_ready", sentSetupRef.current);
             setGameState(prev => ({ ...prev, isWaitingForOthers: true }));
-        } else {
-            setGameState(prev => {
-                const nextState = { ...prev };
-                const player = nextState.players.find(p => p.id === 'player');
-                player.faceUp = selectedCards;
-                player.hand = player.hand.filter(c => !selectedCards.find(sc => sc.id === c.id));
-                nextState.players.filter(p => p.isBot).forEach(bot => {
-                    const botSorted = [...bot.hand].sort((a, b) => {
-                        const valA = a.rank === 'Joker' ? 100 : window.RANK_VALUES[a.rank];
-                        const valB = b.rank === 'Joker' ? 100 : window.RANK_VALUES[b.rank];
-                        return valB - valA;
-                    });
-                    bot.faceUp = botSorted.slice(0, 3);
-                    bot.hand = bot.hand.filter(c => !bot.faceUp.find(fc => fc.id === c.id));
-                });
-                nextState.phase = 'playing';
-                return nextState;
-            });
+            return;
         }
+
+        const sortValue = (c) => c.rank === 'Joker' ? 100 : window.RANK_VALUES[c.rank];
+        setGameState(prev => {
+            if (prev.phase !== 'setup') return prev;
+            return {
+                ...prev,
+                phase: 'playing',
+                isWaitingForOthers: false,
+                tableBanner: null,
+                burningPile: [],
+                players: prev.players.map(p => {
+                    if (p.id === 'player') {
+                        return { ...p, faceUp: selectedCards, hand: p.hand.filter(c => !isChosen(c)) };
+                    }
+                    const faceUp = [...p.hand].sort((a, b) => sortValue(b) - sortValue(a)).slice(0, 3);
+                    return { ...p, faceUp, hand: p.hand.filter(c => !faceUp.some(fc => fc.id === c.id)) };
+                })
+            };
+        });
     };
 
+    const isComplete = selectedCards.length === 3;
     const remainingCount = 3 - selectedCards.length;
-    const waitTitle = gameState.isOnline
-        ? (lang === 'de' ? 'Warte auf Mitspieler...' : 'Waiting for players...')
-        : (lang === 'de' ? 'Warte...' : 'Waiting...');
+    const totalCount = Math.min(gameState.players.length, serverCount);
 
     return (
         <div className="fixed inset-0 flex flex-col items-center justify-center p-3 sm:p-4 modal-backdrop-blur z-50 overflow-hidden">
-            {hostLeft && (
+            {tooFewPlayers && (
                 <div className="absolute inset-0 z-[99999] modal-backdrop-blur flex items-center justify-center p-4 animate-fade-in">
                     <div className="modal-velvet border-orange-500/50 p-7 sm:p-8 rounded-[2rem] max-w-sm w-full max-h-[92dvh] overflow-y-auto text-center animate-pop">
                         <div className="w-16 h-16 mx-auto bg-orange-500/15 rounded-2xl flex items-center justify-center mb-4 border border-orange-400/45">
@@ -197,17 +232,38 @@ const SetupPhase = ({ gameState, setGameState }) => {
                 />
             )}
 
-            <div className="modal-velvet p-4 sm:p-8 rounded-[1.75rem] sm:rounded-[2rem] flex flex-col items-center text-center max-w-6xl w-full max-h-[92dvh] overflow-y-auto custom-scrollbar animate-pop transition-all duration-300">
+            <div className="modal-velvet p-3 sm:p-8 rounded-[1.75rem] sm:rounded-[2rem] flex flex-col items-center text-center max-w-6xl w-full max-h-[92dvh] overflow-y-auto overflow-x-hidden custom-scrollbar animate-pop">
 
-                {gameState.isWaitingForOthers ? (
-                    <div className="flex flex-col items-center justify-center py-10 px-4">
-                        <div className="w-12 h-12 border-4 border-yellow-500/25 border-t-yellow-400 rounded-full animate-spin mb-5"></div>
-                        <h2 className="text-2xl sm:text-3xl font-black text-yellow-400 tracking-wider uppercase">
-                            {waitTitle}
+                {isWaiting ? (
+                    <div className="flex flex-col items-center justify-center py-8 sm:py-10 px-4 animate-fade-in">
+                        {isComplete ? (
+                            <div className="flex items-center justify-center gap-2 sm:gap-3 mb-6">
+                                {selectedCards.map(card => (
+                                    <Card key={card.id} card={card} small={true} disabled={true} className="ring-2 ring-emerald-400/60" />
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="w-12 h-12 border-4 border-yellow-500/25 border-t-yellow-400 rounded-full animate-spin mb-5"></div>
+                        )}
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-black uppercase tracking-wider mb-3">
+                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                            {lang === 'de' ? 'Du bist bereit' : "You're ready"}
+                        </div>
+                        <h2 className="text-xl sm:text-3xl font-black text-yellow-400 tracking-wider uppercase">
+                            {lang === 'de' ? 'Warte auf Mitspieler...' : 'Waiting for players...'}
                         </h2>
-                        {setupProgress && (
-                            <div className="mt-4 px-4 py-1.5 rounded-full bg-yellow-500/15 border border-yellow-400/35 text-yellow-200 text-xs sm:text-sm font-bold">
-                                {setupProgress.readyCount} / {setupProgress.totalCount} {lang === 'de' ? 'bereit' : 'ready'}
+                        {readyCount !== null && (
+                            <div className="mt-4 flex flex-col items-center gap-2">
+                                <div className="flex gap-1.5">
+                                    {Array.from({ length: totalCount }, (_, i) => (
+                                        <span key={i} className={`w-7 h-1.5 rounded-full transition-colors duration-300 ${i < readyCount ? 'bg-emerald-400' : 'bg-white/15'}`}></span>
+                                    ))}
+                                </div>
+                                <span className="text-yellow-200/85 text-xs sm:text-sm font-bold tabular-nums">
+                                    {Math.min(readyCount, totalCount)} / {totalCount} {lang === 'de' ? 'bereit' : 'ready'}
+                                </span>
                             </div>
                         )}
                         <p className="text-gray-300/70 text-xs sm:text-sm mt-3">
@@ -216,25 +272,29 @@ const SetupPhase = ({ gameState, setGameState }) => {
                     </div>
                 ) : (
                     <>
-                        <div className="mb-5 sm:mb-7">
+                        <div className="mb-6 sm:mb-7 pt-1">
                             <h2 className="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 to-yellow-500 uppercase tracking-tight">
                                 {window.TRANSLATIONS[lang].setupTitle}
                             </h2>
                             <p className="text-gray-300/85 text-xs sm:text-base font-medium mt-1">
                                 {window.TRANSLATIONS[lang].setupDesc}
                             </p>
+                            <div className="flex justify-center gap-1.5 mt-3" aria-hidden="true">
+                                {[0, 1, 2].map(i => (
+                                    <span key={i} className={`w-8 h-1.5 rounded-full transition-all duration-200 ${i < selectedCards.length ? 'bg-yellow-400 shadow-[0_0_10px_rgba(250,204,21,0.55)]' : 'bg-white/15'}`}></span>
+                                ))}
+                            </div>
                         </div>
 
-                        <div className="flex flex-row flex-wrap lg:flex-nowrap justify-center gap-2 sm:gap-3 mb-6 sm:mb-8 w-full max-w-[360px] sm:max-w-none mx-auto">
+                        <div className="flex flex-row flex-wrap lg:flex-nowrap justify-center gap-x-1 gap-y-6 sm:gap-3 mb-6 sm:mb-8 w-full">
                             {sortedHand.map(card => {
-                                const isSelected = !!selectedCards.find(c => c.id === card.id);
+                                const isSelected = selectedCards.some(c => c.id === card.id);
                                 return (
-                                    <div key={card.id} className="shrink-0">
+                                    <div key={card.id} className={`shrink-0 transition-opacity duration-200 ${isComplete && !isSelected ? 'opacity-45' : ''}`}>
                                         <Card
                                             card={card}
                                             onClick={() => toggleSelection(card)}
                                             selected={isSelected}
-                                            className={`cursor-pointer transition-all duration-200 ${!isSelected ? 'hover:-translate-y-2 hover:scale-105' : ''}`}
                                         />
                                     </div>
                                 );
@@ -243,10 +303,10 @@ const SetupPhase = ({ gameState, setGameState }) => {
 
                         <button
                             onClick={confirmSetup}
-                            disabled={selectedCards.length !== 3}
-                            className={`px-8 py-3.5 sm:py-4 rounded-xl font-black text-base sm:text-xl transition-all uppercase tracking-widest w-full max-w-sm ${selectedCards.length === 3 ? 'btn-gold' : 'bg-white/[0.06] text-gray-400 border border-white/10 cursor-not-allowed'}`}
+                            disabled={!isComplete}
+                            className={`shrink-0 mb-1 px-8 py-3.5 sm:py-4 rounded-xl font-black text-base sm:text-xl transition-all uppercase tracking-widest w-full max-w-sm ${isComplete ? 'btn-gold' : 'bg-white/[0.06] text-gray-400 border border-white/10 cursor-not-allowed'}`}
                         >
-                            {selectedCards.length === 3
+                            {isComplete
                                 ? window.TRANSLATIONS[lang].startPlay
                                 : window.TRANSLATIONS[lang].chooseMore.replace('{}', String(remainingCount))}
                         </button>

@@ -224,7 +224,12 @@ const AnimationsLayer = ({ animatingCards, animatingDraws, burningPile, ANIMATIO
             )}
             {animatingCards.map((card, i) => (
                 <div key={`anim-${card.id}-${i}`} className="absolute rounded-xl animate-throw" style={card.animationStyle}>
-                    <Card card={card} />
+                    {card.blind === 'ok' ? (
+                        <div className="throw-flip relative">
+                            <div className="reveal-face"><Card card={card} /></div>
+                            <div className="reveal-face reveal-face-back absolute inset-0"><Card hidden={true} /></div>
+                        </div>
+                    ) : <Card card={card} hidden={card.blind === 'fail'} />}
                 </div>
             ))}
             {isBurning && (
@@ -239,7 +244,7 @@ const AnimationsLayer = ({ animatingCards, animatingDraws, burningPile, ANIMATIO
                     })}
                 </div>
             )}
-            {animatingDraws.map((card, i) => (
+            {animatingDraws.filter(c => !c.ghost).map((card, i) => (
                 <div key={`draw-${card.id || i}-${i}`} className="absolute rounded-xl shadow-2xl animate-draw" style={{ zIndex: 1000 + i, ...card.animationStyle }}>
                     <Card card={card} hidden={!card.showFace} />
                 </div>

@@ -18,147 +18,578 @@ const AVATAR_COLORS = [
     'from-rose-400 to-red-600 text-white'
 ];
 
+// Merkt sich die aktuelle Lobby, falls das Overlay beim Wechsel Desktop <-> Mobil neu aufgebaut wird
+const lobbySession = { code: null };
+
+const LOBBY_ICON_PATHS = {
+    close: 'M6 6l12 12M18 6L6 18',
+    back: 'M10 19l-7-7 7-7M3 12h18',
+    plus: 'M12 5v14M5 12h14',
+    refresh: 'M4 4v5h5M20 20v-5h-5M5.1 15a7.5 7.5 0 0013.4 1.5M18.9 9A7.5 7.5 0 005.5 7.5',
+    globe: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c2.5 2.6 3.5 5.7 3.5 9s-1 6.4-3.5 9c-2.5-2.6-3.5-5.7-3.5-9s1-6.4 3.5-9z',
+    lock: 'M7 11h10a2 2 0 012 2v5a2 2 0 01-2 2H7a2 2 0 01-2-2v-5a2 2 0 012-2zM8 11V8a4 4 0 018 0v3',
+    copy: 'M10 8h8a2 2 0 012 2v8a2 2 0 01-2 2h-8a2 2 0 01-2-2v-8a2 2 0 012-2zM16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2',
+    link: 'M10 14a4 4 0 005.7 0l3-3A4 4 0 0013 5.300l-1 1M14 10a4 4 0 00-5.700 0l-3 3A4 4 0 0011 18.700l1-1',
+    share: 'M12 15V4M8 7.500L12 3.500l4 4M5 12v6a2 2 0 002 2h10a2 2 0 002-2v-6',
+    check: 'M5 13l4.500 4.500L19 7',
+    crown: 'M5 18h14l1.500-10-4.700 3.500L12 5l-3.800 6.500L3.500 8 5 18z',
+    exit: 'M14 4H7a2 2 0 00-2 2v12a2 2 0 002 2h7M11 12h10M17.500 8.500L21 12l-3.500 3.500',
+    alert: 'M12 8v5M12 16.500v.01M12 3a9 9 0 100 18 9 9 0 000-18z'
+};
+
+const LobbyIcon = ({ name, className = 'w-4 h-4' }) => (
+    <svg className={`${className} shrink-0`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={LOBBY_ICON_PATHS[name]} />
+    </svg>
+);
+
+// Sitzplätze als kleine Spielkarten: gold = besetzt, Umriss = frei
+const LobbySeats = ({ filled, total, label }) => (
+    <span className="inline-flex items-center gap-1 shrink-0" role="img" aria-label={label} title={label}>
+        {Array.from({ length: total }).map((_, i) => (
+            <span
+                key={i}
+                className={`w-2.5 h-3.5 rounded-[3px] border ${i < filled ? 'bg-gradient-to-b from-yellow-300 to-amber-500 border-yellow-200' : 'border-white/30'}`}
+            />
+        ))}
+    </span>
+);
+
 const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoinCode, rejoinRoomCode, frameless = false }) => {
     const { useState, useEffect, useRef } = window;
 
-    const [view, setView] = useState(rejoinRoomCode ? 'auto-rejoin' : (initialJoinCode ? 'auto-join' : 'select'));
-    const [inviteCode, setInviteCode] = useState(rejoinRoomCode || "");
-    const [joinCodeInput, setJoinCodeInput] = useState(rejoinRoomCode || initialJoinCode || "");
-    const [copyState, setCopyState] = useState(null); // 'code' | 'link' | 'share' | null
-    const [lobbyPlayers, setLobbyPlayers] = useState([]);
-    const [errorMessage, setErrorMessage] = useState("");
-    const [isConnecting, setIsConnecting] = useState(false);
-
-    // Server-Status, Live-Ping & Server-Liste
-    const [serverStatus, setServerStatus] = useState('checking'); // 'online' | 'checking' | 'offline' | 'local'
-    const [pingMs, setPingMs] = useState(null);
-    const [serverRooms, setServerRooms] = useState(null);
-    const [activeRooms, setActiveRooms] = useState([]);
-    const [isLoadingRooms, setIsLoadingRooms] = useState(false);
-    const [isPublicLobby, setIsPublicLobby] = useState(true);
-    const [lobbyNameInput, setLobbyNameInput] = useState("");
-    const [activeLobbyName, setActiveLobbyName] = useState("");
-    const [privateHintHost, setPrivateHintHost] = useState(null);
-    const quickCodeInputRef = useRef(null);
-
     const isLocalFile = window.location.protocol === 'file:';
     const MAX_PLAYERS = 5;
+    const de = lang === 'de';
+
+    const returnCodeRef = useRef(rejoinRoomCode || lobbySession.code || null);
+
+    // 'select' | 'auto-join' | 'auto-rejoin' | 'host' | 'waiting' | 'kicked'
+    const [view, setView] = useState(returnCodeRef.current ? 'auto-rejoin' : (initialJoinCode ? 'auto-join' : 'select'));
+    const [inviteCode, setInviteCode] = useState('');
+    const [joinCodeInput, setJoinCodeInput] = useState('');
+    const [copyState, setCopyState] = useState(null); // 'code' | 'link' | 'share' | null
+    const [lobbyPlayers, setLobbyPlayers] = useState([]);
+    const [errorMessage, setErrorMessage] = useState('');
+    const [pending, setPendingState] = useState(null); // 'create' | 'return' | Raum-Code des laufenden Beitritts
+    const [isStarting, setIsStarting] = useState(false);
+
+    const [serverStatus, setServerStatus] = useState('checking'); // 'online' | 'checking' | 'offline' | 'local'
+    const [pingMs, setPingMs] = useState(null);
+    const [activeRooms, setActiveRooms] = useState([]);
+    const [isLoadingRooms, setIsLoadingRooms] = useState(false);
+    const [showAllRooms, setShowAllRooms] = useState(false);
+    const [isPublicLobby, setIsPublicLobby] = useState(true);
+    const [lobbyNameInput, setLobbyNameInput] = useState('');
+    const [activeLobbyName, setActiveLobbyName] = useState('');
 
     const translations = {
         de: {
-            title: "Online Multiplayer",
-            descSelect: `Wie möchtest du spielen, ${playerName}?`,
-            hostBtn: "Lobby erstellen",
-            hostSub: "Neuen Raum öffnen & Freunde einladen",
-            joinBtn: "Lobby beitreten",
-            joinSub: "Mit 6-stelligem Raum-Code",
-            hostTitle: "Deine Lobby",
-            roomCode: "Raum-Code",
-            tapToCopy: "Tippen zum Kopieren",
-            codeCopied: "Code kopiert!",
-            copyLinkBtn: "Link kopieren",
-            linkCopied: "Link kopiert!",
-            shareBtn: "Teilen",
-            players: "Spieler",
-            emptySeat: "Freier Platz – lade Freunde ein",
-            startBtn: "Spiel starten",
-            needMoreOne: "Noch 1 Spieler benötigt...",
-            needMoreMany: (n) => `Noch ${n} Spieler benötigt...`,
-            joinTitle: "Lobby beitreten",
-            enterCode: "Raum-Code eingeben",
-            joinRoomBtn: "Beitreten",
+            title: "Online spielen",
+            close: "Schließen",
+            backToMenu: "Zurück zum Menü",
             back: "Zurück",
-            waitingTitle: "Warte auf Host...",
-            waitingDesc: "Sobald alle da sind, startet der Host das Spiel.",
-            loadingPlayers: "Lade Spieler...",
+            openLobbies: "Offene Lobbys",
+            refresh: "Aktualisieren",
+            join: "Beitreten",
+            emptyTitle: "Noch keine offene Lobby",
+            emptyDesc: "Mach den Anfang. Andere sehen deine Lobby sofort hier.",
+            emptyBtn: "Öffentliche Lobby öffnen",
+            offlineTitle: "Server nicht erreichbar",
+            offlineDesc: "Prüfe deine Internetverbindung und versuche es noch einmal.",
+            retry: "Erneut versuchen",
+            moreRooms: "Weitere Räume",
+            showAll: (n) => `Alle ${n} anzeigen`,
+            showLess: "Weniger anzeigen",
+            inGame: "Spiel läuft",
             full: "Voll",
-            youBadge: "Du",
+            codeOnly: "Nur mit Code",
+            seats: (a, b) => `${a} von ${b} Plätzen besetzt`,
+            createTitle: "Lobby erstellen",
+            lobbyName: "Name der Lobby",
+            defaultLobby: `Lobby von ${playerName || 'Host'}`,
+            public: "Öffentlich",
+            private: "Privat",
+            publicHint: "Alle können direkt beitreten.",
+            privateHint: "Beitritt nur mit Code oder Link.",
+            codeTitle: "Code eingeben",
+            roomCode: "Raum-Code",
+            joining: "Lobby wird betreten",
+            hostTitle: "Deine Lobby",
+            lobbyTitle: "Lobby",
+            tapToCopy: "Code kopieren",
+            code: "Code",
+            link: "Link",
+            shareBtn: "Teilen",
+            copied: "Kopiert",
+            shared: "Geteilt",
+            players: "Spieler",
+            free: "Frei",
+            you: "Du",
+            away: "Verbindet",
+            startBtn: "Spiel starten",
+            starting: "Startet",
+            needPlayers: "Warte auf Mitspieler",
+            waitingHost: "Warte, bis der Host startet",
+            leave: "Lobby verlassen",
+            reconnecting: "Verbindung unterbrochen. Verbinde neu",
             kickedTitle: "Entfernt",
             kickedDesc: "Du wurdest aus der Lobby entfernt.",
-            roomNotFound: "Dieser Raum existiert nicht (mehr).",
-            roomFull: "Dieser Raum ist bereits voll (5/5).",
+            roomNotFound: "Diesen Raum gibt es nicht mehr.",
+            lobbyLost: "Deine Lobby gibt es nicht mehr. Die Verbindung war zu lange unterbrochen.",
+            roomFull: "Dieser Raum ist schon voll (5/5).",
             gameInProgress: "In diesem Raum läuft bereits eine Runde.",
-            notEnoughPlayers: "Mindestens 2 Spieler nötig.",
-            lobbyClosedTitle: "Lobby geschlossen",
-            lobbyClosedDesc: "Der Host hat die Lobby aufgelöst.",
-            serverOnline: "Server online",
-            serverChecking: "Verbinde...",
-            serverOffline: "Server offline",
+            notEnoughPlayers: "Zum Starten müssen mindestens 2 Spieler verbunden sein.",
+            connectFailed: "Keine Verbindung zum Server. Bitte versuche es noch einmal.",
+            noAnswer: "Der Server antwortet gerade nicht. Bitte versuche es noch einmal.",
+            serverOnline: "Online",
+            serverChecking: "Verbinde",
+            serverOffline: "Offline",
             serverLocal: "Lokale Datei",
-            roomsActive: (n) => `${n} ${n === 1 ? 'Raum' : 'Räume'} aktiv`,
-            localWarning: "Du hast das Spiel als lokale Datei geöffnet. Für Online-Multiplayer öffne die Server-Adresse im Browser (z.B. http://192.168.X.X:3000)."
+            localWarning: "Das Spiel ist als lokale Datei geöffnet. Öffne für den Online-Modus die Server-Adresse im Browser (z. B. http://192.168.X.X:3000)."
         },
         en: {
-            title: "Online Multiplayer",
-            descSelect: `How do you want to play, ${playerName}?`,
-            hostBtn: "Create Lobby",
-            hostSub: "Open a new room & invite friends",
-            joinBtn: "Join Lobby",
-            joinSub: "With a 6-character room code",
-            hostTitle: "Your Lobby",
-            roomCode: "Room Code",
-            tapToCopy: "Tap to copy",
-            codeCopied: "Code copied!",
-            copyLinkBtn: "Copy Link",
-            linkCopied: "Link copied!",
-            shareBtn: "Share",
-            players: "Players",
-            emptySeat: "Open seat – invite a friend",
-            startBtn: "Start Game",
-            needMoreOne: "Waiting for 1 more player...",
-            needMoreMany: (n) => `Waiting for ${n} more players...`,
-            joinTitle: "Join Lobby",
-            enterCode: "Enter Room Code",
-            joinRoomBtn: "Join",
+            title: "Play Online",
+            close: "Close",
+            backToMenu: "Back to menu",
             back: "Back",
-            waitingTitle: "Waiting for Host...",
-            waitingDesc: "The host will start the game shortly.",
-            loadingPlayers: "Loading players...",
+            openLobbies: "Open lobbies",
+            refresh: "Refresh",
+            join: "Join",
+            emptyTitle: "No open lobby yet",
+            emptyDesc: "Be the first. Others will see your lobby here right away.",
+            emptyBtn: "Open a public lobby",
+            offlineTitle: "Server unreachable",
+            offlineDesc: "Check your internet connection and try again.",
+            retry: "Try again",
+            moreRooms: "Other rooms",
+            showAll: (n) => `Show all ${n}`,
+            showLess: "Show less",
+            inGame: "In game",
             full: "Full",
-            youBadge: "You",
+            codeOnly: "Code only",
+            seats: (a, b) => `${a} of ${b} seats taken`,
+            createTitle: "Create lobby",
+            lobbyName: "Lobby name",
+            defaultLobby: `Lobby by ${playerName || 'Host'}`,
+            public: "Public",
+            private: "Private",
+            publicHint: "Anyone can join directly.",
+            privateHint: "Join with code or link only.",
+            codeTitle: "Enter code",
+            roomCode: "Room code",
+            joining: "Joining lobby",
+            hostTitle: "Your lobby",
+            lobbyTitle: "Lobby",
+            tapToCopy: "Copy code",
+            code: "Code",
+            link: "Link",
+            shareBtn: "Share",
+            copied: "Copied",
+            shared: "Shared",
+            players: "Players",
+            free: "Free",
+            you: "You",
+            away: "Connecting",
+            startBtn: "Start game",
+            starting: "Starting",
+            needPlayers: "Waiting for players",
+            waitingHost: "Waiting for the host to start",
+            leave: "Leave lobby",
+            reconnecting: "Connection lost. Reconnecting",
             kickedTitle: "Removed",
             kickedDesc: "You have been removed from the lobby.",
-            roomNotFound: "This room does not exist (anymore).",
+            roomNotFound: "This room no longer exists.",
+            lobbyLost: "Your lobby no longer exists. The connection was lost for too long.",
             roomFull: "This room is already full (5/5).",
             gameInProgress: "A match is already in progress in this room.",
-            notEnoughPlayers: "At least 2 players are required.",
-            lobbyClosedTitle: "Lobby Closed",
-            lobbyClosedDesc: "The host has closed the lobby.",
-            serverOnline: "Server online",
-            serverChecking: "Connecting...",
-            serverOffline: "Server offline",
+            notEnoughPlayers: "At least 2 connected players are needed to start.",
+            connectFailed: "Could not reach the server. Please try again.",
+            noAnswer: "The server is not responding right now. Please try again.",
+            serverOnline: "Online",
+            serverChecking: "Connecting",
+            serverOffline: "Offline",
             serverLocal: "Local file",
-            roomsActive: (n) => `${n} ${n === 1 ? 'room' : 'rooms'} active`,
-            localWarning: "You opened the game as a local file. For online multiplayer, open the server address in your browser (e.g. http://192.168.X.X:3000)."
+            localWarning: "The game was opened as a local file. For online play, open the server address in your browser (e.g. http://192.168.X.X:3000)."
         }
     };
     const T = translations[lang] || translations.en;
 
-    const currentRoomCode = inviteCode || joinCodeInput;
-    const fullInviteLink = `${window.location.origin}${window.location.pathname}?room=${currentRoomCode}`;
-    const shareText = lang === 'de'
-        ? `Lass uns eine Runde Shithead spielen!\nKomm in meine Lobby (Code: ${currentRoomCode}):`
-        : `Let's play a round of Shithead!\nJoin my lobby (Code: ${currentRoomCode}):`;
+    // Aktuelle Werte für Socket-Callbacks (gegen stale Closures)
+    const latestRef = useRef({});
+    latestRef.current = { onStartGame, onClose, playerName, view, inviteCode, lobbyPlayers, T };
 
-    // Refs gegen stale Closures in Socket-Callbacks
-    const onStartGameRef = useRef(onStartGame);
-    const onCloseRef = useRef(onClose);
-    const currentRoomCodeRef = useRef(currentRoomCode);
-    const lobbyPlayersRef = useRef(lobbyPlayers);
-    const viewRef = useRef(view);
-    const TRef = useRef(T);
+    const pendingRef = useRef(null);
+    const waitTimerRef = useRef(null);
+    const requestTimerRef = useRef(null);
+    const startTimerRef = useRef(null);
     const copyTimerRef = useRef(null);
+    const scrollRef = useRef(null);
 
-    useEffect(() => { onStartGameRef.current = onStartGame; }, [onStartGame]);
-    useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
-    useEffect(() => { currentRoomCodeRef.current = currentRoomCode; }, [currentRoomCode]);
-    useEffect(() => { lobbyPlayersRef.current = lobbyPlayers; }, [lobbyPlayers]);
-    useEffect(() => { viewRef.current = view; }, [view]);
-    useEffect(() => { TRef.current = T; }, [T]);
+    const isLobbyView = view === 'host' || view === 'waiting';
+    const isAutoView = view === 'auto-join' || view === 'auto-rejoin';
+
+    useEffect(() => {
+        if (isLobbyView && inviteCode) lobbySession.code = inviteCode;
+        else if (view === 'select' || view === 'kicked') lobbySession.code = null;
+    }, [view, inviteCode]);
+
+    // Meldungen stehen oben: auf kleinen Bildschirmen dorthin scrollen
+    useEffect(() => {
+        if (errorMessage && scrollRef.current) scrollRef.current.scrollTop = 0;
+    }, [errorMessage]);
+
+    const setPending = (value) => {
+        pendingRef.current = value;
+        setPendingState(value);
+    };
+
+    // Beendet laufende Verbindungsversuche und Antwort-Timeouts
+    const clearRequest = () => {
+        clearInterval(waitTimerRef.current);
+        clearTimeout(requestTimerRef.current);
+        waitTimerRef.current = null;
+        requestTimerRef.current = null;
+    };
+
+    const finishRequest = () => {
+        clearRequest();
+        setPending(null);
+    };
+
+    const failRequest = (message) => {
+        finishRequest();
+        setErrorMessage(message);
+        setView(prev => (prev === 'auto-join' || prev === 'auto-rejoin') ? 'select' : prev);
+    };
+
+    const resetToSelect = (message = '') => {
+        finishRequest();
+        clearTimeout(startTimerRef.current);
+        setIsStarting(false);
+        setInviteCode('');
+        setActiveLobbyName('');
+        setLobbyPlayers([]);
+        setErrorMessage(message);
+        setView('select');
+    };
+
+    const enterLobby = (data, nextView) => {
+        finishRequest();
+        clearTimeout(startTimerRef.current);
+        setIsStarting(false);
+        setInviteCode(data.roomCode);
+        if (data.lobbyName) setActiveLobbyName(data.lobbyName);
+        if (typeof data.isPublic === 'boolean') setIsPublicLobby(data.isPublic);
+        if (Array.isArray(data.players)) setLobbyPlayers(data.players);
+        setJoinCodeInput('');
+        setErrorMessage('');
+        setView(nextView);
+    };
+
+    const getIdentity = () => ({
+        playerName: latestRef.current.playerName,
+        clientId: window.getClientId ? window.getClientId() : null
+    });
+
+    // Sendet eine Anfrage, sobald die Verbindung steht. Der Timer wird beim Schließen abgebrochen.
+    const sendWhenConnected = (kind, event, payload) => {
+        clearRequest();
+        setErrorMessage('');
+        if (isLocalFile) {
+            failRequest(T.localWarning);
+            return;
+        }
+        setPending(kind);
+
+        const isReady = () => Boolean(window.gameSocket && window.gameSocket.connected);
+        const send = () => {
+            window.gameSocket.emit(event, { ...payload, ...getIdentity() });
+            requestTimerRef.current = setTimeout(() => failRequest(latestRef.current.T.noAnswer), 8000);
+        };
+
+        if (isReady()) {
+            send();
+            return;
+        }
+        if (window.gameSocket && !window.gameSocket.active) window.gameSocket.connect();
+        const startedAt = Date.now();
+        waitTimerRef.current = setInterval(() => {
+            if (isReady()) {
+                clearRequest();
+                send();
+            } else if (Date.now() - startedAt > 10000) {
+                setServerStatus('offline');
+                failRequest(latestRef.current.T.connectFailed);
+            }
+        }, 150);
+    };
+
+    const checkServerStatus = () => {
+        if (isLocalFile) {
+            setServerStatus('local');
+            return;
+        }
+        setServerStatus(prev => prev === 'online' ? 'online' : 'checking');
+        const started = performance.now();
+        const report = (ok) => {
+            setServerStatus(ok ? 'online' : 'offline');
+            setPingMs(ok ? Math.max(1, Math.round(performance.now() - started)) : null);
+        };
+
+        if (window.gameSocket && window.gameSocket.connected) {
+            window.gameSocket.timeout(4000).emit('ping_check', {}, (err, res) => report(!err && Boolean(res && res.ok)));
+            return;
+        }
+        fetch(`${SERVER_URL}/api/status`, { cache: 'no-store' })
+            .then(r => (r.ok ? r.json() : null))
+            .then(data => report(Boolean(data && data.ok)))
+            .catch(() => report(false));
+    };
+
+    const fetchRooms = () => {
+        if (isLocalFile) return;
+        setIsLoadingRooms(true);
+        const apply = (data) => {
+            setIsLoadingRooms(false);
+            if (data && Array.isArray(data.rooms)) setActiveRooms(data.rooms);
+        };
+        if (window.gameSocket && window.gameSocket.connected) {
+            window.gameSocket.timeout(5000).emit('get_rooms', null, (err, res) => apply(err ? null : res));
+            return;
+        }
+        fetch(`${SERVER_URL}/api/rooms`, { cache: 'no-store' })
+            .then(r => (r.ok ? r.json() : null))
+            .then(apply)
+            .catch(() => apply(null));
+    };
+
+    const refreshServer = () => {
+        if (!isLocalFile && window.gameSocket && !window.gameSocket.active) window.gameSocket.connect();
+        checkServerStatus();
+        fetchRooms();
+    };
+
+    // Einmalige Socket-Initialisierung & Listener
+    useEffect(() => {
+        if (isLocalFile) {
+            setServerStatus('local');
+            return;
+        }
+
+        let disposed = false;
+        let boundSocket = null;
+
+        const handlers = {
+            connect: () => {
+                checkServerStatus();
+                fetchRooms();
+                // Neue Socket-ID nach Verbindungsabbruch: Platz in der Lobby zurückholen
+                const { view: currentView, inviteCode: code } = latestRef.current;
+                if ((currentView === 'host' || currentView === 'waiting') && code) {
+                    boundSocket.emit('return_to_lobby', { roomCode: code, ...getIdentity() });
+                }
+            },
+            disconnect: () => {
+                setServerStatus('offline');
+                setPingMs(null);
+                clearTimeout(startTimerRef.current);
+                setIsStarting(false);
+            },
+            connect_error: () => {
+                setServerStatus('offline');
+                setPingMs(null);
+            },
+            rooms_updated: (list) => {
+                if (Array.isArray(list)) setActiveRooms(list);
+            },
+            room_visibility_updated: (data) => {
+                if (data && typeof data.isPublic === 'boolean') setIsPublicLobby(data.isPublic);
+            },
+            room_created: (data) => {
+                if (data && data.roomCode) enterLobby(data, 'host');
+            },
+            room_joined: (data) => {
+                if (data && data.roomCode) enterLobby(data, 'waiting');
+            },
+            returned_to_lobby: (data) => {
+                if (data && data.roomCode) enterLobby(data, data.isHost ? 'host' : 'waiting');
+            },
+            update_players: (players) => {
+                if (!Array.isArray(players)) return;
+                setLobbyPlayers(players);
+                const meInLobby = players.find(p => p.id === boundSocket.id);
+                if (!meInLobby) return;
+                // Host-Wechsel in beide Richtungen übernehmen
+                setView(prev => (prev === 'host' || prev === 'waiting') ? (meInLobby.isHost ? 'host' : 'waiting') : prev);
+            },
+            kicked: () => {
+                resetToSelect();
+                setView('kicked');
+            },
+            error_message: (data) => {
+                const { T: t, view: currentView } = latestRef.current;
+                const wasInLobby = currentView === 'host' || currentView === 'waiting';
+                const message = data && data.message;
+
+                if (message === 'not_enough_players') {
+                    clearTimeout(startTimerRef.current);
+                    setIsStarting(false);
+                    setErrorMessage(t.notEnoughPlayers);
+                    return;
+                }
+                const text = {
+                    room_not_found: wasInLobby ? t.lobbyLost : t.roomNotFound,
+                    room_full: t.roomFull,
+                    game_in_progress: t.gameInProgress
+                }[message] || t.noAnswer;
+                resetToSelect(text);
+                fetchRooms();
+            },
+            game_started: (data) => {
+                const current = latestRef.current;
+                clearRequest();
+                clearTimeout(startTimerRef.current);
+                lobbySession.code = null;
+                if (current.onStartGame) {
+                    current.onStartGame((data && data.players) || current.lobbyPlayers, (data && data.roomCode) || current.inviteCode);
+                } else if (current.onClose) {
+                    current.onClose();
+                }
+            }
+        };
+
+        const bindSocket = () => {
+            if (disposed) return;
+            if (!window.gameSocket || !window.gameSocket.io) {
+                window.gameSocket = window.io(SERVER_URL, { transports: ['polling', 'websocket'] });
+            } else if (!window.gameSocket.active) {
+                window.gameSocket.connect();
+            }
+            boundSocket = window.gameSocket;
+            Object.keys(handlers).forEach(event => boundSocket.on(event, handlers[event]));
+            checkServerStatus();
+            fetchRooms();
+        };
+
+        if (window.io) {
+            bindSocket();
+        } else {
+            const script = document.createElement('script');
+            script.src = "https://cdn.socket.io/4.7.4/socket.io.min.js";
+            script.crossOrigin = "anonymous";
+            script.onload = bindSocket;
+            script.onerror = () => { if (!disposed) setServerStatus('offline'); };
+            document.head.appendChild(script);
+        }
+
+        const pingInterval = setInterval(() => {
+            checkServerStatus();
+            if (latestRef.current.view === 'select') fetchRooms();
+        }, 20000);
+
+        return () => {
+            disposed = true;
+            clearInterval(pingInterval);
+            clearRequest();
+            clearTimeout(startTimerRef.current);
+            clearTimeout(copyTimerRef.current);
+            if (boundSocket) {
+                Object.keys(handlers).forEach(event => boundSocket.off(event, handlers[event]));
+            }
+        };
+    }, [isLocalFile]);
+
+    const handleJoinLobby = (codeToJoin) => {
+        if (pendingRef.current) return;
+        const cleaned = String(codeToJoin || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+        if (cleaned.length < 3) {
+            failRequest(T.roomNotFound);
+            return;
+        }
+        sendWhenConnected(cleaned, 'join_room', { roomCode: cleaned });
+    };
+
+    const handleCreateLobby = (isPublic) => {
+        if (pendingRef.current) return;
+        sendWhenConnected('create', 'create_room', {
+            isPublic,
+            lobbyName: lobbyNameInput.trim().slice(0, 28) || T.defaultLobby
+        });
+    };
+
+    // Auto-Join per Einladungslink / Rückkehr in die Lobby beim Öffnen
+    useEffect(() => {
+        if (view === 'auto-rejoin') {
+            sendWhenConnected('return', 'return_to_lobby', { roomCode: returnCodeRef.current });
+        } else if (view === 'auto-join') {
+            handleJoinLobby(initialJoinCode);
+        }
+    }, []);
+
+    const handleToggleVisibility = (nextPublic) => {
+        if (view === 'host') {
+            if (!window.gameSocket || !window.gameSocket.connected) return;
+            window.gameSocket.emit('set_room_visibility', { roomCode: inviteCode, isPublic: nextPublic });
+        }
+        setIsPublicLobby(nextPublic);
+    };
+
+    const connectedCount = lobbyPlayers.filter(p => p.connected !== false).length;
+    const isReconnecting = isLobbyView && serverStatus === 'offline';
+    const canStart = connectedCount >= 2 && !isStarting && !isReconnecting;
+
+    const handleStartGame = () => {
+        if (!canStart) return;
+        setErrorMessage('');
+        if (!window.gameSocket || !window.gameSocket.connected) {
+            setErrorMessage(T.connectFailed);
+            return;
+        }
+        setIsStarting(true);
+        window.gameSocket.emit('start_game', { roomCode: inviteCode });
+        clearTimeout(startTimerRef.current);
+        startTimerRef.current = setTimeout(() => {
+            setIsStarting(false);
+            setErrorMessage(latestRef.current.T.noAnswer);
+        }, 5000);
+    };
+
+    const emitLeave = () => {
+        lobbySession.code = null;
+        if (window.gameSocket && window.gameSocket.connected) window.gameSocket.emit('leave_lobby');
+    };
+
+    const handleLeaveLobby = () => {
+        emitLeave();
+        resetToSelect();
+        fetchRooms();
+    };
+
+    const handleCloseOverlay = () => {
+        // Auch eine gerade erst angefragte Lobby wieder freigeben
+        if (isLobbyView || pendingRef.current) emitLeave();
+        clearRequest();
+        onClose();
+    };
+
+    const closeRef = useRef(handleCloseOverlay);
+    closeRef.current = handleCloseOverlay;
+    useEffect(() => {
+        const onKey = (e) => { if (e.key === 'Escape') closeRef.current(); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, []);
+
+    // --- Einladen: Code / Link / Teilen ---
+    const fullInviteLink = `${window.location.origin}${window.location.pathname}?room=${inviteCode}`;
+    const shareText = de
+        ? `Lass uns eine Runde Shithead spielen!\nKomm in meine Lobby (Code: ${inviteCode}):`
+        : `Let's play a round of Shithead!\nJoin my lobby (Code: ${inviteCode}):`;
 
     const flashCopy = (type) => {
         setCopyState(type);
-        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        clearTimeout(copyTimerRef.current);
         copyTimerRef.current = setTimeout(() => setCopyState(null), 2000);
     };
 
@@ -167,7 +598,7 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 await navigator.clipboard.writeText(text);
                 flashCopy(type);
-                return true;
+                return;
             }
         } catch (err) {}
 
@@ -177,882 +608,280 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
         textArea.style.opacity = "0";
         document.body.appendChild(textArea);
         textArea.select();
-        let ok = false;
         try {
-            ok = document.execCommand('copy');
-            if (ok) flashCopy(type);
+            if (document.execCommand('copy')) flashCopy(type);
         } catch (err) {}
         document.body.removeChild(textArea);
-        return ok;
-    };
-
-    const handleCopyCode = () => {
-        if (!currentRoomCode) return;
-        copyText(currentRoomCode, 'code');
-    };
-
-    const handleCopyLink = () => {
-        if (!currentRoomCode) return;
-        copyText(fullInviteLink, 'link');
     };
 
     const handleShare = async () => {
-        if (!currentRoomCode) return;
-        if (navigator.share) {
-            try {
-                await navigator.share({
-                    title: 'Shithead Multiplayer',
-                    text: shareText,
-                    url: fullInviteLink
-                });
-                flashCopy('share');
-                return;
-            } catch (err) {
-                if (err && err.name === 'AbortError') return;
-            }
-        }
-        await copyText(`${shareText} ${fullInviteLink}`, 'share');
-    };
-
-    const checkServerStatus = () => {
-        if (isLocalFile) {
-            setServerStatus('local');
-            setPingMs(null);
-            setServerRooms(null);
-            return;
-        }
-        setServerStatus(prev => prev === 'online' ? 'online' : 'checking');
-
-        if (window.gameSocket && window.gameSocket.connected) {
-            const started = performance.now();
-            let settled = false;
-            const timeout = setTimeout(() => {
-                if (!settled) {
-                    settled = true;
-                    setServerStatus('offline');
-                    setPingMs(null);
-                }
-            }, 2500);
-
-            window.gameSocket.emit('ping_check', {}, (res) => {
-                if (settled) return;
-                settled = true;
-                clearTimeout(timeout);
-                if (res && res.ok) {
-                    setServerStatus('online');
-                    setPingMs(Math.max(1, Math.round(performance.now() - started)));
-                    setServerRooms(typeof res.rooms === 'number' ? res.rooms : null);
-                } else {
-                    setServerStatus('offline');
-                }
-            });
-            return;
-        }
-
-        const started = performance.now();
-        fetch('/api/status', { cache: 'no-store' })
-            .then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP')))
-            .then(data => {
-                if (data && data.ok) {
-                    setServerStatus('online');
-                    setPingMs(Math.max(1, Math.round(performance.now() - started)));
-                    setServerRooms(typeof data.rooms === 'number' ? data.rooms : null);
-                } else {
-                    setServerStatus('offline');
-                }
-            })
-            .catch(() => {
-                setServerStatus('offline');
-                setPingMs(null);
-            });
-    };
-
-    const fetchRooms = () => {
-        if (isLocalFile) {
-            setActiveRooms([]);
-            return;
-        }
-        setIsLoadingRooms(true);
-        if (window.gameSocket && window.gameSocket.connected) {
-            window.gameSocket.emit('get_rooms', null, (res) => {
-                setIsLoadingRooms(false);
-                if (res && Array.isArray(res.rooms)) {
-                    setActiveRooms(res.rooms);
-                    setServerRooms(res.rooms.length);
-                }
-            });
-            return;
-        }
-        fetch(`${SERVER_URL}/api/rooms`, { cache: 'no-store' })
-            .then(r => (r.ok ? r.json() : null))
-            .then(data => {
-                setIsLoadingRooms(false);
-                if (data && Array.isArray(data.rooms)) {
-                    setActiveRooms(data.rooms);
-                    setServerRooms(data.rooms.length);
-                }
-            })
-            .catch(() => setIsLoadingRooms(false));
-    };
-
-    const handleToggleVisibility = (nextPublic) => {
-        setIsPublicLobby(nextPublic);
-        if (view === 'host' && inviteCode && inviteCode !== 'LOKAL' && window.gameSocket && window.gameSocket.connected) {
-            window.gameSocket.emit('set_room_visibility', { roomCode: inviteCode, isPublic: nextPublic });
+        try {
+            await navigator.share({ title: 'Shithead Multiplayer', text: shareText, url: fullInviteLink });
+            flashCopy('share');
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            copyText(`${shareText} ${fullInviteLink}`, 'share');
         }
     };
 
-    const handleJoinLobby = (codeToJoin = joinCodeInput) => {
-        const cleaned = String(codeToJoin || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-        setJoinCodeInput(cleaned);
-        if (cleaned.length < 3) {
-            if (viewRef.current === 'auto-join') setView('join');
-            return;
-        }
-        setErrorMessage("");
-        setPrivateHintHost(null);
-        setIsConnecting(true);
+    const isTouchOrMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+        (navigator.maxTouchPoints > 0 && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches);
+    const canNativeShare = typeof navigator.share === 'function' && isTouchOrMobile;
 
-        if (window.io && window.gameSocket && !isLocalFile) {
-            const clientId = window.getClientId ? window.getClientId() : null;
-            if (window.gameSocket.connected) {
-                window.gameSocket.emit('join_room', { roomCode: cleaned, playerName, clientId });
-            } else {
-                window.gameSocket.connect();
-                let checks = 0;
-                const checkInterval = setInterval(() => {
-                    checks++;
-                    if (window.gameSocket.connected) {
-                        clearInterval(checkInterval);
-                        window.gameSocket.emit('join_room', { roomCode: cleaned, playerName, clientId });
-                    } else if (checks > 30) {
-                        clearInterval(checkInterval);
-                        setIsConnecting(false);
-                        setServerStatus('offline');
-                        setErrorMessage(lang === 'de' ? "Verbindung zum Server fehlgeschlagen." : "Could not connect to server.");
-                        setView('select');
-                    }
-                }, 150);
-            }
-        } else if (isLocalFile) {
-            setIsConnecting(false);
-            setErrorMessage(lang === 'de' ? "Keine Serververbindung möglich (lokale Datei)." : "Server unavailable (local file).");
-            setView('select');
-        } else {
-            let checks = 0;
-            const waitScriptInterval = setInterval(() => {
-                checks++;
-                if (window.io && window.gameSocket) {
-                    clearInterval(waitScriptInterval);
-                    handleJoinLobby(cleaned);
-                } else if (checks > 30) {
-                    clearInterval(waitScriptInterval);
-                    setIsConnecting(false);
-                    setErrorMessage(lang === 'de' ? "Keine Serververbindung möglich." : "No server connection available.");
-                    setView('select');
-                }
-            }, 100);
-        }
-    };
+    const inviteActions = [
+        { id: 'code', icon: 'copy', label: T.code, done: T.copied, run: () => copyText(inviteCode, 'code') },
+        { id: 'link', icon: 'link', label: T.link, done: T.copied, run: () => copyText(fullInviteLink, 'link') }
+    ];
+    if (canNativeShare) inviteActions.push({ id: 'share', icon: 'share', label: T.shareBtn, done: T.shared, run: handleShare });
 
-    const connectTimeoutRef = useRef(null);
-    const clearConnectTimeout = () => {
-        if (connectTimeoutRef.current) {
-            clearTimeout(connectTimeoutRef.current);
-            connectTimeoutRef.current = null;
-        }
-    };
+    // --- Raumliste: frei beitretbar oben, der Rest gedämpft darunter ---
+    const seatsOf = (room) => room.maxPlayers || MAX_PLAYERS;
+    const isJoinable = (room) => Boolean(room.phase === 'lobby' && room.isPublic && room.roomCode && room.playerCount < seatsOf(room));
+    const joinableRooms = activeRooms.filter(isJoinable);
+    const otherRooms = activeRooms.filter(room => !isJoinable(room));
+    const visibleJoinable = showAllRooms ? joinableRooms : joinableRooms.slice(0, 4);
+    const visibleOther = showAllRooms ? otherRooms : otherRooms.slice(0, 3);
+    const hasHiddenRooms = joinableRooms.length > 4 || otherRooms.length > 3;
 
-    const emitCreateRoomSafe = (targetPublic) => {
-        const clientId = window.getClientId ? window.getClientId() : null;
-        const defaultLobbyName = lang === 'de'
-            ? `Lobby von ${playerName || 'Host'}`
-            : `Lobby by ${playerName || 'Host'}`;
-        const finalLobbyName = lobbyNameInput.trim().slice(0, 28) || defaultLobbyName;
-        clearConnectTimeout();
-        connectTimeoutRef.current = setTimeout(() => {
-            setIsConnecting(false);
-            setErrorMessage(lang === 'de'
-                ? "Server antwortet gerade nicht – bitte noch einmal klicken."
-                : "Server did not respond in time – please try again.");
-            checkServerStatus();
-        }, 6500);
-
-        window.gameSocket.emit('create_room', { playerName, clientId, isPublic: targetPublic, lobbyName: finalLobbyName }, (res) => {
-            clearConnectTimeout();
-            if (res && res.ok && res.roomCode) {
-                setInviteCode(res.roomCode);
-                if (typeof res.isPublic === 'boolean') setIsPublicLobby(res.isPublic);
-                setActiveLobbyName(res.lobbyName || finalLobbyName);
-                if (Array.isArray(res.players)) setLobbyPlayers(res.players);
-                setJoinCodeInput("");
-                setErrorMessage("");
-                setView('host');
-                setIsConnecting(false);
-            }
-        });
-    };
-
-    const handleCreateLobby = (overridePublic) => {
-        const targetPublic = typeof overridePublic === 'boolean' ? overridePublic : isPublicLobby;
-        setErrorMessage("");
-        setPrivateHintHost(null);
-        setIsConnecting(true);
-
-        if (window.io && window.gameSocket && !isLocalFile) {
-            if (window.gameSocket.connected) {
-                emitCreateRoomSafe(targetPublic);
-            } else {
-                window.gameSocket.connect();
-                let checks = 0;
-                const checkInterval = setInterval(() => {
-                    checks++;
-                    if (window.gameSocket.connected) {
-                        clearInterval(checkInterval);
-                        emitCreateRoomSafe(targetPublic);
-                    } else if (checks > 25) {
-                        clearInterval(checkInterval);
-                        clearConnectTimeout();
-                        setIsConnecting(false);
-                        setServerStatus('offline');
-                        setErrorMessage(lang === 'de' ? "Verbindung zum Server fehlgeschlagen – bitte erneut versuchen." : "Could not connect to server – please try again.");
-                    }
-                }, 200);
-            }
-        } else if (isLocalFile) {
-            setIsConnecting(false);
-            setInviteCode("LOKAL");
-            setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
-            setView('host');
-        } else {
-            let checks = 0;
-            const waitScriptInterval = setInterval(() => {
-                checks++;
-                if (window.io && window.gameSocket) {
-                    clearInterval(waitScriptInterval);
-                    handleCreateLobby(targetPublic);
-                } else if (checks > 30) {
-                    clearInterval(waitScriptInterval);
-                    setIsConnecting(false);
-                    setErrorMessage(lang === 'de' ? "Keine Serververbindung möglich." : "No server connection available.");
-                }
-            }, 100);
-        }
-    };
-
-    // Auto-Join / Auto-Rejoin beim Öffnen
-    useEffect(() => {
-        if (view === 'auto-join') {
-            handleJoinLobby(initialJoinCode);
-        } else if (view === 'auto-rejoin' && rejoinRoomCode) {
-            setErrorMessage("");
-            setIsConnecting(true);
-            if (window.io && window.gameSocket && !isLocalFile) {
-                const clientId = window.getClientId ? window.getClientId() : null;
-                if (window.gameSocket.connected) {
-                    window.gameSocket.emit('return_to_lobby', { roomCode: rejoinRoomCode, playerName, clientId });
-                } else {
-                    window.gameSocket.connect();
-                    let checks = 0;
-                    const checkInterval = setInterval(() => {
-                        checks++;
-                        if (window.gameSocket.connected) {
-                            clearInterval(checkInterval);
-                            window.gameSocket.emit('return_to_lobby', { roomCode: rejoinRoomCode, playerName, clientId });
-                        } else if (checks > 30) {
-                            clearInterval(checkInterval);
-                            setIsConnecting(false);
-                            setErrorMessage(TRef.current.roomNotFound);
-                            setView('select');
-                        }
-                    }, 150);
-                }
-            } else {
-                setIsConnecting(false);
-                setInviteCode("LOKAL");
-                setLobbyPlayers([{ id: "lokal", name: playerName, isHost: true }]);
-                setView('host');
-            }
-        }
-    }, [view]);
-
-    // Einmalige Socket-Initialisierung & Listener ohne Flackern
-    useEffect(() => {
-        const initSocketListeners = (s) => {
-            s.off('connect', handleConnect).on('connect', handleConnect);
-            s.off('disconnect', handleDisconnect).on('disconnect', handleDisconnect);
-            s.off('connect_error', handleDisconnect).on('connect_error', handleDisconnect);
-
-            s.off('rooms_updated').on('rooms_updated', (roomsList) => {
-                if (Array.isArray(roomsList)) {
-                    setActiveRooms(roomsList);
-                    setServerRooms(roomsList.length);
-                }
-            });
-
-            s.off('room_visibility_updated').on('room_visibility_updated', (data) => {
-                if (data && typeof data.isPublic === 'boolean') {
-                    setIsPublicLobby(data.isPublic);
-                }
-            });
-
-            s.off('room_created').on('room_created', (data) => {
-                clearConnectTimeout();
-                setInviteCode(data.roomCode);
-                if (typeof data.isPublic === 'boolean') setIsPublicLobby(data.isPublic);
-                if (data && data.lobbyName) setActiveLobbyName(data.lobbyName);
-                if (Array.isArray(data.players)) setLobbyPlayers(data.players);
-                setJoinCodeInput("");
-                setErrorMessage("");
-                setView('host');
-                setIsConnecting(false);
-                checkServerStatus();
-            });
-
-            s.off('room_joined').on('room_joined', (data) => {
-                clearConnectTimeout();
-                if (data && data.roomCode) setInviteCode(data.roomCode);
-                if (data && data.lobbyName) setActiveLobbyName(data.lobbyName);
-                setErrorMessage("");
-                setView('waiting');
-                setIsConnecting(false);
-                checkServerStatus();
-            });
-
-            s.off('returned_to_lobby').on('returned_to_lobby', (data) => {
-                clearConnectTimeout();
-                setInviteCode(data.roomCode);
-                setJoinCodeInput(data.roomCode);
-                setErrorMessage("");
-                setView(data.isHost ? 'host' : 'waiting');
-                setIsConnecting(false);
-                checkServerStatus();
-            });
-
-            s.off('update_players').on('update_players', (players) => {
-                setLobbyPlayers(players);
-                const meInLobby = players.find(p => p.id === s.id);
-                if (meInLobby && meInLobby.isHost) {
-                    setInviteCode(prev => prev || currentRoomCodeRef.current);
-                    setView(prev => (prev === 'waiting' || prev === 'auto-rejoin') ? 'host' : prev);
-                }
-            });
-
-            s.off('kicked').on('kicked', () => {
-                setView('kicked');
-            });
-
-            s.off('error_message').on('error_message', (data) => {
-                clearConnectTimeout();
-                const t = TRef.current;
-                if (data.message === "room_not_found") {
-                    setErrorMessage(t.roomNotFound);
-                    setView(prev => (prev === 'auto-rejoin' || prev === 'auto-join') ? 'select' : prev);
-                } else if (data.message === "room_full") {
-                    setErrorMessage(t.roomFull);
-                } else if (data.message === "game_in_progress") {
-                    setErrorMessage(t.gameInProgress);
-                } else if (data.message === "not_enough_players") {
-                    setErrorMessage(t.notEnoughPlayers);
-                }
-                setIsConnecting(false);
-            });
-
-            s.off('game_started').on('game_started', (data) => {
-                const code = (data && data.roomCode) || currentRoomCodeRef.current;
-                if (onStartGameRef.current) {
-                    onStartGameRef.current((data && data.players) || lobbyPlayersRef.current, code);
-                } else if (onCloseRef.current) {
-                    onCloseRef.current();
-                }
-            });
-        };
-
-        const handleConnect = () => {
-            checkServerStatus();
-            fetchRooms();
-        };
-        const handleDisconnect = () => {
-            if (!isLocalFile) {
-                setServerStatus('offline');
-                setPingMs(null);
-            }
-        };
-
-        if (isLocalFile) {
-            setServerStatus('local');
-            return;
-        }
-
-        if (!window.io) {
-            const script = document.createElement('script');
-            script.src = "https://cdn.socket.io/4.7.4/socket.io.min.js";
-            script.crossOrigin = "anonymous";
-            script.onload = () => {
-                window.gameSocket = window.io(SERVER_URL, {
-                    transports: ['polling', 'websocket']
-                });
-                initSocketListeners(window.gameSocket);
-                checkServerStatus();
-                fetchRooms();
-            };
-            script.onerror = () => {
-                setServerStatus('offline');
-                if (viewRef.current !== 'auto-join') {
-                    setErrorMessage(lang === 'de' ? "Socket.io konnte nicht geladen werden." : "Could not load Socket.io.");
-                }
-            };
-            document.head.appendChild(script);
-        } else {
-            if (!window.gameSocket || !window.gameSocket.io) {
-                window.gameSocket = window.io(SERVER_URL, {
-                    transports: ['polling', 'websocket']
-                });
-            }
-            if (window.gameSocket.disconnected) {
-                window.gameSocket.connect();
-            }
-            initSocketListeners(window.gameSocket);
-            checkServerStatus();
-            fetchRooms();
-        }
-
-        const pingInterval = setInterval(() => {
-            checkServerStatus();
-            if (viewRef.current === 'select') fetchRooms();
-        }, 20000);
-
-        return () => {
-            clearInterval(pingInterval);
-            clearConnectTimeout();
-            if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-            if (window.gameSocket && window.gameSocket.off) {
-                window.gameSocket.off('connect', handleConnect);
-                window.gameSocket.off('disconnect', handleDisconnect);
-                window.gameSocket.off('connect_error', handleDisconnect);
-                window.gameSocket.off('rooms_updated');
-                window.gameSocket.off('room_visibility_updated');
-                window.gameSocket.off('room_created');
-                window.gameSocket.off('room_joined');
-                window.gameSocket.off('returned_to_lobby');
-                window.gameSocket.off('update_players');
-                window.gameSocket.off('kicked');
-                window.gameSocket.off('error_message');
-                window.gameSocket.off('game_started');
-            }
-        };
-    }, [isLocalFile]);
-
-    const [isStarting, setIsStarting] = useState(false);
-
-    useEffect(() => {
-        if (view !== 'host') setIsStarting(false);
-    }, [view]);
-
-    const handleStartGame = () => {
-        if (isStarting) return;
-        setIsStarting(true);
-        setErrorMessage("");
-        if (window.gameSocket && !isLocalFile && window.gameSocket.connected) {
-            window.gameSocket.emit('start_game', { roomCode: inviteCode });
-            setTimeout(() => setIsStarting(false), 3000);
-        } else {
-            if (onStartGame) onStartGame(lobbyPlayers, inviteCode || 'LOKAL');
-            else onClose();
-        }
-    };
-
-    const handleLeaveLobby = () => {
-        setIsStarting(false);
-        if (window.gameSocket && !isLocalFile) {
-            window.gameSocket.emit('leave_lobby');
-        }
-        setInviteCode("");
-        setJoinCodeInput("");
-        setLobbyPlayers([]);
-        setErrorMessage("");
-        setView('select');
-    };
-
-    const handleCloseOverlay = () => {
-        if (view === 'host' || view === 'waiting') handleLeaveLobby();
-        onClose();
-    };
-
-    useEffect(() => {
-        const onKey = (e) => { if (e.key === 'Escape') handleCloseOverlay(); };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [view]);
-
-    const isTouchOrMobile = typeof navigator !== 'undefined' && (
-        /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
-        (navigator.maxTouchPoints > 0 && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
-    );
-    const canNativeShare = Boolean(typeof navigator !== 'undefined' && typeof navigator.share === 'function' && isTouchOrMobile);
-
-    const renderPlayerSlots = () => {
-        const mySocketId = window.gameSocket?.id;
-        const emptyCount = Math.max(0, MAX_PLAYERS - lobbyPlayers.length);
-
-        return (
-            <div className="space-y-1.5">
-                {lobbyPlayers.map((p, idx) => {
-                    const isMe = p.id === mySocketId || p.id === 'lokal';
-                    const avatarClass = AVATAR_COLORS[idx % AVATAR_COLORS.length];
-                    return (
-                        <div
-                            key={p.id}
-                            className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition-all animate-fade-in ${isMe ? 'bg-yellow-500/12 border-yellow-400/40' : 'bg-white/[0.05] border-white/10'}`}
-                        >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                                <div className={`w-7 h-7 rounded-lg bg-gradient-to-br ${avatarClass} font-black text-[11px] flex items-center justify-center shrink-0 shadow-sm`}>
-                                    {getPlayerInitials(p.name)}
-                                </div>
-                                <span className="font-bold text-white truncate text-sm">{p.name}</span>
-                                {isMe && (
-                                    <span className="px-1.5 py-0.5 rounded bg-white/12 text-yellow-200 text-[9px] font-black uppercase tracking-wider shrink-0">
-                                        {T.youBadge}
-                                    </span>
-                                )}
-                            </div>
-                            {p.isHost && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-400/45 text-yellow-300 text-[10px] font-black uppercase tracking-wider shrink-0">
-                                    <svg className="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.3">
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 17h14l1-9-4.5 3.5L12 5l-3.5 6.5L4 8l1 9z" />
-                                    </svg>
-                                    Host
-                                </span>
-                            )}
-                        </div>
-                    );
-                })}
-
-                {emptyCount > 0 && (
-                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-dashed border-white/14 bg-black/20 text-gray-400 text-xs">
-                        <span className="font-medium truncate">
-                            {lang === 'de'
-                                ? `${emptyCount} ${emptyCount === 1 ? 'freier Platz' : 'freie Plätze'} – lade Freunde ein`
-                                : `${emptyCount} open ${emptyCount === 1 ? 'seat' : 'seats'} – invite friends`}
-                        </span>
-                        <div className="flex items-center gap-1 shrink-0" aria-hidden="true">
-                            {Array.from({ length: MAX_PLAYERS }).map((_, i) => (
-                                <span
-                                    key={i}
-                                    className={`w-2 h-2 rounded-full transition-colors ${i < lobbyPlayers.length ? 'bg-yellow-400' : 'bg-white/15'}`}
-                                />
-                            ))}
-                        </div>
-                    </div>
-                )}
-            </div>
-        );
-    };
-
-    const renderInviteCard = () => (
-        <div className="bg-black/40 border border-yellow-500/30 rounded-2xl p-3 sm:p-3.5 mb-3.5 shadow-inner">
-            <button
-                type="button"
-                onClick={handleCopyCode}
-                title={T.tapToCopy}
-                className="w-full flex flex-col items-center group cursor-pointer active:scale-[0.98] transition-transform"
-            >
-                <span className="text-gray-400 text-[10px] font-bold uppercase tracking-[0.18em] mb-0.5">
-                    {copyState === 'code' ? (
-                        <span className="text-emerald-400">✓ {T.codeCopied}</span>
-                    ) : (
-                        `${T.roomCode} · ${T.tapToCopy}`
-                    )}
-                </span>
-                <div className={`text-3xl font-black tracking-[0.22em] pl-[0.22em] mb-2.5 transition-colors ${copyState === 'code' ? 'text-emerald-300' : 'text-white group-hover:text-yellow-200 drop-shadow-[0_0_12px_rgba(250,204,21,0.38)]'}`}>
-                    {currentRoomCode}
-                </div>
-            </button>
-
-            <div className={canNativeShare ? 'grid grid-cols-2 gap-2' : 'flex'}>
-                <button
-                    type="button"
-                    onClick={handleCopyLink}
-                    className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs transition-all border flex items-center justify-center gap-1.5 active:scale-95 ${copyState === 'link' ? 'bg-emerald-500 text-black border-emerald-300' : 'bg-white/[0.08] text-yellow-200 border-white/15 hover:bg-white/[0.14] hover:border-yellow-400/50'}`}
-                >
-                    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-                    </svg>
-                    <span className="truncate">{copyState === 'link' ? T.linkCopied : T.copyLinkBtn}</span>
-                </button>
-
-                {canNativeShare && (
-                    <button
-                        type="button"
-                        onClick={handleShare}
-                        className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs transition-all border flex items-center justify-center gap-1.5 active:scale-95 ${copyState === 'share' ? 'bg-emerald-500 text-black border-emerald-300' : 'bg-white/[0.08] text-white border-white/15 hover:bg-white/[0.14] hover:border-yellow-400/50'}`}
-                    >
-                        <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
-                        </svg>
-                        <span className="truncate">{copyState === 'share' ? (lang === 'de' ? 'Geteilt!' : 'Shared!') : T.shareBtn}</span>
-                    </button>
-                )}
-            </div>
-        </div>
-    );
-
-    const statusBadgeConfig = {
-        online: { dot: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]', text: 'text-emerald-300', label: pingMs ? `${T.serverOnline} · ${pingMs}ms` : T.serverOnline },
-        checking: { dot: 'bg-yellow-400 animate-pulse', text: 'text-yellow-300', label: T.serverChecking },
-        offline: { dot: 'bg-red-500', text: 'text-red-300', label: T.serverOffline },
-        local: { dot: 'bg-orange-400', text: 'text-orange-300', label: T.serverLocal }
+    const status = {
+        online: { dot: 'bg-emerald-400', label: pingMs ? `${T.serverOnline} · ${pingMs} ms` : T.serverOnline },
+        checking: { dot: 'bg-yellow-400 animate-pulse', label: T.serverChecking },
+        offline: { dot: 'bg-red-500', label: T.serverOffline },
+        local: { dot: 'bg-orange-400', label: T.serverLocal }
     }[serverStatus];
 
-    const missingPlayers = Math.max(0, 2 - lobbyPlayers.length);
+    const headingClass = "text-base font-black text-white";
+    const spinner = <span className="w-4 h-4 shrink-0 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true"></span>;
 
-    const isLobbyView = view === 'host' || view === 'waiting';
-    const isHubView = view === 'select';
-
-    const handleSelectPrivateRoom = (room) => {
-        setPrivateHintHost(room.hostName || room.lobbyName || 'Host');
-        setJoinCodeInput('');
-        setErrorMessage('');
-        setTimeout(() => {
-            if (quickCodeInputRef.current) {
-                quickCodeInputRef.current.focus();
-                quickCodeInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-        }, 40);
-    };
-
-    const GlobeIcon = ({ className = "w-3.5 h-3.5 shrink-0" }) => (
-        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
-        </svg>
-    );
-
-    const LockIcon = ({ className = "w-3.5 h-3.5 shrink-0" }) => (
-        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-        </svg>
-    );
-
-    const renderVisibilityToggle = (compact = false) => (
-        <div className={`grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/50 border border-white/10 ${compact ? 'mb-3' : 'mb-2.5'}`}>
-            <button
-                type="button"
-                onClick={() => handleToggleVisibility(true)}
-                className={`py-2 px-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 border ${isPublicLobby
-                    ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
-                    : 'bg-transparent text-gray-400 border-transparent hover:text-gray-200 hover:bg-white/[0.04]'}`}
-            >
-                <GlobeIcon />
-                <span>{lang === 'de' ? 'Öffentlich' : 'Public'}</span>
-            </button>
-            <button
-                type="button"
-                onClick={() => handleToggleVisibility(false)}
-                className={`py-2 px-2.5 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 border ${!isPublicLobby
-                    ? 'bg-amber-500/20 text-amber-200 border-amber-400/50 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
-                    : 'bg-transparent text-gray-400 border-transparent hover:text-gray-200 hover:bg-white/[0.04]'}`}
-            >
-                <LockIcon />
-                <span>{lang === 'de' ? 'Privat' : 'Private'}</span>
-            </button>
+    const visibilityToggle = (
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black/40">
+            {[true, false].map(isPublic => (
+                <button
+                    key={String(isPublic)}
+                    type="button"
+                    aria-pressed={isPublicLobby === isPublic}
+                    onClick={() => handleToggleVisibility(isPublic)}
+                    className={`py-2 px-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-colors ${isPublicLobby === isPublic
+                        ? 'bg-white/15 text-white'
+                        : 'text-gray-400 hover:text-gray-200'}`}
+                >
+                    <LobbyIcon name={isPublic ? 'globe' : 'lock'} className={`w-4 h-4 ${isPublicLobby === isPublic ? 'text-yellow-300' : ''}`} />
+                    <span>{isPublic ? T.public : T.private}</span>
+                </button>
+            ))}
         </div>
     );
 
-    const serverStatusPill = (
-        <button
-            type="button"
-            onClick={() => { checkServerStatus(); fetchRooms(); }}
-            title={serverRooms !== null ? T.roomsActive(serverRooms) : statusBadgeConfig.label}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/45 border border-white/15 hover:border-yellow-400/40 backdrop-blur-md transition-all text-[11px] lg:text-xs font-bold shadow-[0_6px_20px_rgba(0,0,0,0.35)]"
-        >
-            <span className={`w-2 h-2 rounded-full ${statusBadgeConfig.dot}`}></span>
-            <span className={statusBadgeConfig.text}>{statusBadgeConfig.label}</span>
-            {serverStatus === 'online' && serverRooms !== null && (
-                <span className="text-gray-300/80 border-l border-white/15 pl-2 text-[10px] lg:text-[11px]">
-                    {T.roomsActive(serverRooms)}
-                </span>
-            )}
-        </button>
-    );
+    const errorBanner = errorMessage ? (
+        <div role="alert" className="mb-4 px-3 py-2.5 rounded-xl bg-red-500/20 text-red-100 text-sm font-bold flex items-center gap-2.5 animate-shake">
+            <LobbyIcon name="alert" className="w-5 h-5 text-red-300" />
+            <span>{errorMessage}</span>
+        </div>
+    ) : null;
 
     const outerContainerClass = frameless
-        ? "w-full h-full max-w-[1440px] mx-auto px-12 xl:px-20 py-10 flex flex-col justify-center relative z-20 animate-fade-in"
-        : "fixed inset-0 modal-backdrop-blur z-[9999] flex items-center justify-center p-2.5 sm:p-4 lg:p-6";
+        ? "w-full h-full px-8 xl:px-20 py-6 flex flex-col items-center justify-center relative z-20 animate-fade-in"
+        : "fixed inset-0 modal-backdrop-blur z-[9999] flex items-center justify-center p-2.5 sm:p-4";
 
     const innerPanelClass = frameless
-        ? `${isHubView ? 'max-w-5xl' : (isLobbyView ? 'max-w-4xl' : 'max-w-xl')} w-full mx-auto max-h-[88dvh] flex flex-col relative transition-all`
-        : `modal-velvet p-4 sm:p-6 lg:p-7 rounded-[1.5rem] sm:rounded-[1.75rem] ${isHubView ? 'max-w-md lg:max-w-4xl' : (isLobbyView ? 'max-w-md lg:max-w-2xl' : 'max-w-md lg:max-w-lg')} w-full max-h-[92dvh] flex flex-col overflow-hidden relative animate-pop transition-all`;
+        ? `${view === 'select' ? 'max-w-5xl' : 'max-w-2xl'} w-full max-h-full min-h-0 flex flex-col rounded-[1.75rem] bg-[#140709]/90 border border-white/10 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.7)] p-6 xl:p-8`
+        : "modal-velvet max-w-md w-full max-h-[94dvh] flex flex-col rounded-[1.5rem] p-4 sm:p-6 animate-pop";
+
+    const headerTitle = isLobbyView ? (activeLobbyName || (view === 'host' ? T.hostTitle : T.lobbyTitle)) : T.title;
 
     return (
-        <div className={outerContainerClass} onClick={frameless ? undefined : handleCloseOverlay}>
-
+        <div className={outerContainerClass} onClick={frameless || isLobbyView ? undefined : handleCloseOverlay}>
             <div className={innerPanelClass} onClick={frameless ? undefined : (e => e.stopPropagation())}>
 
-                {/* Schliessen (nur im mobilen Modal oben rechts) */}
-                {!frameless && (
+                {/* KOPFZEILE */}
+                <div className="shrink-0 flex items-center gap-3 mb-4 lg:mb-6">
+                    {frameless && !isLobbyView && (
+                        <button
+                            type="button"
+                            onClick={handleCloseOverlay}
+                            aria-label={T.backToMenu}
+                            title={T.backToMenu}
+                            className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-white hover:text-yellow-200 transition-colors active:scale-95"
+                        >
+                            <LobbyIcon name="back" className="w-5 h-5" />
+                        </button>
+                    )}
+                    <h1 className="flex-1 min-w-0 truncate py-0.5 text-xl sm:text-2xl lg:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 to-yellow-500">
+                        {headerTitle}
+                    </h1>
                     <button
-                        onClick={handleCloseOverlay}
-                        aria-label={lang === 'en' ? 'Close' : 'Schließen'}
-                        className="absolute top-3.5 right-3.5 sm:top-4 sm:right-4 lg:top-5 lg:right-5 z-20 w-8 h-8 lg:w-9 lg:h-9 flex items-center justify-center bg-white/5 border border-white/15 rounded-full text-gray-300 hover:text-white hover:bg-red-500/80 hover:border-red-400 transition-all active:scale-90"
+                        type="button"
+                        onClick={refreshServer}
+                        title={T.refresh}
+                        className="shrink-0 inline-flex items-center gap-2 py-2 text-xs font-bold text-gray-300 hover:text-white transition-colors"
                     >
-                        <svg className="w-4 h-4 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                            <line x1="6" y1="6" x2="18" y2="18" strokeLinecap="round" />
-                            <line x1="18" y1="6" x2="6" y2="18" strokeLinecap="round" />
-                        </svg>
+                        <span className={`w-2 h-2 rounded-full ${status.dot}`}></span>
+                        <span>{!frameless && pingMs && status.dot === 'bg-emerald-400' ? `${pingMs} ms` : status.label}</span>
                     </button>
-                )}
+                    {!frameless && (
+                        <button
+                            type="button"
+                            onClick={handleCloseOverlay}
+                            aria-label={T.close}
+                            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-full bg-white/10 text-gray-200 hover:text-white hover:bg-red-500/80 transition-colors active:scale-90"
+                        >
+                            <LobbyIcon name="close" />
+                        </button>
+                    )}
+                </div>
 
-                {/* Header: Frameless PC-Bühne (wie Offline-Modus) vs. Kompaktes Mobile-Modal */}
-                {frameless ? (
-                    <div className="shrink-0 flex items-end justify-between gap-4 mb-6">
-                        <div>
-                            {!isLobbyView && (
-                                <button
-                                    type="button"
-                                    onClick={handleCloseOverlay}
-                                    className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] border border-white/20 hover:border-yellow-400/60 text-white hover:text-yellow-200 text-xs sm:text-sm font-black uppercase tracking-[0.14em] shadow-[0_6px_20px_rgba(0,0,0,0.35)] backdrop-blur-md transition-all active:scale-95 mb-4 group"
-                                >
-                                    <svg className="w-4 h-4 shrink-0 group-hover:-translate-x-1 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.6">
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                                    </svg>
-                                    <span>{lang === 'de' ? 'Zurück zum Menü' : 'Back to Menu'}</span>
-                                </button>
-                            )}
-                            <h1 className="text-3xl xl:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 via-yellow-300 to-amber-500 uppercase tracking-tight leading-none">
-                                {T.title}
-                            </h1>
+                {/* SCROLLBARER INHALT */}
+                <div ref={scrollRef} className="min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar -mx-1 px-1 pb-2">
+                    {isReconnecting && (
+                        <div role="status" className="mb-4 px-3 py-2.5 rounded-xl bg-amber-500/20 text-amber-100 text-sm font-bold flex items-center gap-2.5">
+                            {spinner}
+                            <span>{T.reconnecting}</span>
                         </div>
-                        <div className="pb-1">
-                            {serverStatusPill}
-                        </div>
-                    </div>
-                ) : (
-                    <div className="shrink-0">
-                        <div className="flex items-center justify-center mb-1.5 lg:mb-2">
-                            {serverStatusPill}
-                        </div>
+                    )}
+                    {errorBanner}
 
-                        <h1 className="text-xl sm:text-3xl lg:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 to-yellow-500 mb-3 sm:mb-4 lg:mb-5 text-center uppercase tracking-tight">
-                            {T.title}
-                        </h1>
-                    </div>
-                )}
+                    {/* AUSWAHL: 1. offene Lobbys, 2. erstellen, 3. Code */}
+                    {view === 'select' && (
+                        <div className="animate-fade-in lg:grid lg:grid-cols-[1.3fr_1fr] lg:gap-8">
+                            <section aria-labelledby="lobby-list-title" className="min-w-0">
+                                <div className="flex items-center justify-between gap-3 mb-1">
+                                    <h2 id="lobby-list-title" className={headingClass}>{T.openLobbies}</h2>
+                                    <button
+                                        type="button"
+                                        onClick={refreshServer}
+                                        disabled={isLoadingRooms}
+                                        aria-label={T.refresh}
+                                        title={T.refresh}
+                                        className="w-9 h-9 flex items-center justify-center rounded-lg text-gray-300 hover:text-white hover:bg-white/10 transition-colors"
+                                    >
+                                        <LobbyIcon name="refresh" className={`w-4 h-4 ${isLoadingRooms ? 'animate-spin' : ''}`} />
+                                    </button>
+                                </div>
 
-                {/* Scrollbarer Mittelbereich */}
-                <div className={`flex-1 min-h-0 overflow-y-auto custom-scrollbar ${frameless ? 'pr-1' : 'pr-0.5'}`}>
-
-                {/* MULTIPLAYER HUB (ERSTELLEN + CODE + LIVE SERVER-LISTE) */}
-                {view === 'select' && (
-                    <div className="animate-fade-in">
-                        {isLocalFile && (
-                            <div className="bg-red-500/15 border border-red-400/50 p-3 rounded-xl mb-4 text-xs text-red-200 font-medium text-center leading-relaxed">
-                                {T.localWarning}
-                            </div>
-                        )}
-
-                        {errorMessage && (
-                            <div className="bg-red-500/18 border border-red-400/50 text-red-200 p-3 rounded-xl text-xs sm:text-sm text-center mb-4 font-bold animate-shake">
-                                {errorMessage}
-                            </div>
-                        )}
-
-                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
-                            {/* LINKE SPALTE: Lobby erstellen + Schnell-Join per Code */}
-                            <div className="lg:col-span-5 flex flex-col gap-3.5">
-                                {/* Card 1: Neue Lobby erstellen */}
-                                <form
-                                    onSubmit={(e) => { e.preventDefault(); if (!isConnecting) handleCreateLobby(isPublicLobby); }}
-                                    className="rounded-2xl bg-gradient-to-b from-white/[0.06] to-black/35 border border-yellow-500/25 p-4 shadow-inner flex flex-col"
-                                >
-                                    <div className="flex items-center justify-between gap-2 mb-3">
-                                        <span className="text-[11px] font-black uppercase tracking-[0.18em] text-yellow-300/90">
-                                            {lang === 'de' ? 'Neue Lobby' : 'New Lobby'}
-                                        </span>
-                                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${isPublicLobby
-                                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
-                                            : 'bg-amber-500/15 text-amber-300 border-amber-400/35'}`}>
-                                            {isPublicLobby
-                                                ? (lang === 'de' ? 'Offen für alle' : 'Open to all')
-                                                : (lang === 'de' ? 'Nur mit Code' : 'Code required')}
-                                        </span>
+                                {joinableRooms.length > 0 ? (
+                                    <ul className="divide-y divide-white/10">
+                                        {visibleJoinable.map((room, idx) => {
+                                            const name = room.lobbyName || room.hostName;
+                                            const showHost = room.hostName && !String(name).includes(room.hostName);
+                                            return (
+                                                <li key={room.id || idx} className="flex items-center gap-3 py-3">
+                                                    <div className="flex-1 min-w-0">
+                                                        <div className="font-bold text-white truncate">{name}</div>
+                                                        <div className="mt-1 flex items-center gap-2.5 min-w-0">
+                                                            <LobbySeats filled={room.playerCount} total={seatsOf(room)} label={T.seats(room.playerCount, seatsOf(room))} />
+                                                            {showHost && <span className="text-xs text-gray-300 truncate">{room.hostName}</span>}
+                                                        </div>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        disabled={Boolean(pending)}
+                                                        onClick={() => handleJoinLobby(room.roomCode)}
+                                                        className="btn-sapphire shrink-0 min-w-[104px] px-4 py-2.5 rounded-xl text-sm font-black flex items-center justify-center gap-2 disabled:opacity-60"
+                                                    >
+                                                        {pending === room.roomCode && spinner}
+                                                        <span>{T.join}</span>
+                                                    </button>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                ) : (
+                                    <div className="flex flex-col items-center text-center px-4 py-5 lg:py-10">
+                                        <div className="flex items-end justify-center mb-4" aria-hidden="true">
+                                            {[-16, -8, 0, 8, 16].map((rot, i) => (
+                                                <span
+                                                    key={rot}
+                                                    className={`w-7 h-10 rounded-md border-2 border-dashed ${i === 2 ? 'border-yellow-300 bg-yellow-400/20' : 'border-white/25 bg-black/30'} ${i > 0 ? '-ml-1.5' : ''}`}
+                                                    style={{ transform: `translateY(${Math.abs(rot) / 3}px) rotate(${rot}deg)` }}
+                                                />
+                                            ))}
+                                        </div>
+                                        <p className="font-bold text-white">{serverStatus === 'offline' ? T.offlineTitle : (isLocalFile ? T.serverLocal : T.emptyTitle)}</p>
+                                        <p className="mt-1 mb-4 text-sm text-gray-300 max-w-xs">
+                                            {serverStatus === 'offline' ? T.offlineDesc : (isLocalFile ? T.localWarning : T.emptyDesc)}
+                                        </p>
+                                        {!isLocalFile && (
+                                            <button
+                                                type="button"
+                                                disabled={Boolean(pending)}
+                                                onClick={() => (serverStatus === 'offline' ? refreshServer() : handleCreateLobby(true))}
+                                                className="btn-sapphire px-5 py-2.5 rounded-xl text-sm font-black flex items-center gap-2 disabled:opacity-60"
+                                            >
+                                                <LobbyIcon name={serverStatus === 'offline' ? 'refresh' : 'plus'} />
+                                                <span>{serverStatus === 'offline' ? T.retry : T.emptyBtn}</span>
+                                            </button>
+                                        )}
                                     </div>
+                                )}
 
-                                    {renderVisibilityToggle(false)}
-
-                                    <div className="mb-3">
-                                        <label htmlFor="lobby-name-input" className="block text-[10px] font-bold uppercase tracking-[0.16em] text-gray-400 mb-1">
-                                            {lang === 'de' ? 'Lobby-Name (optional)' : 'Lobby Name (optional)'}
-                                        </label>
-                                        <input
-                                            id="lobby-name-input"
-                                            type="text"
-                                            maxLength={28}
-                                            autoComplete="off"
-                                            value={lobbyNameInput}
-                                            onChange={(e) => setLobbyNameInput(e.target.value)}
-                                            placeholder={lang === 'de' ? `Lobby von ${playerName || 'Host'}` : `Lobby by ${playerName || 'Host'}`}
-                                            className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/15 focus:border-yellow-400/75 text-white text-xs sm:text-sm font-semibold placeholder-white/30 focus:outline-none transition-all"
-                                        />
+                                {otherRooms.length > 0 && (
+                                    <div className="mt-3 pt-3 border-t border-white/10">
+                                        <h3 className="text-xs font-bold text-gray-400 mb-1">{T.moreRooms}</h3>
+                                        <ul>
+                                            {visibleOther.map((room, idx) => {
+                                                const isLobby = room.phase === 'lobby';
+                                                const isFull = room.playerCount >= seatsOf(room);
+                                                return (
+                                                    <li key={room.id || idx} className="flex items-center gap-3 py-1.5 text-sm text-gray-400">
+                                                        <span className="flex-1 min-w-0 truncate">{room.lobbyName || room.hostName}</span>
+                                                        <span className="opacity-60 inline-flex">
+                                                            <LobbySeats filled={room.playerCount} total={seatsOf(room)} label={T.seats(room.playerCount, seatsOf(room))} />
+                                                        </span>
+                                                        <span className="w-[104px] shrink-0 inline-flex items-center justify-end gap-1.5 text-xs font-bold">
+                                                            {isLobby && !isFull && <LobbyIcon name="lock" className="w-3.5 h-3.5" />}
+                                                            {!isLobby ? T.inGame : (isFull ? T.full : T.codeOnly)}
+                                                        </span>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
                                     </div>
+                                )}
 
-                                    <p className="text-[11px] text-gray-300/75 leading-relaxed mb-3 min-h-[28px]">
-                                        {isPublicLobby
-                                            ? (lang === 'de'
-                                                ? 'Erscheint offen in der Server-Liste – jeder kann mit 1 Klick beitreten.'
-                                                : 'Listed openly in the server browser – anyone can join in 1 click.')
-                                            : (lang === 'de'
-                                                ? 'Erscheint als gesperrt – Beitritt nur per 6-stelligem Raum-Code oder Link.'
-                                                : 'Listed as locked – join only with the 6-character room code or link.')}
-                                    </p>
+                                {hasHiddenRooms && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowAllRooms(prev => !prev)}
+                                        className="mt-2 py-2 text-sm font-bold text-sky-300 hover:text-sky-200"
+                                    >
+                                        {showAllRooms ? T.showLess : T.showAll(activeRooms.length)}
+                                    </button>
+                                )}
+                            </section>
 
+                            <div className="mt-4 pt-4 border-t border-white/10 lg:mt-0 lg:pt-0 lg:border-t-0 lg:border-l lg:pl-8 min-w-0">
+                                <form onSubmit={(e) => { e.preventDefault(); handleCreateLobby(isPublicLobby); }}>
+                                    <h2 className={`${headingClass} mb-3`}>{T.createTitle}</h2>
+                                    <input
+                                        id="lobby-name-input"
+                                        type="text"
+                                        aria-label={T.lobbyName}
+                                        maxLength={28}
+                                        autoComplete="off"
+                                        value={lobbyNameInput}
+                                        onChange={(e) => setLobbyNameInput(e.target.value)}
+                                        placeholder={T.defaultLobby}
+                                        className="w-full px-3.5 py-2.5 mb-2.5 rounded-xl bg-black/40 border border-white/20 focus:border-yellow-400 text-white text-base font-semibold placeholder-gray-400 focus:outline-none transition-colors"
+                                    />
+                                    {visibilityToggle}
+                                    <p className="mt-2 mb-3 text-xs text-gray-300">{isPublicLobby ? T.publicHint : T.privateHint}</p>
                                     <button
                                         type="submit"
-                                        disabled={isConnecting}
-                                        className={`w-full py-3.5 px-4 rounded-xl font-black text-sm sm:text-base uppercase tracking-wider transition-all flex items-center justify-center gap-2.5 ${isConnecting ? 'bg-yellow-700/60 text-yellow-100 cursor-wait border border-yellow-500/30' : 'btn-gold'}`}
+                                        disabled={Boolean(pending) || isLocalFile}
+                                        className="btn-gold w-full py-3 px-4 rounded-xl font-black text-base flex items-center justify-center gap-2.5 disabled:opacity-60"
                                     >
-                                        {isConnecting ? (
-                                            <div className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin"></div>
-                                        ) : (
-                                            <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.6">
-                                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                                            </svg>
-                                        )}
-                                        <span>{T.hostBtn}</span>
+                                        {pending === 'create' ? spinner : <LobbyIcon name="plus" className="w-5 h-5" />}
+                                        <span>{T.createTitle}</span>
                                     </button>
                                 </form>
 
-                                {/* Card 2: Direkt mit Raum-Code beitreten */}
                                 <form
-                                    onSubmit={(e) => { e.preventDefault(); handleJoinLobby(); }}
-                                    className="rounded-2xl bg-black/35 border border-white/12 p-4 flex flex-col"
+                                    onSubmit={(e) => { e.preventDefault(); if (joinCodeInput.length >= 3) handleJoinLobby(joinCodeInput); }}
+                                    className="mt-5 pt-4 border-t border-white/10"
                                 >
-                                    <div className="flex items-center justify-between gap-2 mb-2.5">
-                                        <label htmlFor="quick-join-code-input" className="text-[11px] font-black uppercase tracking-[0.18em] text-gray-300/90">
-                                            {lang === 'de' ? 'Mit Raum-Code beitreten' : 'Join with Room Code'}
-                                        </label>
-                                        <span className="text-[10px] font-bold text-gray-400">Enter ↵</span>
-                                    </div>
-
-                                    {privateHintHost && (
-                                        <div className="mb-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[11px] font-bold flex items-center justify-between gap-2 animate-fade-in">
-                                            <span className="truncate inline-flex items-center gap-1.5">
-                                                <LockIcon className="w-3 h-3 shrink-0" />
-                                                <span className="truncate">{lang === 'de' ? `Code für ${privateHintHost}s Lobby eingeben` : `Enter code for ${privateHintHost}'s lobby`}</span>
-                                            </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => setPrivateHintHost(null)}
-                                                className="text-amber-300/80 hover:text-white shrink-0 px-1"
-                                                aria-label="Clear"
-                                            >
-                                                ×
-                                            </button>
-                                        </div>
-                                    )}
-
+                                    <label htmlFor="quick-join-code-input" className={`${headingClass} block mb-3`}>{T.codeTitle}</label>
                                     <div className="flex items-stretch gap-2">
                                         <input
-                                            ref={quickCodeInputRef}
                                             id="quick-join-code-input"
                                             type="text"
                                             autoCapitalize="characters"
@@ -1060,345 +889,160 @@ const MultiplayerOverlay = ({ onClose, onStartGame, playerName, lang, initialJoi
                                             enterKeyHint="go"
                                             spellCheck={false}
                                             value={joinCodeInput}
-                                            onChange={e => {
+                                            onChange={(e) => {
                                                 setJoinCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6));
-                                                setErrorMessage("");
+                                                setErrorMessage('');
                                             }}
-                                            maxLength={6}
                                             placeholder="ABC123"
-                                            className={`flex-1 min-w-0 py-2.5 px-3 rounded-xl bg-black/55 border text-yellow-300 font-black text-center text-lg tracking-[0.22em] pl-[0.22em] focus:outline-none transition-all placeholder-white/20 uppercase ${privateHintHost ? 'border-amber-400/70 shadow-[0_0_16px_rgba(245,158,11,0.22)]' : 'border-yellow-500/30 focus:border-yellow-400 focus:shadow-[0_0_14px_rgba(250,204,21,0.2)]'}`}
+                                            className="flex-1 min-w-0 py-2.5 px-3 rounded-xl bg-black/40 border border-white/20 focus:border-yellow-400 text-yellow-300 font-black text-center text-lg tracking-[0.2em] placeholder-white/25 focus:outline-none transition-colors"
                                         />
                                         <button
                                             type="submit"
-                                            disabled={joinCodeInput.length < 3 || isConnecting}
-                                            className={`px-4 rounded-xl font-black text-xs sm:text-sm uppercase tracking-wider shrink-0 transition-all ${joinCodeInput.length >= 3 && !isConnecting ? 'btn-emerald' : 'bg-white/[0.06] text-gray-500 border border-white/10 cursor-not-allowed'}`}
+                                            disabled={joinCodeInput.length < 3 || Boolean(pending)}
+                                            className={`shrink-0 px-4 rounded-xl font-black text-sm ${joinCodeInput.length >= 3 && !pending ? 'btn-sapphire' : 'bg-white/10 text-gray-400 cursor-not-allowed'}`}
                                         >
-                                            {T.joinRoomBtn}
+                                            {pending && pending === joinCodeInput ? spinner : T.join}
                                         </button>
                                     </div>
                                 </form>
                             </div>
-
-                            {/* RECHTE SPALTE: Live Server-Liste */}
-                            <div className="lg:col-span-7 rounded-2xl bg-black/40 border border-white/12 p-4 flex flex-col min-h-[240px] lg:min-h-[360px]">
-                                <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10 shrink-0">
-                                    <div className="flex items-center gap-2 min-w-0">
-                                        <span className={`w-2 h-2 rounded-full shrink-0 ${serverStatus === 'online' ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse' : 'bg-gray-500'}`}></span>
-                                        <h2 className="text-xs sm:text-sm font-black uppercase tracking-[0.16em] text-white truncate">
-                                            {lang === 'de' ? 'Live Server-Liste' : 'Live Server List'}
-                                        </h2>
-                                        <span className="px-2 py-0.5 rounded-full bg-white/[0.08] border border-white/12 text-[11px] font-black text-yellow-300 shrink-0">
-                                            {activeRooms.length}
-                                        </span>
-                                    </div>
-
-                                    <button
-                                        type="button"
-                                        onClick={fetchRooms}
-                                        disabled={isLoadingRooms}
-                                        title={lang === 'de' ? 'Aktualisieren' : 'Refresh'}
-                                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-[11px] font-bold text-gray-200 transition-all active:scale-95 shrink-0"
-                                    >
-                                        <svg className={`w-3.5 h-3.5 ${isLoadingRooms ? 'animate-spin text-yellow-300' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.4">
-                                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                                        </svg>
-                                        <span className="hidden sm:inline">{lang === 'de' ? 'Aktualisieren' : 'Refresh'}</span>
-                                    </button>
-                                </div>
-
-                                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-2 pr-0.5 max-h-[260px] lg:max-h-[310px]">
-                                    {activeRooms.length === 0 ? (
-                                        <div className="h-full min-h-[175px] flex flex-col items-center justify-center text-center px-4 py-6 rounded-xl border border-dashed border-white/12 bg-white/[0.02]">
-                                            <div className="w-11 h-11 rounded-2xl bg-yellow-400/10 border border-yellow-400/25 flex items-center justify-center text-yellow-300/80 mb-3">
-                                                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
-                                                </svg>
-                                            </div>
-                                            <p className="text-sm font-bold text-gray-200 mb-1">
-                                                {lang === 'de' ? 'Aktuell keine Lobbys offen' : 'No active lobbies right now'}
-                                            </p>
-                                            <p className="text-xs text-gray-400 max-w-xs leading-relaxed">
-                                                {lang === 'de'
-                                                    ? 'Erstelle links eine öffentliche Lobby für alle oder eine private Lobby mit Raum-Code.'
-                                                    : 'Create a public lobby for anyone or a private lobby with a room code on the left.'}
-                                            </p>
-                                        </div>
-                                    ) : (
-                                        activeRooms.map((room, idx) => {
-                                            const isInGame = room.phase !== 'lobby';
-                                            const isFull = room.playerCount >= (room.maxPlayers || MAX_PLAYERS);
-                                            const canDirectJoin = !isInGame && !isFull && room.isPublic && room.roomCode;
-                                            const isLockedOpen = !isInGame && !isFull && !room.isPublic;
-                                            const avatarStyle = AVATAR_COLORS[idx % AVATAR_COLORS.length];
-
-                                            return (
-                                                <div
-                                                    key={room.id || `${room.hostName}-${idx}`}
-                                                    className={`rounded-xl p-3 border transition-all flex items-center justify-between gap-3 ${canDirectJoin
-                                                        ? 'bg-white/[0.05] hover:bg-white/[0.09] border-emerald-400/25 hover:border-emerald-400/50'
-                                                        : (isLockedOpen
-                                                            ? 'bg-white/[0.04] hover:bg-white/[0.08] border-amber-400/25 hover:border-amber-400/50'
-                                                            : 'bg-black/25 border-white/10 opacity-70')}`}
-                                                >
-                                                    <div className="flex items-center gap-3 min-w-0">
-                                                        <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${avatarStyle} flex items-center justify-center text-xs font-black shrink-0 shadow-md relative`}>
-                                                            {getPlayerInitials(room.hostName)}
-                                                            <span className={`absolute -bottom-1 -right-1 bg-black/90 rounded-full p-0.5 border border-white/25 ${room.isPublic ? 'text-emerald-300' : 'text-amber-300'}`}>
-                                                                {room.isPublic ? <GlobeIcon className="w-2.5 h-2.5" /> : <LockIcon className="w-2.5 h-2.5" />}
-                                                            </span>
-                                                        </div>
-
-                                                        <div className="min-w-0">
-                                                            <div className="flex items-center gap-1.5 flex-wrap">
-                                                                <span className="font-black text-sm text-white truncate max-w-[140px] sm:max-w-[190px]">
-                                                                    {room.lobbyName || room.hostName}
-                                                                </span>
-                                                                <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full border shrink-0 ${room.isPublic
-                                                                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35'
-                                                                    : 'bg-amber-500/15 text-amber-300 border-amber-400/35'}`}>
-                                                                    {room.isPublic
-                                                                        ? (lang === 'de' ? 'Öffentlich' : 'Public')
-                                                                        : (lang === 'de' ? 'Privat' : 'Private')}
-                                                                </span>
-                                                            </div>
-
-                                                            <div className="flex items-center gap-2 mt-1">
-                                                                <span className="text-[11px] font-bold text-gray-300">
-                                                                    {room.playerCount}/{room.maxPlayers || MAX_PLAYERS} {T.players}
-                                                                </span>
-                                                                <div className="flex items-center gap-1" aria-hidden="true">
-                                                                    {Array.from({ length: room.maxPlayers || MAX_PLAYERS }).map((_, dotIdx) => (
-                                                                        <span
-                                                                            key={dotIdx}
-                                                                            className={`w-1.5 h-1.5 rounded-full ${dotIdx < room.playerCount ? 'bg-yellow-400' : 'bg-white/15'}`}
-                                                                        />
-                                                                    ))}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    <div className="shrink-0">
-                                                        {isInGame ? (
-                                                            <span className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/10 text-[11px] font-bold text-gray-400 uppercase tracking-wider">
-                                                                {lang === 'de' ? 'Im Spiel' : 'In Game'}
-                                                            </span>
-                                                        ) : isFull ? (
-                                                            <span className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-red-500/15 border border-red-400/30 text-[11px] font-bold text-red-300 uppercase tracking-wider">
-                                                                {T.full}
-                                                            </span>
-                                                        ) : canDirectJoin ? (
-                                                            <button
-                                                                type="button"
-                                                                disabled={isConnecting}
-                                                                onClick={() => handleJoinLobby(room.roomCode)}
-                                                                className="px-3.5 py-2 rounded-xl btn-emerald text-xs font-black uppercase tracking-wider active:scale-95 transition-transform"
-                                                            >
-                                                                {T.joinRoomBtn}
-                                                            </button>
-                                                        ) : (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => handleSelectPrivateRoom(room)}
-                                                                className="px-3 py-2 rounded-xl bg-amber-500/18 hover:bg-amber-500/28 border border-amber-400/45 text-amber-200 text-xs font-black uppercase tracking-wider active:scale-95 transition-all flex items-center gap-1.5"
-                                                            >
-                                                                <LockIcon className="w-3.5 h-3.5 shrink-0" />
-                                                                <span>Code</span>
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            );
-                                        })
-                                    )}
-                                </div>
-                            </div>
                         </div>
-                    </div>
-                )}
+                    )}
 
-                {/* AUTO-JOIN LOADING SCREEN */}
-                {(view === 'auto-join' || view === 'auto-rejoin') && (
-                    <div className="flex flex-col items-center justify-center py-10 animate-pop w-full">
-                        <div className="w-12 h-12 border-4 border-yellow-500/30 border-t-yellow-400 rounded-full animate-spin mb-5 shadow-[0_0_18px_rgba(250,204,21,0.4)]"></div>
-                        <h2 className="text-lg font-black text-yellow-300 text-center uppercase tracking-wider">
-                            {lang === 'de' ? 'Lobby wird betreten...' : 'Joining Lobby...'}
-                        </h2>
-                    </div>
-                )}
-
-                {/* HOST LOBBY */}
-                {view === 'host' && (
-                    <div className="animate-fade-in">
-                        <h2 className="text-sm font-black text-yellow-300/90 text-center mb-2.5 lg:mb-4 uppercase tracking-[0.16em] truncate px-2">{activeLobbyName || T.hostTitle}</h2>
-
-                        {errorMessage && (
-                            <div className="bg-red-500/18 border border-red-400/50 text-red-200 p-2.5 rounded-xl text-xs text-center mb-3 font-bold animate-shake">
-                                {errorMessage}
-                            </div>
-                        )}
-
-                        <div className="lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start">
-                            <div>
-                                {renderVisibilityToggle(true)}
-                                {renderInviteCard()}
-                            </div>
-
-                            <div className="mb-3 lg:mb-0">
-                                <h3 className="text-gray-300/80 text-[11px] lg:text-xs font-bold uppercase tracking-widest mb-2 flex items-center justify-between">
-                                    <span>{T.players} ({lobbyPlayers.length}/{MAX_PLAYERS})</span>
-                                    {lobbyPlayers.length === MAX_PLAYERS && (
-                                        <span className="text-emerald-300 text-[10px] px-2 py-0.5 bg-emerald-500/20 rounded-full border border-emerald-400/40">{T.full}</span>
-                                    )}
-                                </h3>
-                                {renderPlayerSlots()}
-                            </div>
+                    {/* LADEANZEIGE BEIM AUTOMATISCHEN BEITRITT */}
+                    {isAutoView && (
+                        <div role="status" className="flex flex-col items-center justify-center py-12">
+                            <div className="w-12 h-12 border-4 border-yellow-500/30 border-t-yellow-400 rounded-full animate-spin mb-5"></div>
+                            <p className="text-lg font-black text-white">{T.joining}</p>
                         </div>
+                    )}
 
-                        <div className="mt-3 lg:mt-5 pt-3 border-t border-white/10 flex flex-col lg:flex-row-reverse gap-2 lg:gap-3">
+                    {/* LOBBY (HOST & WARTEND) */}
+                    {isLobbyView && (
+                        <div className="animate-fade-in">
                             <button
-                                onClick={handleStartGame}
-                                disabled={isStarting || (lobbyPlayers.length < 2 && inviteCode !== "LOKAL")}
-                                className={`w-full lg:flex-[2] py-3 sm:py-3.5 font-black rounded-xl text-sm sm:text-base uppercase tracking-wider transition-all ${!isStarting && (lobbyPlayers.length >= 2 || inviteCode === "LOKAL") ? 'btn-emerald' : 'bg-white/[0.06] text-gray-400 border border-white/10 cursor-not-allowed'}`}
+                                type="button"
+                                onClick={inviteActions[0].run}
+                                aria-label={`${T.tapToCopy}: ${inviteCode}`}
+                                title={T.tapToCopy}
+                                className="w-full flex justify-center gap-1.5 sm:gap-2 pt-1 active:scale-[0.98] transition-transform"
                             >
-                                {isStarting
-                                    ? (lang === 'de' ? 'Startet...' : 'Starting...')
-                                    : (lobbyPlayers.length >= 2 || inviteCode === "LOKAL"
-                                        ? T.startBtn
-                                        : (missingPlayers === 1 ? T.needMoreOne : T.needMoreMany(missingPlayers)))}
+                                {inviteCode.split('').map((char, i) => (
+                                    <span
+                                        key={i}
+                                        aria-hidden="true"
+                                        className={`w-11 h-14 lg:w-14 lg:h-[72px] rounded-lg flex items-center justify-center text-2xl lg:text-4xl font-black shadow-[0_6px_14px_rgba(0,0,0,0.45)] transition-colors ${copyState === 'code' ? 'bg-emerald-300 text-emerald-950' : 'bg-gradient-to-b from-white to-gray-200 text-gray-900'}`}
+                                    >
+                                        {char}
+                                    </span>
+                                ))}
                             </button>
 
-                            <button onClick={handleLeaveLobby} className="btn-back-elegant w-full lg:flex-1 justify-center text-xs lg:text-sm py-2.5">
-                                <span className="text-base leading-none">←</span> {T.back}
+                            <div className="mt-3 flex justify-center gap-2">
+                                {inviteActions.map(action => {
+                                    const isDone = copyState === action.id;
+                                    return (
+                                        <button
+                                            key={action.id}
+                                            type="button"
+                                            onClick={action.run}
+                                            className={`flex-1 lg:flex-none lg:min-w-[132px] py-2.5 px-2 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-colors ${isDone ? 'bg-emerald-500/25 text-emerald-200' : 'bg-white/10 text-white hover:bg-white/20'}`}
+                                        >
+                                            <LobbyIcon name={isDone ? 'check' : action.icon} />
+                                            <span>{isDone ? action.done : action.label}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            <div className="mt-5 lg:mt-7 flex items-baseline justify-between">
+                                <h2 className={headingClass}>{T.players}</h2>
+                                <span className="text-sm font-bold text-gray-300">{lobbyPlayers.length}/{MAX_PLAYERS}</span>
+                            </div>
+                            <ul className="mt-3 grid grid-cols-5 gap-1.5 lg:gap-4">
+                                {Array.from({ length: Math.max(MAX_PLAYERS, lobbyPlayers.length) }).map((_, i) => {
+                                    const p = lobbyPlayers[i];
+                                    if (!p) {
+                                        return (
+                                            <li key={`free-${i}`} className="flex flex-col items-center min-w-0">
+                                                <span className="w-12 h-12 lg:w-16 lg:h-16 rounded-full border-2 border-dashed border-white/25"></span>
+                                                <span className="mt-2 text-xs text-gray-400">{T.free}</span>
+                                            </li>
+                                        );
+                                    }
+                                    const isMe = p.id === (window.gameSocket && window.gameSocket.id);
+                                    const isAway = p.connected === false;
+                                    return (
+                                        <li key={p.id} className="flex flex-col items-center min-w-0 animate-pop" title={p.name}>
+                                            <span className={`relative w-12 h-12 lg:w-16 lg:h-16 rounded-full bg-gradient-to-br ${AVATAR_COLORS[i % AVATAR_COLORS.length]} flex items-center justify-center text-base lg:text-xl font-black ${isMe ? 'ring-2 ring-yellow-300 ring-offset-2 ring-offset-black' : ''} ${isAway ? 'opacity-40' : ''}`}>
+                                                {getPlayerInitials(p.name)}
+                                                {p.isHost && (
+                                                    <span role="img" aria-label="Host" title="Host" className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-yellow-400 text-black flex items-center justify-center shadow-md">
+                                                        <LobbyIcon name="crown" className="w-3.5 h-3.5" />
+                                                    </span>
+                                                )}
+                                            </span>
+                                            <span className="mt-2 max-w-full truncate text-xs lg:text-sm font-bold text-white">{p.name}</span>
+                                            {(isAway || isMe) && (
+                                                <span className={`max-w-full truncate text-[11px] ${isAway ? 'text-amber-300' : 'text-yellow-300'}`}>{isAway ? T.away : T.you}</span>
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+
+                            {view === 'host' && (
+                                <div className="mt-5">
+                                    {visibilityToggle}
+                                    <p className="mt-2 text-xs text-gray-300 text-center">{isPublicLobby ? T.publicHint : T.privateHint}</p>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* ENTFERNT */}
+                    {view === 'kicked' && (
+                        <div className="flex flex-col items-center text-center py-6">
+                            <LobbyIcon name="alert" className="w-12 h-12 text-red-400 mb-3" />
+                            <h2 className="text-xl font-black text-white mb-1">{T.kickedTitle}</h2>
+                            <p className="text-sm text-gray-300 mb-6">{T.kickedDesc}</p>
+                            <button type="button" onClick={() => resetToSelect()} className="btn-back-elegant justify-center text-sm">
+                                <LobbyIcon name="back" />
+                                <span>{T.back}</span>
                             </button>
                         </div>
-                    </div>
-                )}
+                    )}
+                </div>
 
-                {/* LOBBY BEITRETEN */}
-                {view === 'join' && (
-                    <form
-                        onSubmit={(e) => { e.preventDefault(); handleJoinLobby(); }}
-                        className="animate-fade-in"
-                    >
-                        <h2 className="text-sm font-black text-yellow-300/85 text-center mb-4 uppercase tracking-[0.18em]">{T.joinTitle}</h2>
-
-                        {errorMessage && (
-                            <div className="bg-red-500/18 border border-red-400/50 text-red-200 p-3 rounded-xl text-xs sm:text-sm text-center mb-4 font-bold animate-shake">
-                                {errorMessage}
+                {/* FESTE FUSSZEILE DER LOBBY: bleibt auch auf kleinen Bildschirmen sichtbar */}
+                {isLobbyView && (
+                    <div className="shrink-0 pt-3 lg:pt-5 flex flex-col lg:flex-row-reverse gap-2.5 lg:gap-3">
+                        {view === 'host' ? (
+                            <button
+                                type="button"
+                                onClick={handleStartGame}
+                                disabled={!canStart}
+                                className={`w-full lg:flex-[2] py-3 rounded-xl font-black text-base flex items-center justify-center gap-2.5 ${canStart ? 'btn-emerald' : 'bg-white/10 text-gray-300 cursor-not-allowed'}`}
+                            >
+                                {isStarting && spinner}
+                                <span>{isStarting ? T.starting : (connectedCount >= 2 ? `${T.startBtn} (${connectedCount})` : T.needPlayers)}</span>
+                            </button>
+                        ) : (
+                            <div role="status" className="w-full lg:flex-[2] py-3 flex items-center justify-center gap-2.5 text-sm font-bold text-yellow-200">
+                                <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse"></span>
+                                <span>{T.waitingHost}</span>
                             </div>
                         )}
-
-                        <div className="mb-5">
-                            <label htmlFor="join-code-input" className="block text-yellow-200/75 text-[11px] lg:text-xs font-bold mb-2 uppercase tracking-widest">
-                                {T.enterCode}
-                            </label>
-                            <input
-                                id="join-code-input"
-                                type="text"
-                                autoFocus
-                                autoCapitalize="characters"
-                                autoComplete="off"
-                                enterKeyHint="go"
-                                spellCheck={false}
-                                value={joinCodeInput}
-                                onChange={e => {
-                                    setJoinCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6));
-                                    setErrorMessage("");
-                                }}
-                                maxLength={6}
-                                placeholder="ABC123"
-                                className="w-full py-4 px-3 rounded-2xl bg-black/50 border-2 border-yellow-500/35 text-yellow-300 font-black text-center text-3xl tracking-[0.28em] pl-[0.28em] focus:outline-none focus:border-yellow-400 focus:shadow-[0_0_20px_rgba(250,204,21,0.22)] transition-all placeholder-white/15 uppercase"
-                            />
-                            <p className="text-[10px] lg:text-xs text-gray-400/80 text-center mt-2">
-                                {lang === 'de' ? 'Mit Enter direkt beitreten' : 'Press Enter to join directly'}
-                            </p>
-                        </div>
-
                         <button
-                            type="submit"
-                            disabled={joinCodeInput.length < 3 || isConnecting}
-                            className={`w-full py-3.5 sm:py-4 font-black rounded-xl text-base sm:text-lg uppercase tracking-wider flex items-center justify-center gap-2.5 ${joinCodeInput.length >= 3 && !isConnecting ? 'btn-gold' : 'bg-white/[0.06] text-gray-500 border border-white/10 cursor-not-allowed'}`}
+                            type="button"
+                            onClick={handleLeaveLobby}
+                            className="w-full lg:flex-1 py-2.5 rounded-xl text-sm font-bold text-gray-300 hover:text-white hover:bg-white/10 flex items-center justify-center gap-2 transition-colors"
                         >
-                            {isConnecting && <div className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin"></div>}
-                            {T.joinRoomBtn}
-                        </button>
-
-                        <button type="button" onClick={() => { setErrorMessage(""); setView('select'); }} className="btn-back-elegant w-full mt-3 justify-center text-xs lg:text-sm py-2.5">
-                            <span className="text-base leading-none">←</span> {T.back}
-                        </button>
-                    </form>
-                )}
-
-                {/* WARTE AUF HOST */}
-                {view === 'waiting' && (
-                    <div className="flex flex-col w-full animate-fade-in">
-                        <div className="flex flex-col items-center text-center mb-4">
-                            {activeLobbyName && (
-                                <h2 className="text-sm font-black text-yellow-300/90 uppercase tracking-[0.16em] mb-1.5 truncate max-w-full px-2">
-                                    {activeLobbyName}
-                                </h2>
-                            )}
-                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-500/12 border border-yellow-400/30 text-yellow-300 text-xs font-bold mb-1.5">
-                                <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse"></span>
-                                {T.waitingTitle}
-                            </div>
-                            <p className="text-gray-300/75 text-xs lg:text-sm">{T.waitingDesc}</p>
-                        </div>
-
-                        <div className="lg:grid lg:grid-cols-2 lg:gap-5 lg:items-start mb-4">
-                            <div>{renderInviteCard()}</div>
-
-                            <div>
-                                <h3 className="text-gray-300/80 text-[11px] lg:text-xs font-bold uppercase tracking-widest mb-2 flex items-center justify-between">
-                                    <span>{T.players} ({lobbyPlayers.length}/{MAX_PLAYERS})</span>
-                                </h3>
-                                {lobbyPlayers.length > 0 ? renderPlayerSlots() : (
-                                    <div className="text-center text-gray-400 text-sm italic py-4">{T.loadingPlayers}</div>
-                                )}
-                            </div>
-                        </div>
-
-                        <button onClick={handleLeaveLobby} className="btn-back-elegant w-full justify-center text-xs lg:text-sm py-2.5">
-                            <span className="text-base leading-none">←</span> {T.back}
+                            <LobbyIcon name="exit" />
+                            <span>{T.leave}</span>
                         </button>
                     </div>
                 )}
-
-                {/* GEKICKT ANSICHT */}
-                {view === 'kicked' && (
-                    <div className="flex flex-col items-center justify-center py-5 animate-pop w-full text-center">
-                        <div className="w-16 h-16 bg-red-500/15 rounded-2xl flex items-center justify-center mb-4 border border-red-400/45 shadow-[0_0_24px_rgba(239,68,68,0.28)]">
-                            <svg className="w-8 h-8 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                            </svg>
-                        </div>
-                        <h2 className="text-2xl font-black text-red-400 mb-2 uppercase tracking-wider">{T.kickedTitle}</h2>
-                        <p className="text-gray-300/80 font-medium text-sm mb-6">{T.kickedDesc}</p>
-
-                        <button onClick={() => setView('select')} className="btn-back-elegant w-full justify-center py-3 text-xs">
-                            <span className="text-base leading-none">←</span> {T.back}
-                        </button>
-                    </div>
-                )}
-
-                {/* LOBBY GESCHLOSSEN */}
-                {view === 'closed' && (
-                    <div className="flex flex-col items-center justify-center py-5 animate-pop w-full text-center">
-                        <div className="w-16 h-16 bg-orange-500/15 rounded-2xl flex items-center justify-center mb-4 border border-orange-400/45 shadow-[0_0_24px_rgba(249,115,22,0.28)]">
-                            <svg className="w-8 h-8 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                            </svg>
-                        </div>
-                        <h2 className="text-2xl font-black text-orange-400 mb-2 uppercase tracking-wider">{T.lobbyClosedTitle}</h2>
-                        <p className="text-gray-300/80 font-medium text-sm mb-6">{T.lobbyClosedDesc}</p>
-
-                        <button onClick={() => setView('select')} className="btn-back-elegant w-full justify-center py-3 text-xs">
-                            <span className="text-base leading-none">←</span> {T.back}
-                        </button>
-                    </div>
-                )}
-                </div>
             </div>
         </div>
     );

@@ -760,6 +760,15 @@ window.ShitheadSFX = (() => {
       playFilteredNoise(c, { dur: 0.11, freq: 1500, endFreq: 3400, q: 1.6, type: 'bandpass', vol: 0.22, delay: 0.075, attack: 0.008 });
     },
 
+    // Dumpfer, tiefer Doppelton, wenn eine Karte nicht liegen bleiben darf
+    fail: () => {
+      const c = getSfxCtx();
+      if (!c) return;
+      playFilteredNoise(c, { dur: 0.06, freq: 1900, endFreq: 800, q: 0.8, vol: 0.4, attack: 0.004 });
+      playWarmAcousticNote(c, { freq: 220, dur: 0.2, vol: 0.12, delay: 0.55, attack: 0.01, lpFreq: 700 });
+      playWarmAcousticNote(c, { freq: 164.81, dur: 0.34, vol: 0.13, delay: 0.7, attack: 0.01, lpFreq: 600 });
+    },
+
     // Realistic rapid card-scoop sweep when picking up the pile
     take: () => {
       const c = getSfxCtx();

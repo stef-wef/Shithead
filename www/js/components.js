@@ -5,13 +5,16 @@
 const USE_PNG_JOKERS = false;
 const USE_IMAGE_CARDS = false;
 
-const useJokerStyle = () => {
+// Lauscht nur, wenn die Karte wirklich ein Joker ist (sonst hinge an jeder Karte ein eigener Listener)
+const useJokerStyle = (enabled = true) => {
     const [style, setStyle] = React.useState(() => document.body.getAttribute('data-joker-design') || 'origami');
     React.useEffect(() => {
+        if (!enabled) return;
         const handle = () => setStyle(document.body.getAttribute('data-joker-design') || 'origami');
+        handle();
         window.addEventListener('settingsChanged', handle);
         return () => window.removeEventListener('settingsChanged', handle);
-    }, []);
+    }, [enabled]);
     return style;
 };
 
@@ -105,7 +108,7 @@ const JokerFaceSVG = ({ className = "w-full h-full", variant }) => {
 };
 
 const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPile = false, className = "", small = false, style = {}, holo = false }) => {
-  const jokerStyle = useJokerStyle();
+  const jokerStyle = useJokerStyle(!hidden && card?.rank === 'Joker');
   const cardRef = React.useRef(null);
 
   if (!card && !hidden) return null;
@@ -114,7 +117,9 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
   const enableHolo = !small && !hidden && (holo || isSpecialCard);
 
   const handleMouseMove = (e) => {
-    if (!enableHolo || !cardRef.current) return;
+    if (!cardRef.current) return;
+    // Touch löst nach dem Tippen ein mousemove ohne mouseleave aus -> der Schimmer bliebe hängen
+    if (window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;
     const rect = cardRef.current.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
@@ -129,7 +134,7 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
   };
 
   const handleMouseLeave = () => {
-    if (!enableHolo || !cardRef.current) return;
+    if (!cardRef.current) return;
     cardRef.current.style.setProperty('--rx', '0deg');
     cardRef.current.style.setProperty('--ry', '0deg');
     cardRef.current.style.setProperty('--holo-op', '0');
@@ -163,7 +168,7 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
       <div
         onClick={handleClick}
         onDoubleClick={handleDoubleClick}
-        className={`${sizeClass} rounded-xl card-back-pattern shadow-lg shrink-0 ${hidden && disabled ? 'cursor-pointer' : ''} ${className}`}
+        className={`${sizeClass} rounded-xl card-back-pattern shadow-lg shrink-0 ${onClick && !disabled ? 'cursor-pointer' : ''} ${className}`}
         style={style}
       ></div>
     );
@@ -249,8 +254,8 @@ const Card = ({ card, hidden, onClick, onDoubleClick, selected, disabled, isOnPi
       ref={cardRef}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
+      onMouseMove={enableHolo ? handleMouseMove : undefined}
+      onMouseLeave={enableHolo ? handleMouseLeave : undefined}
       className={`${sizeClass} rounded-xl border card-shadow select-none transition-transform duration-200 ease-out relative shrink-0 overflow-hidden
         ${bgClass} ${textColClass}
         ${selected ? 'card-selected' : ''}

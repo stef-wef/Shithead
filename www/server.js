@@ -17,7 +17,7 @@ app.use(express.static(path.join(__dirname, '')));
 app.get('/api/status', (_req, res) => {
   res.json({
     ok: true,
-    rooms: rooms.size,
+    rooms: getPublicRoomList().length,
     clients: io.engine ? io.engine.clientsCount : 0,
     uptime: Math.floor(process.uptime())
   });
@@ -34,11 +34,18 @@ app.get('/api/rooms', (_req, res) => {
 // Raum-Speicher: roomCode -> { hostId, phase, isPublic, lobbyName, createdAt, lastTurnCounter, gameState, players: [...] }
 const rooms = new Map();
 const MAX_PLAYERS = 5;
+// Kulanzzeit nach einem Verbindungsabbruch (Lobby und Spiel), bevor der Platz frei wird
+const DISCONNECT_GRACE_MS = 15000;
+
+function isPlayerConnected(player) {
+  return !!player && !player.disconnectTimer && io.sockets.sockets.has(player.id);
+}
 
 function getPublicRoomList() {
   const list = [];
   for (const [code, room] of rooms.entries()) {
     if (!room || !Array.isArray(room.players) || room.players.length === 0) continue;
+    if (!room.players.some(isPlayerConnected)) continue; // Geister-Räume nicht anzeigen
     const host = room.players.find(p => p.isHost) || room.players[0];
     const isPublic = room.isPublic !== false;
     const lobbyPlayersCount = room.phase === 'lobby' ? getLobbyPlayers(room).length : room.players.length;
@@ -77,6 +84,12 @@ function sanitizePlayerName(raw, fallback = 'Spieler') {
   return cleaned || fallback;
 }
 
+// 'cid_fallback' teilen sich alle Browser ohne sessionStorage -> taugt nicht zur Wiedererkennung
+function sanitizeClientId(raw) {
+  if (typeof raw !== 'string' || !raw || raw === 'cid_fallback') return null;
+  return raw.slice(0, 64);
+}
+
 function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
@@ -94,7 +107,8 @@ function getLobbyPlayers(room) {
       name: p.name,
       isHost: !!p.isHost,
       isSetupReady: !!p.isSetupReady,
-      inLobby: p.inLobby !== false
+      inLobby: p.inLobby !== false,
+      connected: isPlayerConnected(p)
     }));
 }
 
@@ -109,7 +123,9 @@ function reassignHostIfNeeded(room) {
   if (!room || room.players.length === 0) return null;
   let currentHost = room.players.find(p => p.isHost);
   if (!currentHost) {
-    currentHost = room.players.find(p => p.inLobby !== false) || room.players[0];
+    currentHost = room.players.find(p => p.inLobby !== false && isPlayerConnected(p))
+      || room.players.find(p => p.inLobby !== false)
+      || room.players[0];
     room.players.forEach(p => { p.isHost = false; });
     currentHost.isHost = true;
   }
@@ -121,6 +137,44 @@ function reassignHostIfNeeded(room) {
     });
   }
   return currentHost;
+}
+
+// Veraltete Socket-IDs (vor einem Reconnect) auf die aktuelle ID auflösen
+function resolvePlayerId(room, id) {
+  let current = id;
+  for (let i = 0; i < 50 && room.idAliases && room.idAliases.has(current); i++) {
+    current = room.idAliases.get(current);
+  }
+  return current;
+}
+
+// Bestehendem Spieler nach einem Reconnect die neue Socket-ID geben. Liefert die alte ID zurück.
+function reseatPlayer(code, room, player, socket, clientId) {
+  clearPlayerTimer(player);
+  const oldId = player.id;
+  player.id = socket.id;
+  if (clientId) player.clientId = clientId;
+  if (player.isHost || room.hostId === oldId) {
+    player.isHost = true;
+    room.hostId = socket.id;
+  }
+
+  if (oldId !== socket.id) {
+    if (!room.idAliases) room.idAliases = new Map();
+    room.idAliases.set(oldId, socket.id);
+    const oldSocket = io.sockets.sockets.get(oldId);
+    if (oldSocket) oldSocket.leave(code);
+
+    if (room.gameState && Array.isArray(room.gameState.players)) {
+      room.gameState.players = room.gameState.players.map(gp => (
+        (gp.realId === oldId || gp.id === oldId)
+          ? { ...gp, id: socket.id, realId: socket.id, isHost: !!player.isHost }
+          : gp
+      ));
+    }
+  }
+  socket.join(code);
+  return oldId;
 }
 
 function removePlayerFromGameState(room, socketId) {
@@ -151,7 +205,8 @@ function removePlayerFromGameState(room, socketId) {
       room.phase = 'finished';
       room.gameState.phase = 'finished';
       if (activePlayers.length === 1) {
-        activePlayers[0].finishedRank = room.gameState.players.filter(pl => pl.finishedRank).length + 1;
+        // Höchster vergebener Rang + 1: bleibt eindeutig, auch wenn ein Platzierter gegangen ist
+        activePlayers[0].finishedRank = Math.max(0, ...room.gameState.players.map(pl => Number(pl.finishedRank) || 0)) + 1;
       }
     }
   }
@@ -249,19 +304,32 @@ function emitRoomStateToLobby(code, room) {
 }
 
 io.on('connection', (socket) => {
+  // Kaputte Payloads (null, Text, fehlend) dürfen den Server nie abstürzen lassen
+  const onEvent = (event, handler) => {
+    socket.on(event, (payload, ack) => {
+      const callback = typeof payload === 'function' ? payload : ack;
+      const data = payload && typeof payload === 'object' ? payload : {};
+      try {
+        handler(data, callback);
+      } catch (err) {
+        console.error(`Fehler bei Event "${event}":`, err);
+      }
+    });
+  };
+
   // Ping-Messung für Live-Latenz im Multiplayer-Overlay
-  socket.on('ping_check', (_payload, callback) => {
+  onEvent('ping_check', (_payload, callback) => {
     if (typeof callback === 'function') {
       callback({
         ok: true,
-        rooms: rooms.size,
+        rooms: getPublicRoomList().length,
         clients: io.engine ? io.engine.clientsCount : 0
       });
     }
   });
 
   // Live-Serverliste abfragen
-  socket.on('get_rooms', (_payload, callback) => {
+  onEvent('get_rooms', (_payload, callback) => {
     const list = getPublicRoomList();
     if (typeof callback === 'function') {
       callback({ ok: true, rooms: list });
@@ -271,7 +339,7 @@ io.on('connection', (socket) => {
   });
 
   // Host kann Sichtbarkeit (Öffentlich / Privat) live in der Lobby umschalten
-  socket.on('set_room_visibility', ({ roomCode, isPublic } = {}) => {
+  onEvent('set_room_visibility', ({ roomCode, isPublic }) => {
     const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
     if (!room || room.hostId !== socket.id) return;
@@ -280,7 +348,7 @@ io.on('connection', (socket) => {
     broadcastRoomList();
   });
 
-  socket.on('create_room', ({ playerName, clientId, isPublic = true, lobbyName } = {}, ack) => {
+  onEvent('create_room', ({ playerName, clientId, isPublic = true, lobbyName }, ack) => {
     removePlayerFromRooms(socket.id);
 
     let roomCode = generateRoomCode();
@@ -300,7 +368,7 @@ io.on('connection', (socket) => {
       gameState: null,
       players: [{
         id: socket.id,
-        clientId: clientId || null,
+        clientId: sanitizeClientId(clientId),
         name: safeName,
         isHost: true,
         isSetupReady: false,
@@ -319,7 +387,7 @@ io.on('connection', (socket) => {
     emitRoomStateToLobby(roomCode, newRoom);
   });
 
-  socket.on('join_room', ({ roomCode, playerName, clientId } = {}) => {
+  onEvent('join_room', ({ roomCode, playerName, clientId }) => {
     removePlayerFromRooms(socket.id);
 
     const code = normalizeRoomCode(roomCode);
@@ -335,15 +403,29 @@ io.on('connection', (socket) => {
       return;
     }
 
-    if (room.players.length >= MAX_PLAYERS) {
+    const safeName = sanitizePlayerName(playerName, 'Spieler');
+    const cid = sanitizeClientId(clientId);
+
+    // Nach einem Seiten-Reload den eigenen, noch reservierten Platz übernehmen statt doppelt aufzutauchen
+    const ownSeat = cid && room.players.find(p => p.clientId === cid && !isPlayerConnected(p));
+    if (getLobbyPlayers(room).filter(p => !ownSeat || p.id !== ownSeat.id).length >= MAX_PLAYERS) {
       socket.emit('error_message', { message: 'room_full' });
       return;
     }
 
-    const safeName = sanitizePlayerName(playerName, 'Spieler');
+    if (ownSeat) {
+      reseatPlayer(code, room, ownSeat, socket, cid);
+      ownSeat.name = safeName;
+      ownSeat.inLobby = true;
+      ownSeat.isSetupReady = false;
+      socket.emit('room_joined', { roomCode: code, lobbyName: room.lobbyName, isPublic: room.isPublic, players: getLobbyPlayers(room) });
+      emitRoomStateToLobby(code, room);
+      return;
+    }
+
     room.players.push({
       id: socket.id,
-      clientId: clientId || null,
+      clientId: cid,
       name: safeName,
       isHost: false,
       isSetupReady: false,
@@ -351,11 +433,11 @@ io.on('connection', (socket) => {
     });
     socket.join(code);
 
-    socket.emit('room_joined', { roomCode: code, lobbyName: room.lobbyName });
+    socket.emit('room_joined', { roomCode: code, lobbyName: room.lobbyName, isPublic: room.isPublic, players: getLobbyPlayers(room) });
     emitRoomStateToLobby(code, room);
   });
 
-  socket.on('return_to_lobby', ({ roomCode, playerName, clientId } = {}) => {
+  onEvent('return_to_lobby', ({ roomCode, playerName, clientId }) => {
     const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
     if (!room) {
@@ -363,28 +445,49 @@ io.on('connection', (socket) => {
       return;
     }
 
-    let player = room.players.find(p => p.id === socket.id || (clientId && p.clientId === clientId));
-    if (!player) {
-      if (getLobbyPlayers(room).length >= MAX_PLAYERS) {
-        socket.emit('error_message', { message: 'room_full' });
+    const cid = sanitizeClientId(clientId);
+    let player = room.players.find(p => p.id === socket.id || (cid && p.clientId === cid));
+
+    // Laufende Spiele niemals zurücksetzen
+    if (room.phase === 'setup' || room.phase === 'playing') {
+      if (!player) {
+        socket.emit('error_message', { message: 'game_in_progress' });
         return;
       }
-      const hasHost = room.players.some(p => p.isHost);
+      // Spielstart während des Verbindungsabbruchs verpasst -> Platz zurückgeben und Start nachreichen
+      const oldId = reseatPlayer(code, room, player, socket, cid);
+      if (oldId !== socket.id) {
+        socket.to(code).emit('player_reconnected', { oldPlayerId: oldId, newPlayerId: socket.id });
+      }
+      let startPlayers = room.players.map(p => ({ id: p.id, name: p.name, isHost: !!p.isHost, isSetupReady: !!p.isSetupReady }));
+      if (room.gameState) {
+        // Der erste Spieler der Liste teilt aus: ist schon ausgeteilt, darf das nicht noch einmal passieren
+        startPlayers = [...startPlayers.filter(p => p.id !== socket.id), ...startPlayers.filter(p => p.id === socket.id)];
+      }
+      socket.emit('game_started', { roomCode: code, players: startPlayers });
+      broadcastRoomList();
+      return;
+    }
+
+    const seatedCount = room.players.filter(p => p !== player && p.inLobby !== false).length;
+    if (seatedCount >= MAX_PLAYERS) {
+      socket.emit('error_message', { message: 'room_full' });
+      return;
+    }
+
+    if (!player) {
       player = {
         id: socket.id,
-        clientId: clientId || null,
+        clientId: cid,
         name: sanitizePlayerName(playerName, 'Spieler'),
-        isHost: !hasHost,
+        isHost: false,
         isSetupReady: false,
         inLobby: true
       };
-      if (!hasHost) room.hostId = socket.id;
       room.players.push(player);
+      socket.join(code);
     } else {
-      clearPlayerTimer(player);
-      if (player.isHost) room.hostId = socket.id;
-      player.id = socket.id;
-      if (clientId) player.clientId = clientId;
+      reseatPlayer(code, room, player, socket, cid);
       if (playerName) player.name = sanitizePlayerName(playerName, player.name);
       player.inLobby = true;
       player.isSetupReady = false;
@@ -399,14 +502,19 @@ io.on('connection', (socket) => {
       room.lastTurnCounter = -1;
       room.gameState = null;
     }
-    socket.join(code);
 
-    socket.emit('returned_to_lobby', { roomCode: code, isHost: !!player.isHost });
+    socket.emit('returned_to_lobby', {
+      roomCode: code,
+      isHost: !!player.isHost,
+      isPublic: room.isPublic,
+      lobbyName: room.lobbyName,
+      players: getLobbyPlayers(room)
+    });
     emitRoomStateToLobby(code, room);
   });
 
   // Rejoin nach Seiten-Reload (F5 / Browser-Refresh) während eines laufenden Spiels
-  socket.on('rejoin_active_game', ({ roomCode, clientId, playerName } = {}) => {
+  onEvent('rejoin_active_game', ({ roomCode, clientId, playerName }) => {
     const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
     if (!room) {
@@ -414,7 +522,8 @@ io.on('connection', (socket) => {
       return;
     }
 
-    let player = room.players.find(p => (clientId && p.clientId === clientId) || p.id === socket.id);
+    const cid = sanitizeClientId(clientId);
+    let player = room.players.find(p => (cid && p.clientId === cid) || p.id === socket.id);
     if (!player && playerName) {
       player = room.players.find(p => p.name === playerName && p.disconnectTimer);
     }
@@ -423,26 +532,7 @@ io.on('connection', (socket) => {
       return;
     }
 
-    clearPlayerTimer(player);
-
-    const oldSocketId = player.id;
-    player.id = socket.id;
-    if (clientId) player.clientId = clientId;
-    if (player.isHost || room.hostId === oldSocketId) {
-      player.isHost = true;
-      room.hostId = socket.id;
-    }
-
-    if (room.gameState && Array.isArray(room.gameState.players)) {
-      room.gameState.players = room.gameState.players.map(gp => {
-        if (gp.realId === oldSocketId || gp.id === oldSocketId) {
-          return { ...gp, id: socket.id, realId: socket.id, isHost: !!player.isHost };
-        }
-        return gp;
-      });
-    }
-
-    socket.join(code);
+    const oldSocketId = reseatPlayer(code, room, player, socket, cid);
     socket.emit('rejoin_success', {
       roomCode: code,
       roomPhase: room.phase,
@@ -463,14 +553,16 @@ io.on('connection', (socket) => {
         oldPlayerId: oldSocketId,
         newPlayerId: socket.id
       });
+      broadcastRoomList();
     }
   });
 
   // Timeout-Kick bei Inaktivität (kein manueller Kick)
-  socket.on('kick_timeout', ({ roomCode, playerId } = {}) => {
+  onEvent('kick_timeout', ({ roomCode, playerId: rawPlayerId }) => {
     const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
     if (!room || room.phase !== 'playing') return;
+    const playerId = resolvePlayerId(room, rawPlayerId);
 
     // Nur Mitglieder dieses Raums dürfen einen Timeout melden
     const sender = room.players.find(p => p.id === socket.id);
@@ -505,10 +597,16 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('start_game', ({ roomCode } = {}) => {
+  onEvent('start_game', ({ roomCode }) => {
     const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
-    if (!room || room.hostId !== socket.id) return;
+    if (!room || room.hostId !== socket.id || room.phase !== 'lobby') return;
+
+    if (room.players.filter(p => p.inLobby !== false && isPlayerConnected(p)).length < 2) {
+      socket.emit('error_message', { message: 'not_enough_players' });
+      emitRoomStateToLobby(code, room);
+      return;
+    }
 
     // Spieler entfernen, die nach Spielende nicht in die Lobby zurückgekehrt sind
     const inactivePlayers = room.players.filter(p => p.inLobby === false);
@@ -517,13 +615,10 @@ io.on('connection', (socket) => {
       const s = io.sockets.sockets.get(p.id);
       if (s) s.leave(code);
     });
-    room.players = room.players.filter(p => p.inLobby !== false);
-
-    if (room.players.length < 2) {
-      socket.emit('error_message', { message: 'not_enough_players' });
-      emitRoomStateToLobby(code, room);
-      return;
-    }
+    // Host an erste Stelle: der erste Spieler teilt im Client die Karten aus
+    room.players = room.players
+      .filter(p => p.inLobby !== false)
+      .sort((a, b) => Number(!!b.isHost) - Number(!!a.isHost));
 
     room.phase = 'setup';
     room.lastTurnCounter = -1;
@@ -549,10 +644,10 @@ io.on('connection', (socket) => {
     broadcastRoomList();
   });
 
-  socket.on('setup_ready', ({ roomCode, faceUpCards, handCards } = {}) => {
+  onEvent('setup_ready', ({ roomCode, faceUpCards, handCards }) => {
     const code = normalizeRoomCode(roomCode);
     const room = rooms.get(code);
-    if (!room) return;
+    if (!room || room.phase !== 'setup') return;
 
     const player = room.players.find(p => p.id === socket.id);
     if (!player) return;
@@ -568,12 +663,12 @@ io.on('connection', (socket) => {
     finalizeSetupIfAllReady(code, room);
   });
 
-  socket.on('leave_lobby', () => {
+  onEvent('leave_lobby', () => {
     removePlayerFromRooms(socket.id, 'left');
   });
 
-  socket.on('update_gamestate', ({ newState } = {}) => {
-    if (!newState || !newState.roomCode) return;
+  onEvent('update_gamestate', ({ newState }) => {
+    if (!newState || !newState.roomCode || !Array.isArray(newState.players)) return;
     const targetCode = normalizeRoomCode(newState.roomCode);
     const room = rooms.get(targetCode);
     if (!room) return;
@@ -581,34 +676,44 @@ io.on('connection', (socket) => {
     // Nur Mitglieder dieses Raums dürfen den Spielzustand aktualisieren
     if (!room.players.some(p => p.id === socket.id)) return;
 
+    // Nur Updates annehmen, die zur Raum-Phase passen: Nachzügler dürfen Lobby oder Endstand nicht kippen
     if (newState.phase === 'setup') {
+      if (room.phase !== 'setup' || room.gameState) return;
       room.lastTurnCounter = -1;
-      room.phase = 'setup';
     } else if (newState.phase === 'finished') {
+      if (room.phase !== 'playing') return;
       room.phase = 'finished';
-    } else if (typeof newState.turnCounter === 'number') {
-      if (room.lastTurnCounter !== undefined && newState.turnCounter <= room.lastTurnCounter) {
-        return; // Doppeltes oder veraltetes State-Update blockieren
-      }
+    } else if (newState.phase === 'playing') {
+      if (room.phase !== 'playing' || typeof newState.turnCounter !== 'number') return;
+      if (newState.turnCounter <= room.lastTurnCounter) return; // Doppeltes oder veraltetes State-Update blockieren
       room.lastTurnCounter = newState.turnCounter;
-      room.phase = newState.phase || 'playing';
+    } else {
+      return;
     }
 
     room.gameState = {
       ...newState,
       roomCode: targetCode,
-      players: Array.isArray(newState.players) ? newState.players.map(p => ({
-        ...p,
-        id: p.realId || p.id,
-        realId: p.realId || p.id
-      })) : []
+      players: newState.players.filter(p => p && typeof p === 'object').map(p => {
+        const realId = p.id === 'player' ? socket.id : resolvePlayerId(room, p.realId || p.id);
+        return { ...p, id: realId, realId };
+      })
     };
 
-    socket.to(targetCode).emit('gamestate_updated', newState);
+    // Wer den Raum schon verlassen hat, kann in einem kurz vorher gesendeten Stand noch enthalten sein
+    const leftPlayers = room.gameState.players.filter(p => !p.isBot && !room.players.some(rp => rp.id === p.realId));
+    leftPlayers.forEach(p => {
+      removePlayerFromGameState(room, p.realId);
+      if (room.phase === 'setup') {
+        socket.emit('player_left_game', { playerId: p.realId, name: p.name, reason: 'left' });
+      }
+    });
+
+    socket.to(targetCode).emit('gamestate_updated', room.gameState);
   });
 
-  socket.on('game_action', (data) => {
-    if (!data || !data.roomCode) return;
+  onEvent('game_action', (data) => {
+    if (!data.roomCode) return;
     const targetCode = normalizeRoomCode(data.roomCode);
     const room = rooms.get(targetCode);
     if (!room) return;
@@ -617,18 +722,19 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    // In der Lobby kürzere Kulanzzeit (4s), im laufenden Spiel 15s für F5-Reload
-    for (const [, room] of rooms.entries()) {
+    let wasSeated = false;
+    for (const [code, room] of rooms.entries()) {
       const player = room.players.find(p => p.id === socket.id);
-      if (player) {
-        clearPlayerTimer(player);
-        const graceMs = room.phase === 'lobby' ? 4000 : 15000;
-        const disconnectingId = socket.id;
-        player.disconnectTimer = setTimeout(() => {
-          removePlayerFromRooms(disconnectingId, 'disconnect');
-        }, graceMs);
-      }
+      if (!player) continue;
+      wasSeated = true;
+      clearPlayerTimer(player);
+      const disconnectingId = socket.id;
+      player.disconnectTimer = setTimeout(() => {
+        removePlayerFromRooms(disconnectingId, 'disconnect');
+      }, DISCONNECT_GRACE_MS);
+      if (room.phase === 'lobby') io.to(code).emit('update_players', getLobbyPlayers(room));
     }
+    if (wasSeated) broadcastRoomList();
   });
 });
 
